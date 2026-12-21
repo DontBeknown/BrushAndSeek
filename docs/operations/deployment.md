@@ -81,7 +81,7 @@ Proposed GitHub Actions jobs use the [root scripts](../development/project-struc
 
 | Trigger | Job | Required outcome |
 | --- | --- | --- |
-| Pull request | Install from lockfile, lint, check imports and types, run unit and Worker suites, build web, run local browser tests and dry-run bundle | All checks pass without deployment credentials. Validate both release configurations. |
+| Task branch, before direct merge to main | Install from lockfile, lint, check imports and types, run unit and Worker suites, build web, run local browser tests and dry-run bundle | All checks pass without deployment credentials. Validate both release configurations. |
 | Merge to main | Deploy the tested revision to staging and run smoke tests | Record commit, Worker version, asset digest, schema version and smoke outcome. Block promotion on failure. |
 | Protected release | Verify staging evidence and approved cap. Deploy the same source, lockfile and browser artifact with production configuration. | Confirm production origin and bindings before publishing. Smoke test and observe a complete match before widening access. |
 | Manual qualification | Run [load and mobile checks](test-plan.md#load-and-release-gates) with a declared budget | Record highest passing cap separately from peak attempted load. |
