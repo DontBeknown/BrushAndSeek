@@ -1,0 +1,53 @@
+# Brush & Seek documentation
+
+Use the root [README](../README.md) to run the game and check its current implementation status. Read [AGENTS.md](../AGENTS.md) before changing the project.
+
+## Reading paths
+
+- **Understand the game:** [product brief](game/product.md) → [glossary](game/context.md) → [game design](game/game-design.md) → [mechanics](game/game-mechanics.md) → [state machine](game/state-machine.md).
+- **Implement a ticket:** [implementation plan](development/implementation.md) → its direct prerequisites and run records → [project structure](development/project-structure.md) → the relevant specs below.
+- **Prepare a playtest:** [test plan](operations/test-plan.md) → [security](operations/security.md) → [deployment](operations/deployment.md). Local ticket completion does not qualify a public release.
+
+## Specifications
+
+| Area | Document | Owns |
+| --- | --- | --- |
+| Game | [Product brief](game/product.md) | Audience, platform, visual commitments and prototype context |
+| Game | [Glossary](game/context.md) | Shared domain terms used in code, tests and UI |
+| Game | [Game design](game/game-design.md) | Player experience, teams, victory and open playtest questions |
+| Game | [Game mechanics](game/game-mechanics.md) | Role draws, movement, silhouettes, paint, transforms and hits |
+| Game | [State machine](game/state-machine.md) | Phase permissions, deadline ordering and disconnect behavior |
+| Architecture | [Architecture](architecture/architecture.md) | Component responsibilities and server authority |
+| Architecture | [System design](architecture/system-design.md) | Latency, persistence, recovery, capacity and rollout targets |
+| Architecture | [Client architecture](architecture/client-architecture.md) | Browser state, rendering, input and reconnect behavior |
+| Architecture | [API design](architecture/api-design.md) | HTTP, WebSocket messages, recipient views and wire examples |
+| Architecture | [Design decisions](architecture/design-decisions.md) | Interview answers and accepted implementation defaults |
+| Development | [Implementation plan](development/implementation.md) | Ticket order, prerequisites and coding conventions |
+| Development | [Project structure](development/project-structure.md) | Workspace layout, dependency rules and module interfaces |
+| Operations | [Security](operations/security.md) | Guest identity, privacy, validation and abuse controls |
+| Operations | [Test plan](operations/test-plan.md) | Acceptance cases, suite responsibilities and release gates |
+| Operations | [Deployment](operations/deployment.md) | Environments, rollout, recovery and rollback |
+
+## Decision records
+
+ADRs preserve accepted decisions and superseded alternatives. Keep historical records when a new decision replaces them.
+
+| Record | Status |
+| --- | --- |
+| [0001 Server validates gameplay](adr/0001-server-validates-gameplay.md) | Accepted |
+| [0002 PixiJS rendering](adr/0002-pixijs-rendering.md) | Superseded by 0004 |
+| [0003 One SQLite-backed Durable Object per room](adr/0003-durable-object-per-room.md) | Accepted |
+| [0004 Phaser game client](adr/0004-phaser-game-client.md) | Accepted |
+| [0005 Per-part paint](adr/0005-body-part-paint.md) | Superseded by 0006 |
+| [0006 Predefined UV mapping](adr/0006-predefined-uv-mapping.md) | Accepted |
+
+## Implementation records
+
+The [implementation plan](development/implementation.md) owns the roadmap. These records describe each completed ticket's behavior, fixtures, checks and limits at the time of implementation.
+
+1. [01 Guest Lobby](implementation/01-guest-lobby.md)
+2. [02 Session safety](implementation/02-session-safety.md)
+3. [03 Preset selection](implementation/03-preset-selection.md)
+4. [04 Private Hiding](implementation/04-private-hiding.md)
+
+The original UI prototypes have their own [guide](../mockup/README.md). Keep specifications in the topic folders above, accepted decision changes in `adr/`, and ticket evidence in `implementation/`. Use lowercase kebab-case filenames and update relative links whenever a document moves. Keep the root README focused on setup and current behavior.

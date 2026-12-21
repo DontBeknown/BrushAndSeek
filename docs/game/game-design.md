@@ -43,7 +43,7 @@ For each player, calculate their **Seeker share** by dividing their completed ma
 
 Newcomers use the fraction of slots reserved for Seekers until they complete their first match. With two Seekers and four Hiders, the draw uses 2/6 for a newcomer. Abandoned matches do not count.
 
-The game gives each player a Hider draw weight of `1 + 2 × SeekerShare`. It uses the full fraction and rounds only the displayed values. The server [draws one Hider at a time](GAME_MECHANICS.md#role-assignment). Each remaining player’s chance on that draw is their weight divided by the remaining total. Once all Hider slots are filled, the remaining players become Seekers.
+The game gives each player a Hider draw weight of `1 + 2 × SeekerShare`. It uses the full fraction and rounds only the displayed values. The server [draws one Hider at a time](game-mechanics.md#role-assignment). Each remaining player’s chance on that draw is their weight divided by the remaining total. Once all Hider slots are filled, the remaining players become Seekers.
 
 | Player | Matches as Seeker | Matches played here | Seeker share | Hider weight |
 | --- | --- | --- | --- | --- |
@@ -121,7 +121,7 @@ During Hiding, image switches and pose changes are instant. During Search, each 
 1. Choose a destination picture. A **2-second delay** begins.
 2. During the delay the Hider stays fixed in the source picture. They can keep painting, remain clickable and still emit scheduled Sound Cues. A successful find ends the escape attempt.
 3. If still hidden when the delay ends, the Hider arrives with their latest camouflage and can move immediately. A spot one quarter of the way across and halfway down stays at those proportions even if the image dimensions change.
-4. If the body would cross an edge or the hips would be too close to another Hider, the server [finds the nearest legal spot](GAME_MECHANICS.md#collision-and-placement) by straight-line distance in the destination picture. If several spots tie, the server chooses randomly among them. The Hider keeps their pose, facing and rotation.
+4. If the body would cross an edge or the hips would be too close to another Hider, the server [finds the nearest legal spot](game-mechanics.md#collision-and-placement) by straight-line distance in the destination picture. If several spots tie, the server chooses randomly among them. The Hider keeps their pose, facing and rotation.
 
 ### Directional sound
 
@@ -184,4 +184,4 @@ For example, a Hider who starts switching from Forest to Beach with exactly two 
 - At 15% standing height, can Seekers tap narrow limbs on phones and track a Hider moving at one standing height per second? Which brush sizes let Hiders paint recognizable details?
 - How should the game show survivors across several pictures within the 10-second Reveal?
 
-See the [project glossary](CONTEXT.md) for shared terms and the [design brief](https://chatgpt.com/space/page_24779bc0f9a081918418f77286f5c28c) for the planning record.
+See the [project glossary](context.md) for shared terms and the [design brief](https://chatgpt.com/space/page_24779bc0f9a081918418f77286f5c28c) for the planning record.

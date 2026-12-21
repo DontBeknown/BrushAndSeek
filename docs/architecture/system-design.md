@@ -1,6 +1,6 @@
 # Brush & Seek system design
 
-First playtest plan. The [game design](GAME_DESIGN.md) defines the rules and the [glossary](CONTEXT.md) defines player roles.
+First playtest plan. The [game design](../game/game-design.md) defines the rules and the [glossary](../game/context.md) defines player roles.
 
 ## Playtest targets
 
@@ -21,7 +21,7 @@ Test two situations during Search. First, put all four Hiders in one picture, mo
 
 ## Multiplayer authority
 
-[The server validates gameplay](docs/adr/0001-server-validates-gameplay.md). Browsers draw the scene and can show immediate brush feedback. During Hiding, withhold Hider positions and paint from Seekers. During Search, a Seeker who inspects received data may discover individual Hider positions.
+[The server validates gameplay](../adr/0001-server-validates-gameplay.md). Browsers draw the scene and can show immediate brush feedback. During Hiding, withhold Hider positions and paint from Seekers. During Search, a Seeker who inspects received data may discover individual Hider positions.
 
 The server's match module accepts player actions and returns confirmed outcomes and updates for each player. For a guess, the browser sends the picture and tap coordinates. The module checks the phase, role, cooldown and frontmost Hider at that point. It owns movement limits, switch timing, finds and victory. Test these rules through the same interface used for live actions.
 
@@ -35,7 +35,7 @@ Before acting on a timer, verify the match, phase and current deadline. Ignore s
 
 When Hiding begins, the match module independently draws one of five starting poses with equal probability for each Hider, including offline players. Allow repeated poses within and across matches. Draw Facing independently with equal odds of left and right. Set rotation to 0° relative to the pose.
 
-Assign a random picture and position where the oriented silhouette fits. Enforce [minimum hip separation](GAME_MECHANICS.md#collision-and-placement) at spawn, during movement and on picture arrival. Allow partial overlap. Shuffle the full Hider roster once per match for unique initial draw order. Persist draw order, pose, Facing, rotation, spot and unpainted appearance together. Use a controllable random source to verify that placement retries preserve pose and orientation and all four Hiders receive distinct spots. Restore the latest confirmed state on reconnect or restart.
+Assign a random picture and position where the oriented silhouette fits. Enforce [minimum hip separation](../game/game-mechanics.md#collision-and-placement) at spawn, during movement and on picture arrival. Allow partial overlap. Shuffle the full Hider roster once per match for unique initial draw order. Persist draw order, pose, Facing, rotation, spot and unpainted appearance together. Use a controllable random source to verify that placement retries preserve pose and orientation and all four Hiders receive distinct spots. Restore the latest confirmed state on reconnect or restart.
 
 During Hiding, preserve the last confirmed spot and paint on disconnect. On reconnect, restore the same state under the current phase's control rules. Never reroll on reconnect or at Search start. A Hider who sent no input remains a valid target.
 
@@ -55,11 +55,11 @@ Measure time until all four pictures are ready, peak memory, frame time and touc
 
 ### Rendering
 
-Build the Phaser artwork and server [hit masks](GAME_MECHANICS.md#hit-detection) from the same pose assets, with matching hip anchors and scale. Package the five 256 × 256 bit-packed masks as shared static assets. Room snapshots reference poses and transforms without duplicating mask data.
+Build the Phaser artwork and server [hit masks](../game/game-mechanics.md#hit-detection) from the same pose assets, with matching hip anchors and scale. Package the five 256 × 256 bit-packed masks as shared static assets. Room snapshots reference poses and transforms without duplicating mask data.
 
-Use [Phaser for browser gameplay](docs/adr/0004-phaser-game-client.md). The gameplay scene draws the picture, Hiders and painting panel. It maps pointer input through the active view into picture coordinates. For painting, undo the Hider’s spin and flip around the Hip Anchor to obtain body coordinates. Keep Phaser objects out of match rules, network messages and saved strokes.
+Use [Phaser for browser gameplay](../adr/0004-phaser-game-client.md). The gameplay scene draws the picture, Hiders and painting panel. It maps pointer input through the active view into picture coordinates. For painting, undo the Hider’s spin and flip around the Hip Anchor to obtain body coordinates. Keep Phaser objects out of match rules, network messages and saved strokes.
 
-For guesses, send the picture slot and normalized tap coordinates even when the tap appears to miss. For touch input include the displayed picture’s shorter side in CSS pixels. The server checks the [silhouette masks](GAME_MECHANICS.md#hit-detection) at the estimated scene time before applying any touch tolerance. Test a tap through a gap in a rotated Hider’s silhouette with a second Hider behind it.
+For guesses, send the picture slot and normalized tap coordinates even when the tap appears to miss. For touch input include the displayed picture’s shorter side in CSS pixels. The server checks the [silhouette masks](../game/game-mechanics.md#hit-detection) at the estimated scene time before applying any touch tolerance. Test a tap through a gap in a rotated Hider’s silhouette with a second Hider behind it.
 
 Draw the main view and the enlarged panel from the same camouflage data. Cache unchanged paint and backgrounds. Test panel alignment and tap accuracy after resizing and after a resolution change. Profile the six-player workload on phones before claiming the frame targets.
 
@@ -67,7 +67,7 @@ Draw the main view and the enlarged panel from the same camouflage data. Cache u
 
 Give the rotation dial and flip button separate touch areas outside the picture and painting panel. Route each pointer to its starting control through release or cancellation. Stop dial rotation on release and clear pending dial input when a transition locks controls. Show the flip cooldown using the same deadline as desktop controls.
 
-During Hiding and Search, drag the Hider in the main picture to move. Preserve the initial touch offset and send the normalized hip target. Phaser and the server both apply [speed-limited follow](GAME_MECHANICS.md#movement). Clear the target on release or cancellation. Use a separate painting panel showing an enlarged view of the Hider and surrounding picture. A stroke in the panel paints only the Hider and never moves them. Map strokes back to the same body coordinates used for desktop painting. Magnification adds no extra source detail or color sampling.
+During Hiding and Search, drag the Hider in the main picture to move. Preserve the initial touch offset and send the normalized hip target. Phaser and the server both apply [speed-limited follow](../game/game-mechanics.md#movement). Clear the target on release or cancellation. Use a separate painting panel showing an enlarged view of the Hider and surrounding picture. A stroke in the panel paints only the Hider and never moves them. Map strokes back to the same body coordinates used for desktop painting. Magnification adds no extra source detail or color sampling.
 
 Test a narrow screen by painting a stripe that continues a line in the background. Check that the stripe lines up in the main picture, that a stroke crossing the panel edge cannot move the Hider and that dragging the Hider carries the stripe with them.
 
@@ -91,7 +91,7 @@ Use these additional provisional 95th-percentile targets for the first playtest.
 
 Draw local feedback immediately. Test a persistent connection and compact action messages with the server near the intended players. Compare results by region, device and network type under the six-player workload. These targets have not been measured yet.
 
-Use limited lag compensation for guesses during Search. The server estimates when the Seeker saw the scene from observed network timing and caps how far back it checks. Keep recent picture membership, hip positions, poses, facing, spin angles and draw order so the server can [test silhouette masks](GAME_MECHANICS.md#hit-detection) in the displayed orientation. A browser timestamp alone cannot authorize a rewind.
+Use limited lag compensation for guesses during Search. The server estimates when the Seeker saw the scene from observed network timing and caps how far back it checks. Keep recent picture membership, hip positions, poses, facing, spin angles and draw order so the server can [test silhouette masks](../game/game-mechanics.md#hit-detection) in the displayed orientation. A browser timestamp alone cannot authorize a rewind.
 
 Start playtesting with a proposed 150 ms rewind cap. For a switch at 2,000 ms and a guess received at 2,050 ms, an estimated view time of 1,950 ms lets the server check the source picture. A valid catch cancels the escape. Test that a guess cannot catch the Hider in the source picture when the switch is older than the cap.
 
@@ -107,17 +107,17 @@ Measure local brush feedback, the time until a Seeker sees a Hider move, and the
 
 While a Hider moves or paints, send at most one combined update every 50 ms (20 Hz). Apply movement changes immediately in the local view, including reversals and stops. Include the latest movement input and the ordered brush samples collected since the previous update. Flush the final stroke samples and movement stop at the next interval, then send no idle movement or paint messages. The server changes velocity at acceptance with no acceleration or coasting. Reconcile local prediction against confirmed positions. Send Seeker guesses immediately.
 
-Keep local drawing independent of the network interval. Phaser and server hit history use [linear interpolation](GAME_MECHANICS.md#decision-25--linear-interpolation-for-moving-targets) for hip position and signed spin between confirmed samples. Apply pose, facing, picture and draw order changes at their confirmed timestamps. Never interpolate between pictures. Include batching and interpolation in the 150 ms remote movement target. A change just after a send can spend nearly 50 ms waiting, leaving about 100 ms for transport, validation, interpolation and display.
+Keep local drawing independent of the network interval. Phaser and server hit history use [linear interpolation](../game/game-mechanics.md#decision-25--linear-interpolation-for-moving-targets) for hip position and signed spin between confirmed samples. Apply pose, facing, picture and draw order changes at their confirmed timestamps. Never interpolate between pictures. Include batching and interpolation in the 150 ms remote movement target. A change just after a send can spend nearly 50 ms waiting, leaving about 100 ms for transport, validation, interpolation and display.
 
 Test that movement and painting together stay within 20 updates per second, that lifting a finger between sends preserves the final brush mark and that a stationary Hider stops generating updates.
 
 ### Camouflage as brush strokes
 
-Use [one 512 × 512 paint texture per Hider](GAME_MECHANICS.md#paint-rendering) for the main picture and enlarged panel across all poses. A single RGBA8 copy for four Hiders totals 4 MiB. Profile the five shared UV maps, temporary textures and extra copies separately. Keep texture resolution independent of hit masks and normalized stroke coordinates.
+Use [one 512 × 512 paint texture per Hider](../game/game-mechanics.md#paint-rendering) for the main picture and enlarged panel across all poses. A single RGBA8 copy for four Hiders totals 4 MiB. Profile the five shared UV maps, temporary textures and extra copies separately. Keep texture resolution independent of hit masks and normalized stroke coordinates.
 
 Initialize all paintable surfaces to opaque white (`#FFFFFF`) at match start. An empty stroke history represents this base. On reconnect or texture loss, rebuild from white and replay confirmed strokes once. Preserve the background through gaps in the silhouette.
 
-Use [predefined UV maps](docs/adr/0006-predefined-uv-mapping.md). The server stores original ordered body coordinates with the confirmed drawing pose and pins the UV map version per match. Keep that asset set available through recovery. Phaser uses the same [linear dab interpolation](GAME_MECHANICS.md#brush-strokes) for prediction, confirmed strokes and replay. Interpolate in drawing space, then map visible coverage to the texture. Blend each covered texture pixel once per dab.
+Use [predefined UV maps](../adr/0006-predefined-uv-mapping.md). The server stores original ordered body coordinates with the confirmed drawing pose and pins the UV map version per match. Keep that asset set available through recovery. Phaser uses the same [linear dab interpolation](../game/game-mechanics.md#brush-strokes) for prediction, confirmed strokes and replay. Interpolate in drawing space, then map visible coverage to the texture. Blend each covered texture pixel once per dab.
 
 Render input locally immediately. Send only new points in the combined 50 ms update, including a sequence number. The room validates ownership, phase, brush settings, coordinates and sequence before appending accepted points. Ignore duplicate batches. Keep strokes private from Seekers during Hiding and the loading wait.
 
@@ -143,7 +143,7 @@ Check provider limits against measured connections, compute time, message volume
 
 ### Selected host — Cloudflare Durable Objects
 
-[Use one SQLite-backed Durable Object per room](docs/adr/0003-durable-object-per-room.md). A Worker routes WebSocket connections by room ID. Keep the same room across rematches to preserve role history. The room passes authenticated player actions and server time to the match module and distributes the resulting updates. Keep Cloudflare connection and storage code outside the match rules.
+[Use one SQLite-backed Durable Object per room](../adr/0003-durable-object-per-room.md). A Worker routes WebSocket connections by room ID. Keep the same room across rematches to preserve role history. The room passes authenticated player actions and server time to the match module and distributes the resulting updates. Keep Cloudflare connection and storage code outside the match rules.
 
 [Cloudflare pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/) lists 100,000 requests and 13,000 GB-s per day on Free. Each 20 incoming WebSocket messages count as one request. Outgoing messages are unmetered for this request calculation.
 

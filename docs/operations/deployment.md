@@ -1,8 +1,8 @@
 # Brush & Seek deployment runbook
 
-**Proposed first playtest deployment.** One Cloudflare Worker serves the built browser, routes HTTPS and upgrades WebSockets on one origin. Each lobby uses one SQLite-backed RoomObject across rematches. A separate AdmissionCoordinator serializes capacity reservations. See the [architecture](ARCHITECTURE.md), [workspace plan](PROJECT_STRUCTURE.md) and [release tests](TEST_PLAN.md).
+**Proposed first playtest deployment.** One Cloudflare Worker serves the built browser, routes HTTPS and upgrades WebSockets on one origin. Each lobby uses one SQLite-backed RoomObject across rematches. A separate AdmissionCoordinator serializes capacity reservations. See the [architecture](../architecture/architecture.md), [workspace plan](../development/project-structure.md) and [release tests](test-plan.md).
 
-Ticket 01 now includes local Wrangler configuration, browser builds and automated checks; see [README.md](README.md). The staging/production configuration and release commands below remain proposed. No deployed Cloudflare resources, credentials or release workflows are included.
+Ticket 01 now includes local Wrangler configuration, browser builds and automated checks; see [README.md](../../README.md). The staging/production configuration and release commands below remain proposed. No deployed Cloudflare resources, credentials or release workflows are included.
 
 ## Environments
 
@@ -66,7 +66,7 @@ Example staging config, relative to `apps/worker/`. Replace the example domain w
 
 Use the [Cloudflare CI authentication guide](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/) when provisioning `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. Store them in protected environment settings. Use narrowly scoped deployment tokens for each target. Restrict route changes to the intended zone. Keep deployment credentials out of Worker runtime variables, browser builds, repository files and untrusted pull requests.
 
-Enforce the [security design](SECURITY.md) before opening access. Check Origin, secure guest cookies, socket replacement and private picture headers on the deployed hostname. Start with presets only. Enable uploads after bounded WebP decoding passes malformed-input, CPU and memory checks in staging. If validation fails, keep uploads disabled and continue testing presets.
+Enforce the [security design](security.md) before opening access. Check Origin, secure guest cookies, socket replacement and private picture headers on the deployed hostname. Start with presets only. Enable uploads after bounded WebP decoding passes malformed-input, CPU and memory checks in staging. If validation fails, keep uploads disabled and continue testing presets.
 
 ### Storage upgrades
 
@@ -77,14 +77,14 @@ Enforce the [security design](SECURITY.md) before opening access. Check Origin, 
 
 ## CI/CD
 
-Proposed GitHub Actions jobs use the [root scripts](PROJECT_STRUCTURE.md#build-order-and-checks). Run from the repository root unless indicated. Pin the toolchain and workflow actions. Serialize releases per environment so an older build cannot overtake a newer one.
+Proposed GitHub Actions jobs use the [root scripts](../development/project-structure.md#build-order-and-checks). Run from the repository root unless indicated. Pin the toolchain and workflow actions. Serialize releases per environment so an older build cannot overtake a newer one.
 
 | Trigger | Job | Required outcome |
 | --- | --- | --- |
 | Pull request | Install from lockfile, lint, check imports and types, run unit and Worker suites, build web, run local browser tests and dry-run bundle | All checks pass without deployment credentials. Validate both release configurations. |
 | Merge to main | Deploy the tested revision to staging and run smoke tests | Record commit, Worker version, asset digest, schema version and smoke outcome. Block promotion on failure. |
 | Protected release | Verify staging evidence and approved cap. Deploy the same source, lockfile and browser artifact with production configuration. | Confirm production origin and bindings before publishing. Smoke test and observe a complete match before widening access. |
-| Manual qualification | Run [load and mobile checks](TEST_PLAN.md#load-and-release-gates) with a declared budget | Record highest passing cap separately from peak attempted load. |
+| Manual qualification | Run [load and mobile checks](test-plan.md#load-and-release-gates) with a declared budget | Record highest passing cap separately from peak attempted load. |
 
 ### Proposed commands
 
@@ -132,4 +132,4 @@ Retain detailed diagnostics for at most 24 hours and then keep aggregates only. 
 1. Record the failing version, last passing build and schema versions. Set `STARTS_ENABLED=false` through a reviewed configuration deployment if admission needs to stop. Keep existing rooms reachable. Configuration flags in this proposal take effect on deployment.
 2. Check [Cloudflare rollback restrictions](https://developers.cloudflare.com/workers/versions-and-deployments/rollbacks/). A Durable Object class lifecycle change can block rollback. Verify older code can read current rows, snapshots and pose assets. A code rollback does not reverse SQLite writes.
 3. If compatible, restore the previous tested Worker and matching browser assets. Verify admission flags and cap again. If incompatible, ship a forward fix retaining the current bindings and schema. Preserve committed results.
-4. Reconnect a test room, check remaining time, replay paint, finish a match and inspect quota headroom. Restore starts at the last passing cap only after smoke tests and monitoring recover. Record the incident and add a regression case to [TEST_PLAN.md](TEST_PLAN.md).
+4. Reconnect a test room, check remaining time, replay paint, finish a match and inspect quota headroom. Restore starts at the last passing cap only after smoke tests and monitoring recover. Record the incident and add a regression case to [test-plan.md](test-plan.md).

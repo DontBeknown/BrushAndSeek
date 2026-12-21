@@ -1,5 +1,7 @@
 # Brush & Seek
 
+Start with the [documentation index](docs/README.md) for game rules, architecture, implementation tickets and release guidance. Contributor instructions are in [AGENTS.md](AGENTS.md).
+
 Tickets **01 Guest Lobby**, **02 Session safety**, **03 Preset selection** and **04 Private Hiding** are implemented locally. Guests share a live roster and recover their seats on reload; session warnings, safe tab takeover and recovery run on server deadlines. The Host can configure teams, draw roles and appoint a picker. The picker chooses four bundled scenes, or the server fills empty slots at timeout. Confirmation places white Hider silhouettes in Phaser and starts 90 seconds of private Hiding. Seekers decode backgrounds behind a waiting screen and enter Search only when ready. The original UI prototypes remain in `mockup/`.
 
 ## Run locally
@@ -40,4 +42,4 @@ The [ticket 01](docs/implementation/01-guest-lobby.md), [ticket 02](docs/impleme
 
 Idle sessions expire after 30 minutes; the private **Stay Connected** prompt appears two minutes before expiry and extends only that player's idle deadline. The six-hour absolute deadline remains fixed. Another tab replaces this tab until you choose **Resume here**. Admission and rate budgets are ticket 17 work. This build is for local evaluation, not a public playtest deployment.
 
-See [IMPLEMENTATION.md](IMPLEMENTATION.md) for the remaining tickets and [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md) for package responsibilities.
+See the [implementation plan](docs/development/implementation.md) for the remaining tickets and [project structure](docs/development/project-structure.md) for package responsibilities.

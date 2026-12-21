@@ -1,6 +1,6 @@
 # Brush & Seek game mechanics
 
-First playtest draft. The rules below come from [Game design](GAME_DESIGN.md), [System design](SYSTEM_DESIGN.md) and the [API contract](API_DESIGN.md). The open decisions still need playtest defaults.
+First playtest draft. The rules below come from [Game design](game-design.md), [System design](../architecture/system-design.md) and the [API contract](../architecture/api-design.md). The open decisions still need playtest defaults.
 
 ## Decision 1 — Human silhouette
 

@@ -1,25 +1,33 @@
 # Brush & Seek project structure
 
-**Implementation layout for the first playtest.** Ticket 01 establishes `apps/web`, `apps/worker`, `packages/protocol`, `packages/match` and the root verification tooling. The rest of the tree below remains proposed and is added with its first caller. The browser and Worker ship together, while Lobby and Match rules run independently in tests. See [local setup](README.md).
+**Implementation layout for the first playtest.** Ticket 01 establishes `apps/web`, `apps/worker`, `packages/protocol`, `packages/match` and the root verification tooling. The rest of the tree below remains proposed and is added with its first caller. The browser and Worker ship together, while Lobby and Match rules run independently in tests. See [local setup](../../README.md).
 
 ## Stack
 
 | Area | Choice | Reason |
 | --- | --- | --- |
-| Browser | Native HTML/CSS, TypeScript, Phaser and Vite | Keep menus, forms and HUD accessible. One [GameplayScene](CLIENT_ARCHITECTURE.md) retains textures across phases. Vite emits static assets. |
-| Server | Cloudflare Worker, WebSockets and SQLite-backed Durable Objects | Serialize decisions inside [one room per lobby](docs/adr/0003-durable-object-per-room.md). Keep temporary pictures and checkpoints local to that room. |
-| Protocol | JSON over HTTPS and WSS, raw WebP for uploads, Zod for runtime schemas | Infer TypeScript wire types from the validators used at both ends of the [v1 contract](API_DESIGN.md). |
+| Browser | Native HTML/CSS, TypeScript, Phaser and Vite | Keep menus, forms and HUD accessible. One [GameplayScene](../architecture/client-architecture.md) retains textures across phases. Vite emits static assets. |
+| Server | Cloudflare Worker, WebSockets and SQLite-backed Durable Objects | Serialize decisions inside [one room per lobby](../adr/0003-durable-object-per-room.md). Keep temporary pictures and checkpoints local to that room. |
+| Protocol | JSON over HTTPS and WSS, raw WebP for uploads, Zod for runtime schemas | Infer TypeScript wire types from the validators used at both ends of the [v1 contract](../architecture/api-design.md). |
 | Tooling | npm workspaces, strict TypeScript, ESLint, Wrangler | Use one lockfile and pin the Node LTS release and npm version in the root toolchain. Generate Worker binding types from configuration. |
 | Verification | Vitest, Cloudflare Workers Vitest integration, Playwright and a scripted WebSocket driver | Exercise deterministic rules, real storage behavior, browser interaction and concurrent rooms separately. |
 
-Phaser and the [versioned pose maps](docs/adr/0006-predefined-uv-mapping.md) are accepted decisions. Ticket 01 pins npm, Vite, Zod and the testing tools in the workspace manifests and lockfile. Ticket 04 adds the geometry workspace, Phaser 3.90.0 and the gameplay directory. Geometry owns five versioned prototype masks and placement bounds; UV paint maps and later-ticket directories remain deferred.
+Phaser and the [versioned pose maps](../adr/0006-predefined-uv-mapping.md) are accepted decisions. Ticket 01 pins npm, Vite, Zod and the testing tools in the workspace manifests and lockfile. Ticket 04 adds the geometry workspace, Phaser 3.90.0 and the gameplay directory. Geometry owns five versioned prototype masks and placement bounds; UV paint maps and later-ticket directories remain deferred.
 
 ## Proposed repository
 
 ```text
 BrushAndSeek/
-├── *.md                          Design specifications
-├── docs/adr/                     Decisions and superseded alternatives
+├── README.md                     Local setup and current implementation status
+├── AGENTS.md                     Contributor instructions
+├── docs/
+│   ├── README.md                 Documentation index and reading paths
+│   ├── game/                     Product, glossary, game rules and phases
+│   ├── architecture/             Runtime, client, API and design rationale
+│   ├── development/              Implementation plan and project structure
+│   ├── operations/               Security, testing and deployment
+│   ├── adr/                      Decisions and superseded alternatives
+│   └── implementation/           Ticket run records and verification limits
 ├── package.json                  Private workspace and root scripts
 ├── package-lock.json
 ├── tsconfig.base.json            Strict options, platform libraries set per project
@@ -69,7 +77,7 @@ protocol and geometry -> no other workspace packages
 
 - **Web** owns Phaser and DOM objects. UI and gameplay subscribe to the same GameStore. Both submit intentions through GameClient. Neither opens a socket or advances the match clock.
 - **Worker** translates validated wire messages into authenticated actions and maps authorized results back to wire schemas. Keep cookies, WebSocket generations, alarms, SQL and provider bindings here.
-- **Match** owns the [state machine](STATE_MACHINE.md), role history rules, placement, movement, ordered strokes, hit history, cooldowns, timers and victory. Its private checkpoint includes data a Seeker must never receive. No browser, network, SQL or Worker imports.
+- **Match** owns the [state machine](../game/state-machine.md), role history rules, placement, movement, ordered strokes, hit history, cooldowns, timers and victory. Its private checkpoint includes data a Seeker must never receive. No browser, network, SQL or Worker imports.
 - **Geometry** owns coordinate transforms, Hip Anchor math, binary masks, interpolation and five pose maps. Pin the data version per match. Use separate public entry points for shared math and client-only texture data so Worker bundles omit rendering assets.
 - **Protocol** validates structure, ranges and versions. Match decides whether an otherwise valid action is legal now. Keep private snapshots outside this package.
 
@@ -89,13 +97,13 @@ Use a controlled clock and seeded random source in tests. Production supplies se
 
 ### Example change through the modules
 
-For a Seeker tap, Phaser converts the pointer to picture coordinates. GameClient sends a guess immediately. The Worker validates the frame and resolves the seat. Match reconstructs the visible scene, tests silhouettes and returns a decision. RoomObject commits any find before it sends authorized events. GameClient removes the caught Hider on confirmation. Changing touch tolerance belongs in [hit detection](GAME_MECHANICS.md#hit-detection) and its tests. It should leave transport and storage unchanged.
+For a Seeker tap, Phaser converts the pointer to picture coordinates. GameClient sends a guess immediately. The Worker validates the frame and resolves the seat. Match reconstructs the visible scene, tests silhouettes and returns a decision. RoomObject commits any find before it sends authorized events. GameClient removes the caught Hider on confirmation. Changing touch tolerance belongs in [hit detection](../game/game-mechanics.md#hit-detection) and its tests. It should leave transport and storage unchanged.
 
 ## Build order and checks
 
-1. Define protocol fixtures and geometry reference cases. Resolve the missing pose, flip and spin action formats and corresponding state updates in [API_DESIGN.md](API_DESIGN.md) before wiring those controls. Include the map version needed for replay.
+1. Define protocol fixtures and geometry reference cases. Resolve the missing pose, flip and spin action formats and corresponding state updates in [api-design.md](../architecture/api-design.md) before wiring those controls. Include the map version needed for replay.
 2. Implement Match with deterministic traces, then connect RoomObject and SQLite. Prove a two-player preset match can finish and recover.
 3. Connect GameClient, HTML and Phaser. Exercise a six-player rematch, late entry and texture cleanup. Enable uploads only after decoder checks pass.
-4. Run the [test plan](TEST_PLAN.md) and promote the same revision through [deployment](DEPLOYMENT.md).
+4. Run the [test plan](../operations/test-plan.md) and promote the same revision through [deployment](../operations/deployment.md).
 
 Proposed root scripts are `lint`, `typecheck`, `test:unit`, `test:worker`, `build`, `test:e2e` and `test:load`. Build shared packages first, then web, then validate the Worker bundle against the built assets. Keep load runs opt-in with an explicit target and budget.

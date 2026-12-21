@@ -1,6 +1,6 @@
 # Brush & Seek test plan
 
-**First playtest acceptance criteria.** Tickets 01–03 have local automated coverage recorded in the [Lobby record](docs/implementation/01-guest-lobby.md), [session record](docs/implementation/02-session-safety.md) and [selection record](docs/implementation/03-preset-selection.md). The remaining cases are planned; no passing load or physical-device results are claimed. Use the [project layout](PROJECT_STRUCTURE.md) for test locations and the [deployment runbook](DEPLOYMENT.md) for release gates.
+**First playtest acceptance criteria.** Tickets 01–03 have local automated coverage recorded in the [Lobby record](../implementation/01-guest-lobby.md), [session record](../implementation/02-session-safety.md) and [selection record](../implementation/03-preset-selection.md). The remaining cases are planned; no passing load or physical-device results are claimed. Use the [project layout](../development/project-structure.md) for test locations and the [deployment runbook](deployment.md) for release gates.
 
 ## How to run the suites
 
@@ -18,7 +18,7 @@ Start with a 1 Seeker / 1 Hider fixture and a 2 Seeker / 4 Hider fixture. Includ
 
 ## Unit tests
 
-Use [game mechanics](GAME_MECHANICS.md) and the [state machine](STATE_MACHINE.md) as the expected behavior. Call the same action, time advancement and view interfaces as RoomObject. Advance simulated time explicitly. Avoid real sleeps.
+Use [game mechanics](../game/game-mechanics.md) and the [state machine](../game/state-machine.md) as the expected behavior. Call the same action, time advancement and view interfaces as RoomObject. Advance simulated time explicitly. Avoid real sleeps.
 
 | ID | Stimulus | Expected result |
 | --- | --- | --- |
@@ -43,7 +43,7 @@ For every timed transition test one millisecond before, exactly at and one milli
 
 ## Integration and security
 
-Exercise [wire contracts](API_DESIGN.md), actual SQLite writes and [security controls](SECURITY.md). Validate errors, persistent effects and the absence of unauthorized events.
+Exercise [wire contracts](../architecture/api-design.md), actual SQLite writes and [security controls](security.md). Validate errors, persistent effects and the absence of unauthorized events.
 
 | ID | Exercise | Pass condition |
 | --- | --- | --- |
@@ -55,7 +55,7 @@ Exercise [wire contracts](API_DESIGN.md), actual SQLite writes and [security con
 | I06 | Restart before a five-second save, after a catch and after result commit. Delay a periodic save past an event save. | Latest committed revision wins. Original deadlines survive. No lost committed catch, repeated history or invented cue. Measure movement and paint rollback. |
 | I07 | Fail an outcome commit and interrupt upload cleanup. Retry after a rematch using the same slot. | No premature outcome. Recovery commits once. Old cleanup cannot access the new match's bytes. |
 | I08 | Race starts near the seat cap and at 80% and 90% projected usage. Repeat reservations and cross midnight UTC. | Atomic reservations, stricter threshold applied, reconnect free of extra seats. Reset daily counters while retaining live reservations. |
-| I09 | Exceed creation, failed-join, frame-size and message budgets. Inspect diagnostics. | Enforce the [abuse limits](SECURITY.md#abuse-limits-and-diagnostics), including close 1009 for oversized input. No tokens, codes, pictures or gameplay payloads in logs. |
+| I09 | Exceed creation, failed-join, frame-size and message budgets. Inspect diagnostics. | Enforce the [abuse limits](security.md#abuse-limits-and-diagnostics), including close 1009 for oversized input. No tokens, codes, pictures or gameplay payloads in logs. |
 
 ## Multiplayer scenarios
 
@@ -93,7 +93,7 @@ Estimates assume 20 messages/s per player and 20 messages per request equivalent
 
 Report median and p95 per device and network. Measure local paint and movement separately from input to first visible change (≤33 ms p95). Film both screens together for remote movement (≤150 ms). Measure guesses to the first frame showing confirmed find or miss (≤200 ms). Count unanswered guesses as failures and report them separately. Record sample counts and cold starts.
 
-**Promotion requires** both layouts passing gameplay, privacy, recovery, visual and latency checks, plus a projected 15 player-hour day below 80% of every tracked daily allowance. Keep the last passing cap on failure. Follow [rollout criteria](SYSTEM_DESIGN.md#criteria-for-raising-the-cap).
+**Promotion requires** both layouts passing gameplay, privacy, recovery, visual and latency checks, plus a projected 15 player-hour day below 80% of every tracked daily allowance. Keep the last passing cap on failure. Follow [rollout criteria](../architecture/system-design.md#criteria-for-raising-the-cap).
 
 ### Run record
 

@@ -1,10 +1,10 @@
 # Brush & Seek client architecture
 
-This is the first playtest design. See the [decision register](DESIGN_DECISIONS.md) for alternatives and the [security design](SECURITY.md) for trust boundaries.
+This is the first playtest design. See the [decision register](design-decisions.md) for alternatives and the [security design](../operations/security.md) for trust boundaries.
 
 ## Browser UI and gameplay
 
-Use native HTML and CSS for menus, forms and results. Use [Phaser](docs/adr/0004-phaser-game-client.md) for gameplay rendering and pointer input. This keeps file selection, keyboard focus and responsive layout in the browser while Phaser handles the picture and painting surfaces. The main coordination cost is keeping both views in sync when the match changes phase.
+Use native HTML and CSS for menus, forms and results. Use [Phaser](../adr/0004-phaser-game-client.md) for gameplay rendering and pointer input. This keeps file selection, keyboard focus and responsive layout in the browser while Phaser handles the picture and painting surfaces. The main coordination cost is keeping both views in sync when the match changes phase.
 
 | Surface | Responsibility |
 | --- | --- |
@@ -12,9 +12,9 @@ Use native HTML and CSS for menus, forms and results. Use [Phaser](docs/adr/0004
 | Phaser | Main picture, Hider silhouettes and camouflage, enlarged painting panel, dragging, brush strokes and Seeker taps |
 | GameClient | Connection, confirmed player view, outgoing actions and reconciliation of predicted input |
 
-Following the [client boundary](ARCHITECTURE.md), both views use the same confirmed role and phase from GameClient. The [match state machine](STATE_MACHINE.md) determines which controls are available. A local countdown reaching zero cannot start Search.
+Following the [client boundary](architecture.md), both views use the same confirmed role and phase from GameClient. The [match state machine](../game/state-machine.md) determines which controls are available. A local countdown reaching zero cannot start Search.
 
-For example, during Hiding a Seeker sees a waiting screen while the browser decodes all four backgrounds. Send `pictures.ready` after decoding succeeds. Keep the pictures hidden until Search and wait for the server to authorize gameplay input. The [API](API_DESIGN.md) withholds Hider positions and paint from the waiting Seeker.
+For example, during Hiding a Seeker sees a waiting screen while the browser decodes all four backgrounds. Send `pictures.ready` after decoding succeeds. Keep the pictures hidden until Search and wait for the server to authorize gameplay input. The [API](api-design.md) withholds Hider positions and paint from the waiting Seeker.
 ## Gameplay scene lifecycle
 
 Use one Phaser `GameplayScene` across Hiding, loading, Search, settling and Reveal. Keep the picture and paint textures alive across phase changes. The scene coordinates picture, Hider and paint renderers. Separate Hider and Seeker input handlers translate gestures into actions.
@@ -36,7 +36,7 @@ On reconnect, apply the latest authorized snapshot directly. The scene must work
 
 Place an HTML/CSS overlay above the Phaser canvas. Use HTML for the timer, remaining Hider count, connection status, brush settings, pose controls, rotation dial, flip button, picture selector and cooldowns. Phaser draws the enlarged painting panel and handles strokes inside it. CSS can adapt the controls to screen size, while the browser client must coordinate input across both layers.
 
-Keep the rotation dial and flip button outside both drawing surfaces. Let pointer events pass through empty overlay space and read-only labels. Enable pointer events on interactive controls. Follow the [mobile input rules](SYSTEM_DESIGN.md#mobile-web) independently for each pointer.
+Keep the rotation dial and flip button outside both drawing surfaces. Let pointer events pass through empty overlay space and read-only labels. Enable pointer events on interactive controls. Follow the [mobile input rules](system-design.md#mobile-web) independently for each pointer.
 
 - A pointer belongs to the control or canvas surface where it started until release or cancellation. Capture it on that surface and ignore it in other handlers.
 - Dragging from the dial onto the picture continues rotation. Releasing there stops rotation without moving the Hider. A stroke crossing a toolbar cannot activate a button.
@@ -62,7 +62,7 @@ When GameClient reconciles local movement, update the simulated Hip Anchor immed
 
 Snap immediately for large errors, invalid positions, picture changes and reconnects. Clear any remaining offset when gameplay freezes. Use the displayed transform for brush input in both views so that a mark stays under the pointer. Never feed the visual offset back into movement simulation.
 
-Measure the straight-line distance between the two Hip Anchors in picture coordinates. Divide by [standing height](GAME_MECHANICS.md#decision-17--standing-height-is-15-of-the-shorter-picture-dimension), which is 15% of the shorter picture dimension regardless of Pose, Facing or rotation. Use the same correction in the main picture and enlarged painting panel.
+Measure the straight-line distance between the two Hip Anchors in picture coordinates. Divide by [standing height](../game/game-mechanics.md#decision-17--standing-height-is-15-of-the-shorter-picture-dimension), which is 15% of the shorter picture dimension regardless of Pose, Facing or rotation. Use the same correction in the main picture and enlarged painting panel.
 
 | Error as a percentage of standing height | Visual correction |
 | --- | --- |
@@ -83,7 +83,7 @@ Only transient network failures use automatic backoff. On expiry or revocation (
 
 ## Session warnings
 
-Use an accessible HTML banner with the [private server deadlines](API_DESIGN.md#session-deadlines). Estimate server time from the clock exchange. Recalculate on tab visibility changes. Announce the warning once to screen readers and leave keyboard focus where it is. Do not pause the match.
+Use an accessible HTML banner with the [private server deadlines](api-design.md#session-deadlines). Estimate server time from the clock exchange. Recalculate on tab visibility changes. Announce the warning once to screen readers and leave keyboard focus where it is. Do not pause the match.
 
 - At two minutes before idle expiry, show “Still playing?” with the countdown and **Stay Connected**. Offer **Leave Lobby** only in Lobby. Keep the banner clear of play controls.
 - Send one `session.stay` per click and disable the button while pending. Wait for updated server status before clearing the warning. On rejection, show the reason and use the latest deadlines. Never retry a confirmation automatically.
@@ -96,7 +96,7 @@ Use Phaser's automatic renderer selection with WebGL preferred. Keep a Canvas pa
 
 1. Decode match backgrounds once per slot. Key resources by match and slot and invalidate replacements. Use the server-accepted picture even for the picker. Discard late loads from previous matches.
 2. Draw the background, then visible Hiders in increasing confirmed z order, then effects. Rotate and flip around the Hip Anchor. The enlarged panel uses the same pose and paint at a different scale.
-3. Keep one cached paint texture per visible Hider. Start white. Interpolate dabs in drawing space, clip to the silhouette and map them through the drawing Pose's versioned UV map. Blend each affected texture pixel once per dab. Display using the current Pose. Follow [paint replay rules](GAME_MECHANICS.md) for gaps, erasing and joint crossings.
+3. Keep one cached paint texture per visible Hider. Start white. Interpolate dabs in drawing space, clip to the silhouette and map them through the drawing Pose's versioned UV map. Blend each affected texture pixel once per dab. Display using the current Pose. Follow [paint replay rules](../game/game-mechanics.md) for gaps, erasing and joint crossings.
 4. On a rejected prediction or lost texture, rebuild affected paint from confirmed samples before adding still-valid predictions once. Keep the ordered stroke history independent of GPU resources.
 
 Target 60 FPS. If sustained frame times exceed the 16.7 ms budget, reduce optional effects first, then use a stable 30 FPS presentation target. Keep picture resolution, brush sampling, hit geometry, input timing and network cadence unchanged. Profile both paths on phones with four Hiders. Four decoded 1600 × 1600 RGBA backgrounds alone need about 41 MB before GPU copies.
@@ -131,4 +131,4 @@ Install replacement views atomically, queue later updates during installation an
 - Resize during a stroke, then compare a painted joint in both views, after a Pose change and after reconnect. Verify no double blending.
 - Interrupt a drag with a catch or switch. Verify the next contact starts cleanly. Tap a HUD control over a Hider and verify no guess.
 - Run repeated rematches and check listener counts, texture memory and one action per tap. Test a late Seeker and two tabs exchanging control.
-- Measure local brush delay, remote movement delay and guess confirmation separately against the [system targets](SYSTEM_DESIGN.md). Record median and 95th percentile on Android and iOS.
+- Measure local brush delay, remote movement delay and guess confirmation separately against the [system targets](system-design.md). Record median and 95th percentile on Android and iOS.

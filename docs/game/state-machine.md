@@ -1,6 +1,6 @@
 # Brush & Seek match state machine
 
-First playtest specification. The [game rules](GAME_DESIGN.md) define outcomes. Phase and command names follow the [proposed API](API_DESIGN.md). The [room](ARCHITECTURE.md) serializes actions and timers using server time.
+First playtest specification. The [game rules](game-design.md) define outcomes. Phase and command names follow the [proposed API](../architecture/api-design.md). The [room](../architecture/architecture.md) serializes actions and timers using server time.
 
 ## Lifecycle
 
@@ -91,7 +91,7 @@ Final guesses have one inclusive receipt boundary. Freeze Search at D and reject
 
 Starting a transition preserves draw order. Completing a pose change or arriving in the destination picture brings the Hider to the front. A cancelled transition has no effect on draw order.
 
-Each Hider can have one pending transition during Search. A pose change blocks image switches and an image switch blocks pose changes. Both last two seconds and allow painting while movement and rotation are locked. Stop turning at acceptance and discard turn input until completion. A pose change ends the active stroke at completion. See [the transition rules](GAME_MECHANICS.md).
+Each Hider can have one pending transition during Search. A pose change blocks image switches and an image switch blocks pose changes. Both last two seconds and allow painting while movement and rotation are locked. Stop turning at acceptance and discard turn input until completion. A pose change ends the active stroke at completion. See [the transition rules](game-mechanics.md).
 
 When the room accepts `hider.switch`, stop continuous movement at the confirmed source position. For two seconds the Hider cannot move or start another switch. They can keep painting their own body and remain clickable and eligible for Sound Cues in the source picture. Movement input during the lock cannot queue a move for arrival.
 
@@ -240,7 +240,7 @@ While anyone remains connected, keep the result screen and normal Host successio
 
 ## Action permissions
 
-Use the [API contract](API_DESIGN.md#websocket-protocol) for payloads and responses. Apply these checks after advancing deadlines.
+Use the [API contract](../architecture/api-design.md#websocket-protocol) for payloads and responses. Apply these checks after advancing deadlines.
 
 | Actor | Allowed actions and phases |
 | --- | --- |
@@ -274,4 +274,4 @@ Reject unauthorized or out-of-phase actions without applying their gameplay effe
 
 ## Verification
 
-Use the [playtest scenarios](GAME_DESIGN.md#first-playtest-checks) for player-visible behavior and [API contract tests](API_DESIGN.md#contract-tests-before-implementation-sign-off) for timing boundaries, invalid actions, retries and recovery.
+Use the [playtest scenarios](game-design.md#first-playtest-checks) for player-visible behavior and [API contract tests](../architecture/api-design.md#contract-tests-before-implementation-sign-off) for timing boundaries, invalid actions, retries and recovery.

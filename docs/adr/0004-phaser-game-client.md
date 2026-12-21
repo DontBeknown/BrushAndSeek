@@ -12,4 +12,4 @@ Phaser gives the client a common place to handle pointer input, update the scene
 
 ## Server boundary
 
-Keep Phaser objects in the browser. The server uses picture coordinates, ordered brush samples and [binary silhouette masks](../../GAME_MECHANICS.md#hit-detection) to apply the rules. A Seeker sends a picture and tap position. The server decides which Hider, if any, was hit.
+Keep Phaser objects in the browser. The server uses picture coordinates, ordered brush samples and [binary silhouette masks](../game/game-mechanics.md#hit-detection) to apply the rules. A Seeker sends a picture and tap position. The server decides which Hider, if any, was hit.

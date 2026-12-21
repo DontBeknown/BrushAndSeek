@@ -1,6 +1,6 @@
 # Brush & Seek design questions and answers
 
-The first ten answers came from the design interview. The remaining answers apply the recommended defaults for the playtest, including existing project constraints. See [client architecture](CLIENT_ARCHITECTURE.md) and [security](SECURITY.md) for behavior and checks.
+The first ten answers came from the design interview. The remaining answers apply the recommended defaults for the playtest, including existing project constraints. See [client architecture](client-architecture.md) and [security](../operations/security.md) for behavior and checks.
 
 ## Interview choices
 

@@ -2,15 +2,15 @@
 
 The first playtest needs two playable layouts, one Seeker against one Hider and two Seekers against four Hiders. Start with two guests sharing a Lobby. By 05 they can finish a timed preset match and play again. By 06 either team can win.
 
-Tickets **01 Guest Lobby**, **02 Session safety**, **03 Preset selection** and **04 Private Hiding** are implemented for local evaluation. See [local setup](README.md) and the [01](docs/implementation/01-guest-lobby.md), [02](docs/implementation/02-session-safety.md), [03](docs/implementation/03-preset-selection.md) and [04](docs/implementation/04-private-hiding.md) run records for checks and limits. Tickets 05–18 remain unimplemented. Ticket 04 reaches Search with readiness-gated visibility; timed finish and rematch belong to 05, movement to 07 and paint to 08. Local ticket completion does not qualify a public playtest release.
+Tickets **01 Guest Lobby**, **02 Session safety**, **03 Preset selection** and **04 Private Hiding** are implemented for local evaluation. See [local setup](../../README.md) and the [01](../implementation/01-guest-lobby.md), [02](../implementation/02-session-safety.md), [03](../implementation/03-preset-selection.md) and [04](../implementation/04-private-hiding.md) run records for checks and limits. Tickets 05–18 remain unimplemented. Ticket 04 reaches Search with readiness-gated visibility; timed finish and rematch belong to 05, movement to 07 and paint to 08. Local ticket completion does not qualify a public playtest release.
 
 ## Working agreements
 
-Use the [glossary](CONTEXT.md) in code and reviews. Follow the [game rules](GAME_DESIGN.md), [mechanics](GAME_MECHANICS.md) and [phase transitions](STATE_MACHINE.md) for behavior. Keep the [wire contract](API_DESIGN.md) and its examples in sync with changes. Record changes to accepted decisions in [ADRs](docs/adr/).
+Use the [glossary](../game/context.md) in code and reviews. Follow the [game rules](../game/game-design.md), [mechanics](../game/game-mechanics.md) and [phase transitions](../game/state-machine.md) for behavior. Keep the [wire contract](../architecture/api-design.md) and its examples in sync with changes. Record changes to accepted decisions in [ADRs](../adr/).
 
 ### Folder structure
 
-Use the [proposed repository tree](PROJECT_STRUCTURE.md#proposed-repository) and [dependency rules](PROJECT_STRUCTURE.md#dependency-rules) for source, tests and generated files. Maintain the tree there. The first ticket establishes only the workspaces and tooling it exercises. Add the rest with their first use.
+Use the [proposed repository tree](project-structure.md#proposed-repository) and [dependency rules](project-structure.md#dependency-rules) for source, tests and generated files. Maintain the tree there. The first ticket establishes only the workspaces and tooling it exercises. Add the rest with their first use.
 
 ### Coding conventions
 
@@ -19,26 +19,26 @@ These are proposed defaults for new TypeScript code.
 - Enable strict checking. Parse external data from `unknown` at the receiving module’s interface. Infer message types from runtime schemas and handle action variants exhaustively.
 - Use `PascalCase` for types and classes, `camelCase` for functions and values, `UPPER_SNAKE_CASE` for shared constants and `kebab-case.ts` for modules. Pair `role-draw.ts` with `role-draw.test.ts`. Preserve names fixed by the toolchain and protocol.
 - Use verbs for actions and questions for predicates, such as `assignHidingSpots` and `canGuess`. Distinguish `playerId`, `roomId` and `matchId`. Use the same term for the same concept across UI, rules and tests.
-- Follow [wire units](API_DESIGN.md#conventions). Use `At` or `Until` for server timestamps and `Ms` for durations. Distinguish picture points, body points and CSS pixels in types. Convert pointer input to the appropriate space before submitting an intention.
+- Follow [wire units](../architecture/api-design.md#conventions). Use `At` or `Until` for server timestamps and `Ms` for durations. Distinguish picture points, body points and CSS pixels in types. Convert pointer input to the appropriate space before submitting an intention.
 - Let the workspace formatter and ESLint enforce style. Keep formatting-only edits separate from behavior changes.
 
 ### Human readability
 
-- Write the normal path in execution order. Use early returns for rejected actions and name the rule that decides each rejection. Keep same-time decisions together in [deadline priority order](STATE_MACHINE.md#deadline-priority).
+- Write the normal path in execution order. Use early returns for rejected actions and name the rule that decides each rejection. Keep same-time decisions together in [deadline priority order](../game/state-machine.md#deadline-priority).
 - Prefer a named domain operation over a boolean mode argument. A reader should be able to follow a guess from eligibility through hit testing to publication without decoding flags.
 - Comment on the reason for surprising behavior. For instance, a tap received after Search can still count because its estimated time and receipt time have separate limits. Link the rule and test both boundaries.
 - Name tests after observable outcomes, such as “a returning Seeker keeps the original Search deadline”. Keep the initial state, action and expected views visible in the test. Extract shared setup when it obscures the case.
 
 ### Coding principles
 
-1. **Give each rule one owner.** Match decides legality using supplied time and randomness. The Worker authenticates the seat, serializes events and persists decisions. The [browser](CLIENT_ARCHITECTURE.md) predicts input and reconciles against confirmed state. HTML and Phaser share one GameStore.
+1. **Give each rule one owner.** Match decides legality using supplied time and randomness. The Worker authenticates the seat, serializes events and persists decisions. The [browser](../architecture/client-architecture.md) predicts input and reconciles against confirmed state. HTML and Phaser share one GameStore.
 2. **Build each view for its recipient.** Select allowed fields for snapshots, deltas and replay. Inspect actual socket frames in privacy tests. Hiding an element in the UI cannot protect data already sent.
 3. **Make retries safe.** Commit mandatory changes before announcing them. Replay the same request without repeating its effect. Test stale sockets, alarms and saves against newer state.
 4. **Keep changes small.** Start from a failing example at a public interface. If existing code obstructs the change, isolate the behavior-preserving refactor first. Add abstractions when a real caller or test needs them.
 
 ## Module design
 
-Keep the [module interfaces](PROJECT_STRUCTURE.md#interfaces-and-invariants) small. A caller should be able to request an outcome without knowing which internal steps run first. Use this table to locate changes and choose the interface to test.
+Keep the [module interfaces](project-structure.md#interfaces-and-invariants) small. A caller should be able to request an outcome without knowing which internal steps run first. Use this table to locate changes and choose the interface to test.
 
 | Module | What callers do | What stays in the implementation |
 | --- | --- | --- |
@@ -51,9 +51,9 @@ Keep the [module interfaces](PROJECT_STRUCTURE.md#interfaces-and-invariants) sma
 
 ### Two ordering rules to keep private
 
-**Match owns deadline priority.** RoomObject supplies a receipt time with each action or connection change. Match resolves due transitions and the event in one operation. An alarm advances the same rules without a player action. Callers never pre-advance the clock to prepare a guess. Doing so could close settlement before processing an eligible tap received exactly 150 ms after Search ends. Test [deadline priority](STATE_MACHINE.md#deadline-priority) through this interface, including a late alarm and receipts at 150 and 151 ms.
+**Match owns deadline priority.** RoomObject supplies a receipt time with each action or connection change. Match resolves due transitions and the event in one operation. An alarm advances the same rules without a player action. Callers never pre-advance the clock to prepare a guess. Doing so could close settlement before processing an eligible tap received exactly 150 ms after Search ends. Test [deadline priority](../game/state-machine.md#deadline-priority) through this interface, including a late alarm and receipts at 150 and 151 ms.
 
-**GameClient owns the Hider update stream.** HTML and Phaser submit movement and paint independently. GameClient combines both into [one ordered batch](API_DESIGN.md#gameplay-examples) per active 50 ms interval at most. It tracks one sequence per Hider per match, flushes the final stop and stroke, then stays silent. Match accepts each batch once. On a gap, GameClient requests sync and reconciles against confirmed state. After reconnect, discard stale input. Neither view manages sequences, retries or acknowledgments.
+**GameClient owns the Hider update stream.** HTML and Phaser submit movement and paint independently. GameClient combines both into [one ordered batch](../architecture/api-design.md#gameplay-examples) per active 50 ms interval at most. It tracks one sequence per Hider per match, flushes the final stop and stroke, then stays silent. Match accepts each batch once. On a gap, GameClient requests sync and reconciles against confirmed state. After reconnect, discard stale input. Neither view manages sequences, retries or acknowledgments.
 
 ### Design and review checks
 
@@ -64,7 +64,7 @@ Keep the [module interfaces](PROJECT_STRUCTURE.md#interfaces-and-invariants) sma
 
 ## Ticket order
 
-Numbers identify tickets. **Blocked by** lists only direct prerequisites. Start any row whose blockers are complete. Each row includes the smallest working path through the relevant controls, messages, rules, storage and tests. Use the case IDs from the [test plan](TEST_PLAN.md).
+Numbers identify tickets. **Blocked by** lists only direct prerequisites. Start any row whose blockers are complete. Each row includes the smallest working path through the relevant controls, messages, rules, storage and tests. Use the case IDs from the [test plan](../operations/test-plan.md).
 
 | # | Ticket | Blocked by | What players or testers can verify |
 | --- | --- | --- | --- |
@@ -90,13 +90,13 @@ Numbers identify tickets. **Blocked by** lists only direct prerequisites. Start 
 ### Integration checkpoints
 
 - **03 → 04**. Picture confirmation and entry into Hiding are one transition. Test the locked set at the transition boundary in 03. Connect placement and the playable scene in 04. Keep incomplete flows local.
-- **09 and 10**. The [socket contract](API_DESIGN.md#websocket-protocol) describes visible transforms but lacks the commands and updates needed to drive them. For each ticket, specify its own payloads, acknowledgments, rejection cases, pending transitions and reconnect examples before wiring controls. Use [ADR 0006](docs/adr/0006-predefined-uv-mapping.md) for replay. Rule tests can proceed independently.
+- **09 and 10**. The [socket contract](../architecture/api-design.md#websocket-protocol) describes visible transforms but lacks the commands and updates needed to drive them. For each ticket, specify its own payloads, acknowledgments, rejection cases, pending transitions and reconnect examples before wiring controls. Use [ADR 0006](../adr/0006-predefined-uv-mapping.md) for replay. Rule tests can proceed independently.
 - **When branches meet**, add the interaction test with the later change. Check moving targets against rewind, reject flips and turns during Pose changes or switches, prevent overlapping transitions, sample cues after arrivals and exclude caught Hiders. Restore confirmed paint after a restart, verify upload cleanup across rematches and release reservations once on closure. Use fixtures for independent branches until both behaviors exist.
 
 ## Definition of done
 
 - [ ] Exercise the same module interface as production callers. Keep ordering rules private and explain what varies at each new seam.
 - [ ] Demonstrate the row’s outcome and a rejected or interrupted case. Check both the visible result and the authoritative state, including what other players receive.
-- [ ] Run lint, type checking, build and applicable [suites](TEST_PLAN.md#how-to-run-the-suites) once scaffolded. Use seeded draws, controlled time and isolated browser sessions. Test timed boundaries one millisecond before, at and after expiry.
+- [ ] Run lint, type checking, build and applicable [suites](../operations/test-plan.md#how-to-run-the-suites) once scaffolded. Use seeded draws, controlled time and isolated browser sessions. Test timed boundaries one millisecond before, at and after expiry.
 - [ ] Record revision, fixture, seed, checks run and any gaps. Update affected contracts and fixtures together. Keep private inputs and credentials out of evidence.
-- [ ] For 18, attach the [run record](TEST_PLAN.md#run-record) and follow the [deployment runbook](DEPLOYMENT.md). Run load tests only against an explicit staging target with a budget and stop control. Keep the previous cap if any promotion gate fails.
+- [ ] For 18, attach the [run record](../operations/test-plan.md#run-record) and follow the [deployment runbook](../operations/deployment.md). Run load tests only against an explicit staging target with a budget and stop control. Keep the previous cap if any promotion gate fails.
