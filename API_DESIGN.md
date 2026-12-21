@@ -127,7 +127,7 @@ Connect to `wss://<host>/api/v1/rooms/K7PD/socket`. Wait for the first snapshot 
 | `lobby.updated` | RoomView after a roster, connection, Host or configuration change in any phase. Apply [Host succession](STATE_MACHINE.md#lobby-host-disconnect) without clearing the current match view. |
 | `match.presence` | `{readyIds, graceUntil}` for participants when connected readiness or the Seeker grace deadline changes. Clear grace with null. |
 | `match.started` | View with new match ID and assignments. With two Seekers send null `pickerId` and the appointment deadline. With one, send the picker and selection deadline immediately. |
-| `phase.changed` | Replacement View at a phase transition. On abandonment due to appointment or picker timeout, include `reason: "NO_CONNECTED_SEEKER"` alongside the Lobby View fields. |
+| `phase.changed` | Replacement View at a phase transition. On abandonment due to appointment or picker timeout, include `reason: "NO_CONNECTED_SEEKER"` alongside the Lobby View fields. Loading abandonment uses `reason: "NO_READY_SEEKER"`. |
 | `pictures.updated` | `{pickerId, filledSlots, deadlineAt}` during selection. Broadcast the first appointment and [selection deadline](STATE_MACHINE.md#image-selection-timer) to everyone. On transfer preserve the deadline and accepted slots. No private image URLs. |
 | `hider.updated` | `{playerId, seq, slot, x, y, z, strokes}` with confirmed position, draw order and only newly accepted stroke fragments. Apply position and z together. A confirmed move within the picture brings the mover to the front. Movement-only ticks use empty strokes and the last accepted sequence. |
 | `hider.switching` | `{playerId, toSlot, completesAt}`. Source position stays active. |
@@ -141,11 +141,11 @@ Connect to `wss://<host>/api/v1/rooms/K7PD/socket`. Wait for the first snapshot 
 | `session.status` | Private `{idleExpiresAt, absoluteExpiresAt}` in server milliseconds. Use `replyTo` for a direct response. No room revision change. Ignore older statuses from superseded sockets or retries. |
 | `error` | Direct Error object. Rejected actions have no gameplay effect. |
 
-**View** contains `{room, assignments, pickerId, pictures, filledSlots, deadlineAt, searchStartedAt, graceUntil, readyIds, caughtIds, hiders, self, winner}`. Room is RoomView. Assignments are `{playerId, role}` pairs using `hider` or `seeker`. Pictures are Picture entries. `filledSlots` is the sorted list of accepted slot numbers, including when Picture URLs are withheld; it is an additive v1 field, defaulting to `[]` when reading earlier fixtures. Winner is `hiders`, `seekers` or null. Use null for unavailable scalar values and empty arrays for unavailable collections. The deadline belongs to the current phase. During settlement the original Search deadline is `searchStartedAt + 120000`.
+**View** contains `{room, assignments, pickerId, pictures, filledSlots, deadlineAt, searchStartedAt, uvMapVersion, graceUntil, readyIds, caughtIds, hiders, self, winner}`. Room is RoomView. Assignments are `{playerId, role}` pairs using `hider` or `seeker`. Pictures are Picture entries. `filledSlots` is the sorted list of accepted slot numbers, including when Picture URLs are withheld; it is an additive v1 field, defaulting to `[]` when reading earlier fixtures. Winner is `hiders`, `seekers` or null. Use null for unavailable scalar values and empty arrays for unavailable collections. The deadline belongs to the current phase. During settlement the original Search deadline is `searchStartedAt + 120000`.
 
 During the local selection flow, recipient snapshots may accompany `lobby.updated` or `pictures.updated` so picker transfers and reconnects replace preview permissions atomically. A `match.started` or `phase.changed` View replaces the Match view, even when it shares a revision with `lobby.updated`. A roster update alone never clears the current Match view. Mutating socket commands persist their direct ack or rejection with the canonical request; identical retries replay it, changed payloads under the same scoped ID fail with `ID_CONFLICT` and never refresh activity.
 
-Use `guess.result`, `clock.pong`, `state.snapshot` and `session.status` as direct successes for guesses, pings, sync requests and Stay Connected respectively. All other accepted actions receive `action.ack` in addition to any broadcast. On disconnect remove the Seeker from `readyIds`. A returning Seeker confirms readiness again after checking the four decoded pictures.
+Use `guess.result`, `clock.pong`, `state.snapshot` and `session.status` as direct successes for guesses, pings, sync requests and Stay Connected respectively. All other accepted actions receive `action.ack` in addition to any broadcast. On disconnect or replacement by a new socket generation remove the Seeker from `readyIds` before its first snapshot. A returning Seeker confirms readiness again after checking the four decoded pictures.
 
 Each visible Hider has `{playerId, slot, x, y, z, pose, facing, spinAngle, strokes, pendingSwitch}`. Higher z draws in front. A pending switch is null or `{toSlot, completesAt}`. Self contains `{nextSeq, viewedSlot, cooldownUntil}` with nulls for irrelevant fields. Match snapshots include `uvMapVersion` and confirmed stroke history including any open stroke. Use the matching asset set for replay.
 
@@ -293,3 +293,20 @@ Use socket close codes 4001 for expired or revoked sessions, 4009 for a replaced
 - Reconnect during Reveal and stay through completion. Verify the result remains available until the last socket disconnects, then verify immediate closure even with Host grace pending. Repeat after a direct Seeker win and verify no duplicate result or reservation release.
 
 **Playtest validation** includes checking whether the proposed abuse limits fit measured mobile traffic.
+
+## Local ticket 04 contract
+
+The local implementation now accepts `pictures.ready` with a non-null current Match ID. Only connected assigned Seekers may send it, after all four locked backgrounds decode at their accepted dimensions. It replies with `action.ack`; a new readiness changes the recipient snapshots, and readiness completing loading also emits `phase.changed`. Presence currently travels in full recipient snapshots; the proposed `match.presence` delta is deferred. Readiness, including its first acceptance, never refreshes idle expiry. Repeated readiness changes neither revision nor deadline. The normal scoped action-ID retry rules apply; after reconnect use a fresh ID.
+
+Before Hiding, readiness fails with `WRONG_PHASE`; a Hider receives `FORBIDDEN` in a readiness phase. A stale Match ID receives `STALE_MATCH`. Resolve due phase deadlines before readiness: the first ready Seeker at loading expiry cannot save an abandoned match. If another Seeker was already ready, start Search at the original loading deadline and admit the late entrant without extending it. Readiness at or after Search expiry is rejected; ticket 05 implements that phase's finish.
+
+Local View phases add `loading` and `search`. `uvMapVersion` is `"v1"` for a Match and null in Lobby; parsers default omitted legacy values to null. Local Pose IDs are `standing`, `crouching`, `lying`, `arms-raised` and `sitting`. Facing is `left` or `right`. Spawn spin is zero, `strokes` is empty (white), and `pendingSwitch` is null. Later tickets extend those fields. The pinned prototype masks are shared geometry; UV paint-map replay remains ticket 08 work.
+
+An example direct readiness exchange (synthetic IDs):
+
+```json
+{"type":"pictures.ready","id":"ready-1","matchId":"fixture-match","data":{}}
+{"type":"action.ack","matchId":"fixture-match","revision":12,"serverAt":1000,"replyTo":"ready-1","data":{}}
+```
+
+At Hiding confirmation time H, every Hider's View includes placed bodies; every Seeker's View has `hiders: []`, even after readiness. `deadlineAt = H + 90000`. With an unready Seeker at that deadline, loading uses `deadlineAt = H + 100000` and still withholds every body from Seekers. Search sets `searchStartedAt` to its actual start S and `deadlineAt = S + 120000`; only ready Seekers receive bodies. On replacement, the first snapshot keeps S and that deadline but removes the returning Seeker from `readyIds` and has `hiders: []`. Fresh readiness returns the current scene on the original clock. No private checkpoint, placement candidates or random draws appear on the wire.

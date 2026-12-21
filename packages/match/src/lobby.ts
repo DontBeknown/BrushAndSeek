@@ -62,6 +62,16 @@ export class Lobby {
     this.currentMatch = checkpoint?.match
       ? Match.restore(checkpoint.match, random)
       : null;
+    if (this.currentMatch?.phase === 'abandoned') {
+      const abandonedAt = this.currentMatch.checkpoint().deadlineAt;
+      this.currentMatch = null;
+      for (const player of this.state.players)
+        player.seatUntil = player.connected
+          ? null
+          : abandonedAt + SEAT_GRACE_MS;
+      this.retainEmpty(abandonedAt);
+      this.state.revision++;
+    }
   }
 
   static restore(
@@ -184,7 +194,12 @@ export class Lobby {
     this.advanceTo(at);
     this.requireOpen();
     const seat = this.requireSeat(playerId);
-    if (seat.connected) return;
+    const readinessChanged =
+      this.currentMatch?.resetReadiness(playerId, at) ?? false;
+    if (seat.connected) {
+      if (readinessChanged) this.state.revision++;
+      return;
+    }
     if (this.state.emptyUntil !== null) {
       this.state.emptyUntil = null;
       for (const player of this.state.players)
@@ -464,6 +479,11 @@ export class Lobby {
     this.state.revision++;
   }
 
+  ready(actor: string, at: number): void {
+    this.advanceTo(at);
+    if (!this.currentMatch) throw new LobbyError('STALE_MATCH');
+    if (this.currentMatch.ready(actor, at)) this.state.revision++;
+  }
   matchViewFor(playerId: string) {
     const room = this.viewFor(playerId);
     const match = this.currentMatch?.viewFor(playerId);
@@ -474,11 +494,12 @@ export class Lobby {
       pictures: match?.pictures ?? [],
       filledSlots: match?.filledSlots ?? [],
       deadlineAt: match?.deadlineAt ?? null,
-      searchStartedAt: null,
+      searchStartedAt: match?.searchStartedAt ?? null,
+      uvMapVersion: match?.uvMapVersion ?? null,
       graceUntil: null,
-      readyIds: [],
+      readyIds: match?.readyIds ?? [],
       caughtIds: [],
-      hiders: [],
+      hiders: match?.hiders ?? [],
       self: { nextSeq: null, viewedSlot: null, cooldownUntil: null },
       winner: null,
     };

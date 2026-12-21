@@ -34,7 +34,7 @@ export class SelectionPanel {
           <fieldset id="appointment-controls"><legend>Image picker</legend><div id="picker-choices" class="radio-row"></div><button type="submit" class="secondary">Appoint picker</button></fieldset>
         </form>
         <div id="picker-controls" data-testid="picker-controls" hidden></div>
-        <div id="selection-complete" hidden><p>Pictures locked. This local preview ends at picture selection. Open a new Lobby to try another selection.</p><ol id="locked-manifest" data-testid="locked-manifest"></ol></div>
+        <div id="selection-complete" hidden><p>Pictures locked. Hiders have 90 seconds to prepare.</p><ol id="locked-manifest" data-testid="locked-manifest"></ol></div>
       </section>`;
     const pickerControls = this.query('#picker-controls');
     for (let slot = 1; slot <= 4; slot++) {

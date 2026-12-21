@@ -93,3 +93,51 @@ it('U01 / 03: restores completed history and uses the fixed role trace through L
     [1, 0],
   ]);
 });
+
+it('04: migrates a ticket 03 Hiding preview back to Lobby without inventing placement or history', () => {
+  const lobby = lobbyOf(2);
+  lobby.start('p0', lobby.checkpoint().revision, 'legacy', 2000);
+  lobby.advanceTo(122_000);
+  const checkpoint = lobby.checkpoint();
+  const legacyMatch: Record<string, unknown> = {
+    ...checkpoint.match,
+    version: 1,
+  };
+  for (const key of ['hiders', 'readyIds', 'uvMapVersion', 'searchStartedAt'])
+    delete legacyMatch[key];
+  const legacy = { ...checkpoint, match: legacyMatch };
+  const restored = Lobby.restore(
+    legacy,
+    () => {
+      throw new Error('Never redraw a saved match');
+    },
+    presets,
+  );
+  expect(restored.phase).toBe('lobby');
+  expect(restored.matchId).toBeNull();
+  expect(restored.checkpoint().players).toEqual(
+    checkpoint.players.map((player) => ({
+      ...player,
+      completedMatches: 0,
+      matchesAsSeeker: 0,
+    })),
+  );
+  expect(restored.matchViewFor('p0').hiders).toEqual([]);
+});
+
+it('I04: no ready Seekers returns to Lobby without a result or role history', () => {
+  const lobby = lobbyOf(2);
+  lobby.start('p0', lobby.checkpoint().revision, 'no-ready', 2000);
+  lobby.advanceTo(222_000);
+  expect(lobby.phase).toBe('lobby');
+  expect(lobby.matchId).toBeNull();
+  expect(
+    lobby
+      .checkpoint()
+      .players.every(
+        (p) =>
+          (p.completedMatches ?? 0) === 0 && (p.matchesAsSeeker ?? 0) === 0,
+      ),
+  ).toBe(true);
+  expect(lobby.matchViewFor('p0').winner).toBeNull();
+});

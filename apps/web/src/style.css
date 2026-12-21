@@ -584,3 +584,28 @@ footer {
 #locked-manifest li {
   padding-block: 0.3rem;
 }
+
+.gameplay-canvas {
+  width: 100%;
+  aspect-ratio: 8 / 5;
+  position: relative;
+  overflow: hidden;
+}
+.gameplay-canvas canvas {
+  display: block;
+  max-width: 100%;
+}
+#gameplay-panel nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-block: 1rem;
+}
+#gameplay-panel [aria-pressed='true'] {
+  outline: 2px solid currentColor;
+}
+.gameplay-waiting {
+  padding: 2rem;
+  background: #ece4d7;
+  border-radius: 1rem;
+}

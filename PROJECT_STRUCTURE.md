@@ -12,7 +12,7 @@
 | Tooling | npm workspaces, strict TypeScript, ESLint, Wrangler | Use one lockfile and pin the Node LTS release and npm version in the root toolchain. Generate Worker binding types from configuration. |
 | Verification | Vitest, Cloudflare Workers Vitest integration, Playwright and a scripted WebSocket driver | Exercise deterministic rules, real storage behavior, browser interaction and concurrent rooms separately. |
 
-Phaser and the [versioned pose maps](docs/adr/0006-predefined-uv-mapping.md) are accepted decisions. Ticket 01 pins npm, Vite, Zod and the testing tools in the workspace manifests and lockfile. The geometry workspace, Phaser and later-ticket directories remain deferred.
+Phaser and the [versioned pose maps](docs/adr/0006-predefined-uv-mapping.md) are accepted decisions. Ticket 01 pins npm, Vite, Zod and the testing tools in the workspace manifests and lockfile. Ticket 04 adds the geometry workspace, Phaser 3.90.0 and the gameplay directory. Geometry owns five versioned prototype masks and placement bounds; UV paint maps and later-ticket directories remain deferred.
 
 ## Proposed repository
 

@@ -397,6 +397,8 @@ export class RoomObject extends DurableObject<Env> {
   private publish(
     lobby: Lobby,
     mode: 'room' | 'started' | 'phase' | 'abandoned' | 'pictures' = 'room',
+    abandonmentReason:
+      'NO_CONNECTED_SEEKER' | 'NO_READY_SEEKER' = 'NO_CONNECTED_SEEKER',
   ): void {
     if (lobby.checkpoint().closed) return;
     for (const { socket, connection } of this.activeConnections()) {
@@ -411,9 +413,7 @@ export class RoomObject extends DurableObject<Env> {
           const type = mode === 'started' ? 'match.started' : 'phase.changed';
           this.send(socket, lobby, type, {
             ...lobby.matchViewFor(connection.playerId),
-            ...(mode === 'abandoned'
-              ? { reason: 'NO_CONNECTED_SEEKER' as const }
-              : {}),
+            ...(mode === 'abandoned' ? { reason: abandonmentReason } : {}),
           });
         } else if (lobby.matchId !== null)
           this.send(
@@ -493,6 +493,9 @@ export class RoomObject extends DurableObject<Env> {
             : lobby.phase === 'selection'
               ? 'pictures'
               : 'room',
+        oldPhase === 'loading' || oldPhase === 'hiding'
+          ? 'NO_READY_SEEKER'
+          : 'NO_CONNECTED_SEEKER',
       );
   }
 
@@ -578,6 +581,7 @@ export class RoomObject extends DurableObject<Env> {
             'match.start',
             'pictures.appoint',
             'pictures.confirm',
+            'pictures.ready',
           ].includes(String(input.type));
         this.reject(
           socket,
@@ -709,6 +713,7 @@ export class RoomObject extends DurableObject<Env> {
         case 'match.start':
         case 'pictures.appoint':
         case 'pictures.confirm':
+        case 'pictures.ready':
           await this.applyCommand(socket, lobby, seat, action, at);
           break;
         default: {
@@ -730,12 +735,14 @@ export class RoomObject extends DurableObject<Env> {
           | 'lobby.configure'
           | 'match.start'
           | 'pictures.appoint'
-          | 'pictures.confirm';
+          | 'pictures.confirm'
+          | 'pictures.ready';
       }
     >,
     at: number,
   ): Promise<void> {
     const before = lobby.checkpoint().revision;
+    const oldPhase = lobby.phase;
     let failure: WireError | null = null;
     try {
       switch (action.type) {
@@ -761,6 +768,9 @@ export class RoomObject extends DurableObject<Env> {
         case 'pictures.confirm':
           lobby.confirm(seat.player_id, at);
           break;
+        case 'pictures.ready':
+          lobby.ready(seat.player_id, at);
+          break;
         default: {
           const exhaustive: never = action;
           return exhaustive;
@@ -771,8 +781,11 @@ export class RoomObject extends DurableObject<Env> {
       failure = httpErrorSchema.parse(await errorResponse(error).json()).error;
     }
     const changed = !failure && lobby.checkpoint().revision !== before;
-    const warned = changed && seat.idle_warning_for === seat.idle_expires_at;
-    if (changed) {
+    const warned =
+      changed &&
+      action.type !== 'pictures.ready' &&
+      seat.idle_warning_for === seat.idle_expires_at;
+    if (changed && action.type !== 'pictures.ready') {
       seat.idle_expires_at = at + IDLE_LIFETIME_MS;
       seat.idle_warning_for = null;
     }
@@ -807,11 +820,12 @@ export class RoomObject extends DurableObject<Env> {
         lobby,
         action.type === 'match.start'
           ? 'started'
-          : action.type === 'pictures.confirm'
+          : oldPhase !== lobby.phase || action.type === 'pictures.confirm'
             ? 'phase'
             : action.type === 'pictures.appoint'
               ? 'pictures'
               : 'room',
+        oldPhase === 'loading' ? 'NO_READY_SEEKER' : 'NO_CONNECTED_SEEKER',
       );
     socket.send(replyJson);
     if (warned) this.status(socket, lobby, seat, at);

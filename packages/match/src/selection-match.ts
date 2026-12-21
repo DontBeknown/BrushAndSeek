@@ -1,3 +1,11 @@
+import {
+  POSES,
+  POSE_MAP_VERSION,
+  spawnBounds,
+  hipsSeparated,
+} from '@brush-and-seek/geometry';
+import { placeHiders } from './hiding-placement';
+import type { Hider } from './hiding-placement';
 import { drawRoles, randomUnit } from './role-draw';
 import type { Assignment, RolePlayer } from './role-draw';
 import { RuleError } from './rule-error';
@@ -17,9 +25,19 @@ export type Picture = {
   height: number;
 };
 export type MatchPhase =
-  'selection' | 'appointment_wait' | 'selection_wait' | 'hiding' | 'abandoned';
+  | 'selection'
+  | 'appointment_wait'
+  | 'selection_wait'
+  | 'hiding'
+  | 'loading'
+  | 'search'
+  | 'abandoned';
 export type MatchCheckpoint = {
-  version: 1;
+  version: 2;
+  hiders: Hider[];
+  readyIds: string[];
+  searchStartedAt: number | null;
+  uvMapVersion: typeof POSE_MAP_VERSION;
   matchId: string;
   revision: number;
   phase: MatchPhase;
@@ -64,7 +82,11 @@ export class Match {
         : null;
     return new Match(
       {
-        version: 1,
+        version: 2,
+        hiders: [],
+        readyIds: [],
+        searchStartedAt: null,
+        uvMapVersion: POSE_MAP_VERSION,
         matchId,
         revision: 1,
         phase: 'selection',
@@ -83,7 +105,7 @@ export class Match {
   static restore(input: unknown, random: () => number): Match {
     if (
       !record(input) ||
-      input.version !== 1 ||
+      (input.version !== 1 && input.version !== 2) ||
       typeof input.matchId !== 'string' ||
       !integer(input.revision) ||
       !integer(input.deadlineAt) ||
@@ -95,6 +117,8 @@ export class Match {
         'appointment_wait',
         'selection_wait',
         'hiding',
+        'loading',
+        'search',
         'abandoned',
       ].includes(String(input.phase)) ||
       !Array.isArray(input.players) ||
@@ -151,18 +175,90 @@ export class Match {
         throw new Error('Invalid picture checkpoint');
       return { slot: picture.slot, presetId: picture.presetId };
     });
-    const phase = input.phase;
+    // Ticket 03 previews have no placement to restore. Never invent a saved spawn.
+    const phase =
+      input.version === 1 && input.phase === 'hiding'
+        ? 'abandoned'
+        : input.phase;
     if (
       phase !== 'selection' &&
       phase !== 'appointment_wait' &&
       phase !== 'selection_wait' &&
       phase !== 'hiding' &&
+      phase !== 'loading' &&
+      phase !== 'search' &&
       phase !== 'abandoned'
     )
       throw new Error('Invalid phase checkpoint');
+    const hiders = parseHiders(input.hiders ?? []);
+    const readyIds = input.readyIds ?? [];
+    const searchStartedAt = input.searchStartedAt ?? null;
+    if (
+      (input.version === 2 &&
+        (input.hiders === undefined ||
+          input.readyIds === undefined ||
+          input.searchStartedAt === undefined ||
+          input.uvMapVersion !== POSE_MAP_VERSION)) ||
+      !Array.isArray(readyIds) ||
+      new Set(readyIds).size !== readyIds.length ||
+      !readyIds.every(
+        (id: unknown) =>
+          typeof id === 'string' &&
+          players.some(
+            (p) => p.playerId === id && p.role === 'seeker' && p.connected,
+          ),
+      ) ||
+      !(searchStartedAt === null || integer(searchStartedAt)) ||
+      (input.uvMapVersion !== undefined &&
+        input.uvMapVersion !== POSE_MAP_VERSION) ||
+      (['hiding', 'loading', 'search'].includes(phase) &&
+        (input.version !== 2 ||
+          hiders.length !==
+            players.filter((p) => p.role === 'hider').length)) ||
+      new Set(hiders.map((h) => h.playerId)).size !== hiders.length ||
+      new Set(hiders.map((h) => h.z)).size !== hiders.length ||
+      (['hiding', 'loading', 'search'].includes(phase) &&
+        (!input.locked || pictures.length !== 4)) ||
+      (phase === 'search' &&
+        (searchStartedAt === null ||
+          input.deadlineAt !== searchStartedAt + 120_000)) ||
+      hiders.some(
+        (h) =>
+          !players.some((p) => p.playerId === h.playerId && p.role === 'hider'),
+      )
+    )
+      throw new Error('Invalid Hiding checkpoint');
+    for (const hider of hiders) {
+      const selected = pictures.find((p) => p.slot === hider.slot);
+      const picture = catalogue.find((p) => p.id === selected?.presetId);
+      if (!picture) throw new Error('Invalid Hider picture');
+      const bounds = spawnBounds(
+        hider.pose,
+        hider.facing,
+        picture.width,
+        picture.height,
+      );
+      if (
+        hider.x < bounds.minX ||
+        hider.x > bounds.maxX ||
+        hider.y < bounds.minY ||
+        hider.y > bounds.maxY ||
+        hiders.some(
+          (other) =>
+            other.playerId !== hider.playerId &&
+            other.slot === hider.slot &&
+            !hipsSeparated(hider, other, picture.width, picture.height),
+        )
+      )
+        throw new Error('Invalid Hider placement');
+    }
     return new Match(
       {
-        version: 1,
+        version: 2,
+        hiders,
+        readyIds: [...readyIds] as string[],
+        searchStartedAt,
+        uvMapVersion: POSE_MAP_VERSION,
         matchId: input.matchId,
         revision: input.revision,
         deadlineAt: input.deadlineAt,
@@ -246,6 +342,8 @@ export class Match {
     const player = this.member(playerId);
     if (player.connected === connected) return;
     player.connected = connected;
+    if (!connected)
+      this.state.readyIds = this.state.readyIds.filter((id) => id !== playerId);
     this.state.revision++;
     if (
       this.state.phase === 'appointment_wait' &&
@@ -318,6 +416,18 @@ export class Match {
           this.abandon(dueAt);
           break;
         case 'hiding':
+          if (this.allSeekersReady()) this.enterSearch(dueAt);
+          else {
+            this.state.phase = 'loading';
+            this.state.deadlineAt = dueAt + 10_000;
+            this.state.revision++;
+          }
+          break;
+        case 'loading':
+          if (this.state.readyIds.length) this.enterSearch(dueAt);
+          else this.abandon(dueAt);
+          break;
+        case 'search':
         case 'abandoned':
           return;
         default: {
@@ -329,7 +439,7 @@ export class Match {
   }
 
   nextDeadline(): number | null {
-    if (this.state.phase === 'hiding' || this.state.phase === 'abandoned')
+    if (this.state.phase === 'search' || this.state.phase === 'abandoned')
       return null;
     return this.state.pickerUntil === null
       ? this.state.deadlineAt
@@ -337,12 +447,24 @@ export class Match {
   }
 
   viewFor(playerId: string) {
-    this.member(playerId);
+    const member = this.member(playerId);
     const preview =
-      this.state.phase === 'hiding' ||
+      ['hiding', 'loading', 'search'].includes(this.state.phase) ||
       (playerId === this.state.pickerId && this.state.phase === 'selection');
     return {
       phase: this.state.phase,
+      uvMapVersion: this.state.uvMapVersion,
+      searchStartedAt: this.state.searchStartedAt,
+      readyIds: [...this.state.readyIds],
+      hiders:
+        member.role === 'hider' ||
+        (this.state.phase === 'search' &&
+          this.state.readyIds.includes(playerId))
+          ? this.state.hiders.map((hider) => ({
+              ...hider,
+              strokes: [] as never[],
+            }))
+          : [],
       assignments: this.state.players.map(({ playerId: id, role }) => ({
         playerId: id,
         role,
@@ -360,6 +482,8 @@ export class Match {
   checkpoint(): MatchCheckpoint {
     return {
       ...this.state,
+      hiders: this.state.hiders.map((hider) => ({ ...hider, strokes: [] })),
+      readyIds: [...this.state.readyIds],
       players: this.state.players.map((player) => ({ ...player })),
       pictures: this.state.pictures.map((picture) => ({ ...picture })),
       catalogue: this.state.catalogue.map((preset) => ({ ...preset })),
@@ -391,10 +515,53 @@ export class Match {
     this.state.revision++;
   }
   private enterHiding(at: number): void {
+    this.state.hiders = placeHiders(
+      this.state.players
+        .filter((p) => p.role === 'hider')
+        .map((p) => p.playerId),
+      this.state.pictures.map(({ slot }) => this.picture(slot)),
+      this.random,
+    );
     this.state.phase = 'hiding';
     this.state.locked = true;
     this.state.deadlineAt = at + 90_000;
     this.state.pickerUntil = null;
+    this.state.revision++;
+  }
+  resetReadiness(playerId: string, at: number): boolean {
+    this.advanceTo(at);
+    if (!this.state.readyIds.includes(playerId)) return false;
+    this.state.readyIds = this.state.readyIds.filter((id) => id !== playerId);
+    this.state.revision++;
+    return true;
+  }
+  ready(playerId: string, at: number): boolean {
+    this.advanceTo(at);
+    if (this.state.phase === 'abandoned') throw new RuleError('STALE_MATCH');
+    if (
+      !['hiding', 'loading', 'search'].includes(this.state.phase) ||
+      (this.state.phase === 'search' && at >= this.state.deadlineAt)
+    )
+      throw new RuleError('WRONG_PHASE');
+    const player = this.member(playerId);
+    if (player.role !== 'seeker' || !player.connected)
+      throw new RuleError('FORBIDDEN');
+    if (this.state.readyIds.includes(playerId)) return false;
+    this.state.readyIds.push(playerId);
+    this.state.revision++;
+    if (this.state.phase === 'loading' && this.allSeekersReady())
+      this.enterSearch(at);
+    return true;
+  }
+  private allSeekersReady(): boolean {
+    return this.state.players
+      .filter((p) => p.role === 'seeker')
+      .every((p) => p.connected && this.state.readyIds.includes(p.playerId));
+  }
+  private enterSearch(at: number): void {
+    this.state.phase = 'search';
+    this.state.searchStartedAt = at;
+    this.state.deadlineAt = at + 120_000;
     this.state.revision++;
   }
   private abandon(at: number): void {
@@ -433,4 +600,45 @@ export class Match {
       }
     this.state.pictures.sort((a, b) => a.slot - b.slot);
   }
+}
+
+function parseHiders(input: unknown): Hider[] {
+  if (!Array.isArray(input)) throw new Error('Invalid Hiders');
+  return input.map((h: unknown) => {
+    if (
+      !record(h) ||
+      typeof h.playerId !== 'string' ||
+      !integer(h.slot) ||
+      h.slot < 1 ||
+      h.slot > 4 ||
+      typeof h.x !== 'number' ||
+      !Number.isFinite(h.x) ||
+      h.x < 0 ||
+      h.x > 1 ||
+      typeof h.y !== 'number' ||
+      !Number.isFinite(h.y) ||
+      h.y < 0 ||
+      h.y > 1 ||
+      !integer(h.z) ||
+      !POSES.includes(h.pose as Hider['pose']) ||
+      (h.facing !== 'left' && h.facing !== 'right') ||
+      h.spinAngle !== 0 ||
+      !Array.isArray(h.strokes) ||
+      h.strokes.length !== 0 ||
+      h.pendingSwitch !== null
+    )
+      throw new Error('Invalid Hider checkpoint');
+    return {
+      playerId: h.playerId,
+      slot: h.slot,
+      x: h.x,
+      y: h.y,
+      z: h.z,
+      pose: h.pose as Hider['pose'],
+      facing: h.facing,
+      spinAngle: 0,
+      strokes: [],
+      pendingSwitch: null,
+    };
+  });
 }

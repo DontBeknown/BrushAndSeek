@@ -34,7 +34,19 @@ export type ClientState = {
   view: View | null;
   controlPending: boolean;
 };
+export type BackgroundDecoder = (url: string) => Promise<HTMLImageElement>;
+const decodeBackground: BackgroundDecoder = async (url) => {
+  const image = new Image();
+  image.src = url;
+  await image.decode();
+  return image;
+};
 export class GameClient {
+  private backgroundKey = '';
+  private backgroundToken = 0;
+  private readonly backgrounds = new Map<number, HTMLImageElement>();
+  private readinessId: string | null = null;
+
   private readonly store = new GameStore();
   private socket: RoomConnection | null = null;
   private retryTimer: ReturnType<typeof setTimeout> | undefined;
@@ -54,7 +66,87 @@ export class GameClient {
   >();
   private pictureAbort: AbortController | null = null;
 
-  constructor(private readonly transport: RoomTransport) {}
+  constructor(
+    private readonly transport: RoomTransport,
+    private readonly decode: BackgroundDecoder = decodeBackground,
+  ) {}
+  background(slot: number): HTMLImageElement | undefined {
+    return this.backgrounds.get(slot);
+  }
+  retryBackgrounds(): void {
+    this.backgroundKey = '';
+    this.loadBackgrounds();
+  }
+  private loadBackgrounds(): void {
+    const view = this.store.current.view;
+    if (
+      !view ||
+      !['hiding', 'loading', 'search'].includes(view.room.phase) ||
+      view.pictures.length !== 4
+    ) {
+      this.clearBackgrounds();
+      return;
+    }
+    const key = JSON.stringify([
+      this.generation,
+      view.room.matchId,
+      view.pictures,
+    ]);
+    if (this.backgroundKey === key) return;
+    this.backgroundKey = key;
+    const token = ++this.backgroundToken;
+    this.backgrounds.clear();
+    void Promise.all(
+      view.pictures.map(async (picture) => {
+        const image = await this.decode(picture.url);
+        if (
+          image.naturalWidth !== picture.width ||
+          image.naturalHeight !== picture.height
+        )
+          throw new Error('Picture dimensions changed');
+        return { slot: picture.slot, image };
+      }),
+    )
+      .then((decoded) => {
+        if (
+          token !== this.backgroundToken ||
+          this.store.current.connection !== 'connected'
+        )
+          return;
+        for (const { slot, image } of decoded)
+          this.backgrounds.set(slot, image);
+        const seeker = view.assignments.some(
+          (p) => p.playerId === view.room.selfId && p.role === 'seeker',
+        );
+        if (
+          seeker &&
+          !view.readyIds.includes(view.room.selfId) &&
+          view.room.matchId
+        ) {
+          this.readinessId = crypto.randomUUID();
+          this.socket?.send({
+            type: 'pictures.ready',
+            id: this.readinessId,
+            matchId: view.room.matchId,
+            data: {},
+          });
+        }
+        this.store.update({});
+      })
+      .catch(() => {
+        if (token === this.backgroundToken)
+          this.store.update({
+            error:
+              'Could not load all four pictures. Retry picture loading to continue.',
+          });
+      });
+  }
+  private clearBackgrounds(): void {
+    this.backgroundToken++;
+    this.backgroundKey = '';
+    this.backgrounds.clear();
+    this.readinessId = null;
+  }
   configureTeams(seekers: number, hiders: number): Promise<boolean> {
     return this.sendControl({
       type: 'lobby.configure',
@@ -169,6 +261,7 @@ export class GameClient {
               connection: 'connected',
               error: null,
             });
+            this.loadBackgrounds();
             this.syncClock();
             break;
           case 'lobby.updated':
@@ -203,6 +296,7 @@ export class GameClient {
               });
             break;
           case 'action.ack':
+            if (event.replyTo === this.readinessId) this.readinessId = null;
             if (event.replyTo) this.finishControl(event.replyTo, true);
             break;
           case 'error':
@@ -262,6 +356,7 @@ export class GameClient {
       },
       close: (code) => {
         if (generation !== this.generation) return;
+        this.clearBackgrounds();
         this.cancelControls();
         this.pendingConfirmation = null;
         this.pings.clear();
@@ -296,6 +391,7 @@ export class GameClient {
 
   disconnect(): void {
     this.generation++;
+    this.clearBackgrounds();
     clearTimeout(this.retryTimer);
     this.socket?.close();
     this.socket = null;

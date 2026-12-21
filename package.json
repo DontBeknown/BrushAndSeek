@@ -16,7 +16,7 @@
     "dev": "npm run build:web && wrangler dev --config apps/worker/wrangler.jsonc --log-level error",
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
-    "typecheck": "npm run types:worker && tsc -p packages/protocol && tsc -p packages/match && tsc -p apps/web && tsc -p apps/worker && tsc -p tests",
+    "typecheck": "npm run types:worker && tsc -p packages/protocol && tsc -p packages/geometry && tsc -p packages/match && tsc -p apps/web && tsc -p apps/worker && tsc -p tests",
     "types:worker": "wrangler types --config apps/worker/wrangler.jsonc apps/worker/worker-configuration.d.ts",
     "test": "npm run test:unit && npm run test:worker",
     "test:unit": "vitest run --config vitest.config.ts",

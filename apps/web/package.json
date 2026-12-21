@@ -4,6 +4,8 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "@brush-and-seek/protocol": "0.1.0"
+    "@brush-and-seek/geometry": "0.1.0",
+    "@brush-and-seek/protocol": "0.1.0",
+    "phaser": "3.90.0"
   }
 }

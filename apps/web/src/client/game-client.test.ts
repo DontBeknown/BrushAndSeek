@@ -5,6 +5,7 @@ import type {
   RoomTransport,
   SocketHandlers,
 } from '../transport/room-transport';
+import { PRESETS } from '@brush-and-seek/protocol';
 import type { Seat, LobbyAction, Picture } from '@brush-and-seek/protocol';
 
 class TestTransport implements RoomTransport {
@@ -67,6 +68,117 @@ function snapshot(revision: number, selfId = 'p1') {
   };
 }
 afterEach(() => vi.useRealTimers());
+
+function hidingSnapshot(revision = 1) {
+  const base = snapshot(revision);
+  return {
+    ...base,
+    matchId: 'm1',
+    data: {
+      ...base.data,
+      room: { ...base.data.room, phase: 'hiding', matchId: 'm1' },
+      assignments: [{ playerId: 'p1', role: 'seeker' }],
+      pictures: PRESETS.map((p, index) => ({
+        slot: index + 1,
+        kind: 'preset',
+        url: p.url,
+        width: p.width,
+        height: p.height,
+      })),
+      deadlineAt: 91_000,
+      uvMapVersion: 'v1',
+    },
+  };
+}
+const decodedImage = () =>
+  ({ naturalWidth: 960, naturalHeight: 600 }) as HTMLImageElement;
+
+it('I04: confirms readiness once after all four decodes and rechecks on a new connection', async () => {
+  const transport = new TestTransport();
+  const completions: Array<(image: HTMLImageElement) => void> = [];
+  const client = new GameClient(
+    transport,
+    () =>
+      new Promise((resolve) => {
+        completions.push(resolve);
+      }),
+  );
+  client.resume('TESTROOM');
+  transport.deliver(0, hidingSnapshot());
+  expect(completions).toHaveLength(4);
+  for (const resolve of completions.slice(0, 3)) resolve(decodedImage());
+  await Promise.resolve();
+  await Promise.resolve();
+  expect(
+    transport.actions.filter((a) => a.type === 'pictures.ready'),
+  ).toHaveLength(0);
+  completions[3]!(decodedImage());
+  await vi.waitFor(() =>
+    expect(
+      transport.actions.filter((a) => a.type === 'pictures.ready'),
+    ).toHaveLength(1),
+  );
+  transport.deliver(0, hidingSnapshot(2));
+  expect(completions).toHaveLength(4);
+  client.resume('TESTROOM');
+  transport.deliver(1, hidingSnapshot(3));
+  expect(completions).toHaveLength(8);
+  for (const resolve of completions.slice(4)) resolve(decodedImage());
+  await vi.waitFor(() =>
+    expect(
+      transport.actions.filter((a) => a.type === 'pictures.ready'),
+    ).toHaveLength(2),
+  );
+  client.disconnect();
+  expect(client.background(1)).toBeUndefined();
+});
+
+it('I04: a failed or stale decode cannot send readiness or install old match resources', async () => {
+  const transport = new TestTransport();
+  const decode = vi
+    .fn(async () => decodedImage())
+    .mockRejectedValueOnce(new Error('decode failed'));
+  const client = new GameClient(transport, decode);
+  let current: ClientState | undefined;
+  client.subscribe((state) => {
+    current = state;
+  });
+  client.resume('TESTROOM');
+  transport.deliver(0, hidingSnapshot());
+  await vi.waitFor(() =>
+    expect(current?.error).toContain('Retry picture loading'),
+  );
+  expect(
+    transport.actions.filter((a) => a.type === 'pictures.ready'),
+  ).toHaveLength(0);
+  client.retryBackgrounds();
+  await vi.waitFor(() =>
+    expect(
+      transport.actions.filter((a) => a.type === 'pictures.ready'),
+    ).toHaveLength(1),
+  );
+  client.disconnect();
+  const pending: Array<(image: HTMLImageElement) => void> = [];
+  const stale = new GameClient(
+    transport,
+    () =>
+      new Promise((resolve) => {
+        pending.push(resolve);
+      }),
+  );
+  stale.resume('TESTROOM');
+  transport.deliver(1, hidingSnapshot());
+  transport.deliver(1, snapshot(4));
+  for (const resolve of pending) resolve(decodedImage());
+  await Promise.resolve();
+  await Promise.resolve();
+  await Promise.resolve();
+  expect(stale.background(1)).toBeUndefined();
+  expect(
+    transport.actions.filter((a) => a.type === 'pictures.ready'),
+  ).toHaveLength(1);
+  stale.disconnect();
+});
 
 it('installs one confirmed view for all subscribers and ignores older roster deltas', () => {
   const transport = new TestTransport();

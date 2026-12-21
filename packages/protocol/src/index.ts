@@ -90,11 +90,25 @@ export const roomViewSchema = z.object({
     'appointment_wait',
     'selection_wait',
     'hiding',
+    'loading',
+    'search',
   ]),
   matchId: idSchema.nullable(),
   revision: z.number().int().nonnegative(),
 });
 export type RoomView = z.infer<typeof roomViewSchema>;
+export const hiderSchema = z.object({
+  playerId: idSchema,
+  slot: slotSchema,
+  x: z.number().min(0).max(1),
+  y: z.number().min(0).max(1),
+  z: z.number().int().nonnegative(),
+  pose: z.enum(['standing', 'crouching', 'lying', 'arms-raised', 'sitting']),
+  facing: z.enum(['left', 'right']),
+  spinAngle: z.number().min(0).lt(360),
+  strokes: z.array(z.never()),
+  pendingSwitch: z.null(),
+});
 export const viewSchema = z.object({
   room: roomViewSchema,
   assignments: z
@@ -104,11 +118,12 @@ export const viewSchema = z.object({
   pictures: z.array(pictureSchema).max(4),
   filledSlots: z.array(slotSchema).max(4).default([]),
   deadlineAt: timestampSchema.nullable(),
-  searchStartedAt: z.null(),
+  searchStartedAt: timestampSchema.nullable(),
+  uvMapVersion: z.literal('v1').nullable().default(null),
   graceUntil: z.null(),
-  readyIds: z.array(z.never()),
+  readyIds: z.array(idSchema).max(2),
   caughtIds: z.array(z.never()),
-  hiders: z.array(z.never()),
+  hiders: z.array(hiderSchema).max(4),
   self: z.object({
     nextSeq: z.null(),
     viewedSlot: z.null(),
@@ -170,6 +185,11 @@ export const lobbyActionSchema = z.discriminatedUnion('type', [
     data: z.strictObject({ playerId: idSchema }),
   }),
   z.strictObject({ ...actionFields, type: z.literal('pictures.confirm') }),
+  z.strictObject({
+    ...actionFields,
+    matchId: idSchema,
+    type: z.literal('pictures.ready'),
+  }),
 ]);
 export type LobbyAction = z.infer<typeof lobbyActionSchema>;
 
@@ -194,7 +214,7 @@ export const serverEventSchema = z.discriminatedUnion('type', [
     ...eventFields,
     type: z.literal('phase.changed'),
     data: viewSchema.extend({
-      reason: z.literal('NO_CONNECTED_SEEKER').optional(),
+      reason: z.enum(['NO_CONNECTED_SEEKER', 'NO_READY_SEEKER']).optional(),
     }),
   }),
   z.object({

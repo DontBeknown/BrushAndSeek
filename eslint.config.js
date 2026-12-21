@@ -84,6 +84,24 @@ export default tseslint.config(
     },
   },
   {
+    files: ['packages/geometry/src/**/*.ts'],
+    rules: {
+      'no-restricted-imports': boundaries([
+        '@brush-and-seek/*',
+        '**/apps/**',
+        '**/match/**',
+        '**/protocol/**',
+      ]),
+      'no-restricted-globals': [
+        'error',
+        'window',
+        'document',
+        'fetch',
+        'WebSocket',
+      ],
+    },
+  },
+  {
     files: ['packages/protocol/src/**/*.ts'],
     rules: {
       'no-restricted-imports': boundaries([

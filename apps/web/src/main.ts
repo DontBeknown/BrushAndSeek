@@ -1,3 +1,4 @@
+import { GameplayPanel } from './ui/gameplay-panel';
 import { GameClient } from './client/game-client';
 import { HttpRoomTransport } from './transport/room-transport';
 import { roomIdSchema } from '@brush-and-seek/protocol';
@@ -29,7 +30,7 @@ element('#app').innerHTML = `
     <p class="eyebrow">Everyone starts here</p><div class="lobby-heading"><h1 id="lobby-title" tabindex="-1">Your Lobby</h1><span id="connection" role="status"></span></div>
     <div class="invite"><div><span class="muted">Room code</span><strong data-testid="room-code" id="lobby-code"></strong></div><button id="copy" type="button" class="secondary">Copy room code</button></div>
     <p id="roster-summary" class="muted"></p><ul id="roster" data-testid="roster" aria-label="Lobby players"></ul>
-    <div id="selection-panel"></div>
+    <div id="selection-panel"></div><section id="gameplay-panel" hidden></section>
     <button id="leave" type="button" class="secondary">Leave Lobby</button>
     <a href="/" class="home-link">Back to home</a>
   </section>
@@ -42,6 +43,7 @@ element('#app').innerHTML = `
   <footer>A little camouflage. A lot of imagination.</footer>`;
 
 const client = new GameClient(new HttpRoomTransport());
+new GameplayPanel(element('#gameplay-panel'), client);
 const form = element<HTMLFormElement>('#guest-form');
 const nameInput = element<HTMLInputElement>('#display-name');
 const codeInput = element<HTMLInputElement>('#room-code');

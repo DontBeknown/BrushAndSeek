@@ -1,3 +1,4 @@
+import { observeHiding, verifyHiding } from './hiding-assertions';
 import { expect, test } from '@playwright/test';
 import type { Page, BrowserContext } from '@playwright/test';
 import { PRESETS } from '@brush-and-seek/protocol';
@@ -58,8 +59,8 @@ test('03: two players select presets and restore the same locked set on reload',
       ignoreHTTPSErrors: true,
     });
     contexts.push(guestContext);
-    const host = await hostContext.newPage(),
-      guest = await guestContext.newPage();
+    const host = observeHiding(await hostContext.newPage()),
+      guest = observeHiding(await guestContext.newPage());
     await host.goto('/');
     await host.getByLabel('Your name', { exact: true }).fill('Nok');
     await host
@@ -106,6 +107,7 @@ test('03: two players select presets and restore the same locked set on reload',
         page.getByRole('button', { name: 'Leave Lobby', exact: true }),
       ).toBeHidden();
     }
+    await verifyHiding([host, guest]);
     await picker.reload();
     await expect(
       picker.getByRole('heading', { name: 'Pictures locked', exact: true }),
@@ -132,7 +134,7 @@ test('03: six players use the 2-Seeker 4-Hider layout and the Host appoints one 
       ignoreHTTPSErrors: true,
     });
     contexts.push(hostContext);
-    const host = await hostContext.newPage();
+    const host = observeHiding(await hostContext.newPage());
     await host.goto('/');
     await host.getByLabel('Your name', { exact: true }).fill('Nok');
     await host
@@ -181,7 +183,7 @@ test('03: six players use the 2-Seeker 4-Hider layout and the Host appoints one 
             : 'UNKNOWN';
         throw new Error(`Seat ${index} join was rejected with ${code}`);
       }
-      const page = await context.newPage();
+      const page = observeHiding(await context.newPage());
       await page.goto(`/?room=${code}`);
       pages.push(page);
       await expect(
@@ -230,6 +232,7 @@ test('03: six players use the 2-Seeker 4-Hider layout and the Host appoints one 
     }
     expect(visible).toHaveLength(1);
     await choosePictures(visible[0]!);
+    await verifyHiding(pages);
     for (const page of pages) {
       await expect(
         page.getByRole('heading', { name: 'Pictures locked', exact: true }),
