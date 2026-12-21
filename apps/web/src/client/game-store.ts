@@ -1,7 +1,13 @@
 import type { ClientState } from './game-client';
 
 export class GameStore {
-  private state: ClientState = { room: null, connection: 'idle', error: null };
+  private state: ClientState = {
+    room: null,
+    connection: 'idle',
+    error: null,
+    session: null,
+    confirmationPending: false,
+  };
   private readonly listeners = new Set<(state: ClientState) => void>();
 
   get current(): ClientState {

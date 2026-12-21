@@ -5,19 +5,27 @@ import type {
   RoomTransport,
   SocketHandlers,
 } from '../transport/room-transport';
-import type { Seat } from '@brush-and-seek/protocol';
+import type { Seat, LobbyAction } from '@brush-and-seek/protocol';
 
 class TestTransport implements RoomTransport {
   connections: SocketHandlers[] = [];
+  actions: LobbyAction[] = [];
+  async leave(): Promise<void> {}
   create(): Promise<Seat> {
     throw new Error('Not used by resume');
   }
   join(): Promise<Seat> {
     throw new Error('Not used by resume');
   }
-  connect(_roomId: string, handlers: SocketHandlers): () => void {
+  connect(_roomId: string, handlers: SocketHandlers) {
     this.connections.push(handlers);
-    return () => {};
+    return {
+      close: () => {},
+      send: (action: LobbyAction) => {
+        this.actions.push(action);
+        return true;
+      },
+    };
   }
   deliver(index: number, data: unknown): void {
     this.connections[index]?.message(JSON.stringify(data));
@@ -82,6 +90,50 @@ it('installs one confirmed view for all subscribers and ignores older roster del
   });
   expect(current?.room?.revision).toBe(10);
   expect(other?.room).toBe(current?.room);
+  client.disconnect();
+});
+
+it('confirms only a current server warning once and ignores older retried statuses', () => {
+  const transport = new TestTransport();
+  const client = new GameClient(transport);
+  client.resume('TESTROOM');
+  transport.deliver(0, snapshot(1));
+  client.confirmPresence();
+  expect(
+    transport.actions.filter((action) => action.type === 'session.stay'),
+  ).toHaveLength(0);
+  transport.deliver(0, {
+    type: 'session.status',
+    revision: 1,
+    matchId: null,
+    serverAt: 1000,
+    data: { idleExpiresAt: 121_000, absoluteExpiresAt: 1_000_000 },
+  });
+  client.confirmPresence();
+  client.confirmPresence();
+  const stays = transport.actions.filter(
+    (action) => action.type === 'session.stay',
+  );
+  expect(stays).toHaveLength(1);
+  transport.deliver(0, {
+    type: 'session.status',
+    revision: 1,
+    matchId: null,
+    serverAt: 2000,
+    replyTo: stays[0]?.id,
+    data: { idleExpiresAt: 1_802_000, absoluteExpiresAt: 1_000_000 },
+  });
+  transport.deliver(0, {
+    type: 'session.status',
+    revision: 1,
+    matchId: null,
+    serverAt: 3000,
+    data: { idleExpiresAt: 121_000, absoluteExpiresAt: 1_000_000 },
+  });
+  client.confirmPresence();
+  expect(
+    transport.actions.filter((action) => action.type === 'session.stay'),
+  ).toHaveLength(1);
   client.disconnect();
 });
 

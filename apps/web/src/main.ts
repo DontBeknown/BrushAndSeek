@@ -29,9 +29,15 @@ element('#app').innerHTML = `
     <div class="invite"><div><span class="muted">Room code</span><strong data-testid="room-code" id="lobby-code"></strong></div><button id="copy" type="button" class="secondary">Copy room code</button></div>
     <p id="roster-summary" class="muted"></p><ul id="roster" data-testid="roster" aria-label="Lobby players"></ul>
     <p class="next-note">The sketchbook is open. Match setup is coming next.</p>
+    <button id="leave" type="button" class="secondary">Leave Lobby</button>
     <a href="/" class="home-link">Back to home</a>
   </section>
-  <div class="feedback"><p id="error" role="alert" hidden></p><p id="status" role="status"></p><button id="resume" type="button" class="secondary" hidden>Resume here</button></div>
+  <p id="session-announcement" role="status" class="visually-hidden"></p>
+  <aside id="session-banner" data-testid="session-banner" class="session-banner" hidden>
+    <h2 id="session-heading"></h2><p id="session-countdown" aria-live="off"></p>
+    <button id="stay" type="button" class="secondary">Stay Connected</button>
+  </aside>
+  <div class="feedback"><p id="error" role="alert" hidden></p><p id="status" role="status"></p><button id="resume" type="button" class="secondary" hidden>Resume here</button><a id="return-home" href="/" hidden>Return to home</a></div>
   <footer>A little camouflage. A lot of imagination.</footer>`;
 
 const client = new GameClient(new HttpRoomTransport());
@@ -48,6 +54,37 @@ let currentRoomId: string | null = new URL(location.href).searchParams.get(
   'room',
 );
 let hadRoom = false;
+let warningKey = '';
+const stay = element<HTMLButtonElement>('#stay');
+const leave = element<HTMLButtonElement>('#leave');
+function renderSession(): void {
+  const display = client.sessionDisplay();
+  element('#session-banner').hidden = display === null;
+  if (!display) {
+    warningKey = '';
+    element('#session-announcement').textContent = '';
+    return;
+  }
+  const format = (seconds: number) =>
+    `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+  const heading = display.idleWarning
+    ? 'Still playing?'
+    : 'Your session is ending';
+  element('#session-heading').textContent = heading;
+  element('#session-countdown').textContent =
+    display.secondsLeft === 0
+      ? 'Waiting for the server to confirm session expiry.'
+      : display.idleWarning
+        ? `Your connection expires in ${format(display.secondsLeft)}. Stay Connected extends the idle timer.${display.absoluteWarning ? ` Your session ends in ${format(display.absoluteSecondsLeft)} regardless of activity.` : ''}`
+        : `Your session ends in ${format(display.secondsLeft)}. This deadline cannot be extended.`;
+  stay.hidden = !display.idleWarning;
+  stay.disabled = !display.canConfirm;
+  if (warningKey !== display.key) {
+    warningKey = display.key;
+    element('#session-announcement').textContent =
+      `${heading}. ${element('#session-countdown').textContent}`;
+  }
+}
 
 form.addEventListener('submit', (event) => {
   event.preventDefault();
@@ -93,8 +130,12 @@ client.subscribe((state) => {
   error.hidden = !state.error;
   error.tabIndex = -1;
   element('#resume').hidden = state.connection !== 'replaced';
-  welcome.hidden = room !== null;
+  element('#return-home').hidden =
+    state.connection !== 'replaced' && state.connection !== 'expired';
+  welcome.hidden = room !== null || state.connection === 'replaced';
   lobbyPanel.hidden = room === null;
+  document.title = room ? 'Your Lobby · Brush & Seek' : 'Brush & Seek';
+  renderSession();
   status.textContent = busy
     ? 'Opening your Lobby…'
     : state.connection === 'reconnecting'
@@ -155,6 +196,25 @@ element('#copy').addEventListener('click', () => {
 });
 element('#resume').addEventListener('click', () => {
   if (currentRoomId) client.resume(currentRoomId);
+});
+stay.addEventListener('click', () => client.confirmPresence());
+leave.addEventListener('click', () => {
+  leave.disabled = true;
+  void client.leaveLobby().then((left) => {
+    if (left) {
+      currentRoomId = null;
+      history.replaceState(null, '', '/');
+      nameInput.focus();
+    }
+    leave.disabled = false;
+  });
+});
+setInterval(renderSession, 1000);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) {
+    client.syncClock();
+    renderSession();
+  }
 });
 window.addEventListener('pagehide', () => client.disconnect());
 window.addEventListener('pageshow', (event) => {

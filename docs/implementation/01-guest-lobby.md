@@ -1,5 +1,7 @@
 # 01 Guest Lobby run record
 
+Historical ticket 01 record. Its foundation is now captured in commit `28c962a`. The [ticket 02 record](02-session-safety.md) supersedes the session-related gaps listed below.
+
 ## Scope
 
 Implements ticket 01 through the production HTTP and WebSocket interfaces. `apps/web` owns HTML/CSS, GameClient, GameStore and same-origin transport. `apps/worker` authenticates and serializes room events. `packages/match` owns Lobby roster, Host assignment, capacity and recipient views. `packages/protocol` owns runtime schemas and inferred wire types. Geometry and Phaser are deferred until the tickets that use them.

@@ -30,6 +30,21 @@ export function errorResponse(error: unknown): Response {
       error.status,
     );
   if (error instanceof LobbyError) {
+    if (error.code === 'ROOM_CLOSED')
+      return json(
+        { error: { code: 'ROOM_NOT_FOUND', message: 'This room has closed.' } },
+        404,
+      );
+    if (error.code === 'LOBBY_RECOVERING')
+      return json(
+        {
+          error: {
+            code: 'LOBBY_RECOVERING',
+            message: 'This Lobby is waiting for a seated player to return.',
+          },
+        },
+        409,
+      );
     if (error.code === 'ROOM_FULL')
       return json(
         {
@@ -72,15 +87,14 @@ export function requireOrigin(request: Request, allowedOrigin: string): void {
     );
 }
 
-export async function readGuest(request: Request) {
+async function readJson(request: Request): Promise<unknown> {
   if (
     request.headers.get('Content-Type')?.split(';')[0]?.trim() !==
     'application/json'
   )
-    throw new HttpError(415, 'UNSUPPORTED_MEDIA', 'Send a JSON guest request.');
+    throw new HttpError(415, 'UNSUPPORTED_MEDIA', 'Send a JSON request.');
   const reader = request.body?.getReader();
-  if (!reader)
-    throw new HttpError(400, 'INVALID_INPUT', 'Enter a display name.');
+  if (!reader) throw new HttpError(400, 'INVALID_INPUT', 'Send a JSON body.');
   const chunks: Uint8Array[] = [];
   let bytes = 0;
   while (true) {
@@ -89,7 +103,7 @@ export async function readGuest(request: Request) {
     bytes += value.byteLength;
     if (bytes > 1024) {
       await reader.cancel();
-      throw new HttpError(413, 'TOO_LARGE', 'The guest request is too large.');
+      throw new HttpError(413, 'TOO_LARGE', 'The request is too large.');
     }
     chunks.push(value);
   }
@@ -105,7 +119,22 @@ export async function readGuest(request: Request) {
   } catch {
     throw new HttpError(400, 'INVALID_INPUT', 'Send valid JSON.');
   }
-  const parsed = guestRequestSchema.safeParse(input);
+  return input;
+}
+
+export async function readEmptyRequest(request: Request): Promise<void> {
+  const input = await readJson(request);
+  if (
+    typeof input !== 'object' ||
+    input === null ||
+    Array.isArray(input) ||
+    Object.keys(input).length !== 0
+  )
+    throw new HttpError(400, 'INVALID_INPUT', 'Send an empty JSON object.');
+}
+
+export async function readGuest(request: Request) {
+  const parsed = guestRequestSchema.safeParse(await readJson(request));
   if (!parsed.success)
     throw new HttpError(
       400,

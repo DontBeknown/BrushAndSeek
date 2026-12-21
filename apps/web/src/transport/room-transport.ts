@@ -3,7 +3,7 @@ import {
   seatSchema,
   SOCKET_PROTOCOL,
 } from '@brush-and-seek/protocol';
-import type { Seat } from '@brush-and-seek/protocol';
+import type { Seat, LobbyAction } from '@brush-and-seek/protocol';
 
 export type SocketHandlers = {
   message: (data: unknown) => void;
@@ -12,8 +12,13 @@ export type SocketHandlers = {
 export interface RoomTransport {
   create(displayName: string): Promise<Seat>;
   join(roomId: string, displayName: string): Promise<Seat>;
-  connect(roomId: string, handlers: SocketHandlers): () => void;
+  leave(roomId: string): Promise<void>;
+  connect(roomId: string, handlers: SocketHandlers): RoomConnection;
 }
+export type RoomConnection = {
+  close: () => void;
+  send: (action: LobbyAction) => boolean;
+};
 
 export class HttpRoomTransport implements RoomTransport {
   create(displayName: string): Promise<Seat> {
@@ -47,7 +52,20 @@ export class HttpRoomTransport implements RoomTransport {
     return seatSchema.parse(body);
   }
 
-  connect(roomId: string, handlers: SocketHandlers): () => void {
+  async leave(roomId: string): Promise<void> {
+    const response = await fetch(
+      `/api/v1/rooms/${encodeURIComponent(roomId)}/leave`,
+      {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}',
+      },
+    );
+    if (!response.ok) throw new Error('Could not leave the Lobby. Try again.');
+  }
+
+  connect(roomId: string, handlers: SocketHandlers): RoomConnection {
     const url = new URL(
       `/api/v1/rooms/${encodeURIComponent(roomId)}/socket`,
       location.origin,
@@ -77,9 +95,16 @@ export class HttpRoomTransport implements RoomTransport {
         if (!disposed) handlers.close(code);
       })();
     });
-    return () => {
-      disposed = true;
-      socket.close(1000, 'Leaving this view');
+    return {
+      close: () => {
+        disposed = true;
+        socket.close(1000, 'Leaving this view');
+      },
+      send: (action) => {
+        if (disposed || socket.readyState !== WebSocket.OPEN) return false;
+        socket.send(JSON.stringify(action));
+        return true;
+      },
     };
   }
 }

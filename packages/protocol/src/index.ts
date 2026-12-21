@@ -74,6 +74,8 @@ export const errorSchema = z.object({
     'SESSION_EXPIRED',
     'ORIGIN_DENIED',
     'ROOM_FULL',
+    'LOBBY_RECOVERING',
+    'ID_CONFLICT',
     'ROOM_NOT_FOUND',
     'STALE_MATCH',
     'UNAVAILABLE',
@@ -92,6 +94,7 @@ const actionFields = {
 export const lobbyActionSchema = z.discriminatedUnion('type', [
   z.strictObject({ ...actionFields, type: z.literal('state.sync') }),
   z.strictObject({ ...actionFields, type: z.literal('clock.ping') }),
+  z.strictObject({ ...actionFields, type: z.literal('session.stay') }),
 ]);
 export type LobbyAction = z.infer<typeof lobbyActionSchema>;
 

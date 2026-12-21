@@ -32,13 +32,14 @@ export default {
         );
       }
       const route =
-        /^\/api\/v1\/rooms\/([A-Z0-9]{4,32})(?:\/(join|socket))?$/.exec(
+        /^\/api\/v1\/rooms\/([A-Z0-9]{4,32})(?:\/(join|socket|leave))?$/.exec(
           url.pathname,
         );
       if (
         route?.[1] &&
-        ((request.method === 'GET' && route[2] !== 'join') ||
-          (request.method === 'POST' && route[2] === 'join'))
+        ((request.method === 'GET' && (!route[2] || route[2] === 'socket')) ||
+          (request.method === 'POST' &&
+            (route[2] === 'join' || route[2] === 'leave')))
       )
         return env.ROOMS.getByName(route[1]).fetch(request);
       throw new HttpError(404, 'INVALID_INPUT', 'Unknown API route.');

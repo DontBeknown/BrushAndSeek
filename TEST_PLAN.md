@@ -1,10 +1,10 @@
 # Brush & Seek test plan
 
-**First playtest acceptance criteria.** Ticket 01 has local automated coverage recorded in its [run record](docs/implementation/01-guest-lobby.md). The remaining cases are planned; no passing load or physical-device results are claimed. Use the [project layout](PROJECT_STRUCTURE.md) for test locations and the [deployment runbook](DEPLOYMENT.md) for release gates.
+**First playtest acceptance criteria.** Tickets 01–02 have local automated coverage recorded in the [Lobby record](docs/implementation/01-guest-lobby.md) and [session record](docs/implementation/02-session-safety.md). The remaining cases are planned; no passing load or physical-device results are claimed. Use the [project layout](PROJECT_STRUCTURE.md) for test locations and the [deployment runbook](DEPLOYMENT.md) for release gates.
 
 ## How to run the suites
 
-The unit, integration and multiplayer root scripts now exist for ticket 01. Load tooling and physical-device checks remain planned. Give each run a build revision, fixture version and reproducible random seed where randomness affects outcomes. Use synthetic pictures and disposable guests.
+The unit, integration and multiplayer root scripts now exist for the implemented Lobby/session tickets. Load tooling and physical-device checks remain planned. Give each run a build revision, fixture version and reproducible random seed where randomness affects outcomes. Use synthetic pictures and disposable guests.
 
 | Suite | Proposed command | Where and when |
 | --- | --- | --- |

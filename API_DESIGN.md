@@ -23,11 +23,29 @@ Omit Domain. Use the [guest session design](ARCHITECTURE.md#authentication-and-a
 
 The room derives the actor from the session and checks the current phase and permissions for every action. The Host may also be a Hider. Hosting grants no extra access to gameplay data. A valid cookie restores the same seat even at capacity. A join code or display name alone cannot reclaim it.
 
-Ticket 01 implements the Lobby subset locally; see its [run record](docs/implementation/01-guest-lobby.md) for the implemented endpoints and remaining session work. New room codes are eight uppercase hexadecimal characters. Display names are trimmed, 1–24 UTF-16 code units and contain no embedded C0 or DEL control characters. A supplied invalid or expired cookie is rejected rather than allocating another seat.
+Tickets 01–02 implement the Lobby and guest-session subset locally; see the [session run record](docs/implementation/02-session-safety.md). New room codes are eight uppercase hexadecimal characters. Display names are trimmed, 1–24 UTF-16 code units and contain no embedded C0 or DEL control characters. A supplied invalid or expired cookie is rejected rather than allocating another seat. A 401 also clears only the routed room's cookie, allowing a later explicit fresh join when admission permits it.
 
 ### Session deadlines
 
 In Seat, `expiresAt` is the earlier of the two deadlines at response time. Follow [guest session lifetime](SECURITY.md#guest-session-lifetime). After the initial snapshot send the current socket a private `session.status`. Send it again when either warning becomes due, on recovery, on successful confirmation and when accepted activity clears an existing idle warning. Include any warning already due on connection. No per-frame countdown messages are needed.
+
+For a synthetic session issued at `1900000000000`, the idle warning becomes due at `1900001680000`. Only that guest receives this frame (revision is illustrative):
+
+```json
+{"type":"session.status","matchId":null,"revision":2,"serverAt":1900001680000,"data":{"idleExpiresAt":1900001800000,"absoluteExpiresAt":1900021600000}}
+```
+
+An explicit confirmation and its private reply are:
+
+```json
+{"type":"session.stay","id":"stay-1","matchId":null,"data":{}}
+```
+
+```json
+{"type":"session.status","matchId":null,"revision":2,"serverAt":1900001680000,"replyTo":"stay-1","data":{"idleExpiresAt":1900003480000,"absoluteExpiresAt":1900021600000}}
+```
+
+Persist the confirmation and its original deadlines atomically before replying. An identical retry, including after hibernation, returns those deadlines without extending again. Clients ignore an older idle deadline after installing a newer status. Early confirmations fail with `INVALID_INPUT`; a different supported command reusing a confirmation ID fails with `ID_CONFLICT`. Expiry is checked before replay, so an expired guest cannot revive the session with a cached success. No Host or room revision changes for these private events.
 
 ## HTTP
 

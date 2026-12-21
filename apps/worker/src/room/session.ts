@@ -2,6 +2,8 @@ import { HttpError } from './http';
 
 export const IDLE_LIFETIME_MS = 30 * 60 * 1000;
 export const ABSOLUTE_LIFETIME_MS = 6 * 60 * 60 * 1000;
+export const IDLE_WARNING_MS = 2 * 60 * 1000;
+export const ABSOLUTE_WARNING_MS = 10 * 60 * 1000;
 
 export function guestToken(request: Request): string | null {
   const values = (request.headers.get('Cookie') ?? '')

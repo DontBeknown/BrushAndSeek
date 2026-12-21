@@ -1,94 +1,13 @@
 import { SELF, runInDurableObject, evictDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
   seatSchema,
   roomViewSchema,
-  serverEventSchema,
   SOCKET_PROTOCOL,
 } from '@brush-and-seek/protocol';
-import type { Seat, ServerEvent } from '@brush-and-seek/protocol';
-
-const origin = 'https://localhost:8787';
-const sockets: WebSocket[] = [];
-afterEach(() => {
-  for (const socket of sockets.splice(0)) socket.close();
-});
-
-type Guest = { seat: Seat; cookie: string };
-async function createGuest(displayName = 'Nok'): Promise<Guest> {
-  const response = await SELF.fetch(`${origin}/api/v1/rooms`, {
-    method: 'POST',
-    headers: { Origin: origin, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ displayName }),
-  });
-  expect(response.status).toBe(201);
-  const seat = seatSchema.parse(await response.json());
-  const cookie = response.headers.get('Set-Cookie')?.split(';')[0];
-  if (!cookie) throw new Error('Guest cookie was not issued');
-  return { seat, cookie };
-}
-async function joinGuest(roomId: string, displayName: string, cookie?: string) {
-  return SELF.fetch(`${origin}/api/v1/rooms/${roomId}/join`, {
-    method: 'POST',
-    headers: {
-      Origin: origin,
-      'Content-Type': 'application/json',
-      ...(cookie ? { Cookie: cookie } : {}),
-    },
-    body: JSON.stringify({ displayName }),
-  });
-}
-async function connect(guest: Guest) {
-  const response = await SELF.fetch(
-    `${origin}/api/v1/rooms/${guest.seat.roomId}/socket`,
-    {
-      headers: {
-        Origin: origin,
-        Cookie: guest.cookie,
-        Upgrade: 'websocket',
-        'Sec-WebSocket-Protocol': SOCKET_PROTOCOL,
-      },
-    },
-  );
-  expect(response.status).toBe(101);
-  const socket = response.webSocket;
-  if (!socket) throw new Error('Socket upgrade missing');
-  sockets.push(socket);
-  const frames: ServerEvent[] = [];
-  const pending: Array<{
-    type: ServerEvent['type'];
-    resolve: (frame: ServerEvent) => void;
-  }> = [];
-  socket.addEventListener('message', (event) => {
-    const frame = serverEventSchema.parse(JSON.parse(String(event.data)));
-    frames.push(frame);
-    const index = pending.findIndex((wait) => wait.type === frame.type);
-    if (index >= 0) pending.splice(index, 1)[0]?.resolve(frame);
-  });
-  socket.accept();
-  return {
-    socket,
-    frames,
-    next(type: ServerEvent['type']): Promise<ServerEvent> {
-      const found = frames.find((frame) => frame.type === type);
-      if (found) return Promise.resolve(found);
-      return new Promise((resolve, reject) => {
-        const timer = setTimeout(
-          () => reject(new Error(`No ${type} received`)),
-          1500,
-        );
-        pending.push({
-          type,
-          resolve: (frame) => {
-            clearTimeout(timer);
-            resolve(frame);
-          },
-        });
-      });
-    },
-  };
-}
+import { origin, createGuest, joinGuest, connect } from './guests';
+import type { Guest } from './guests';
 
 describe('I01 Guest Lobby public HTTP interface', () => {
   it('creates a private, room-scoped seat', async () => {
