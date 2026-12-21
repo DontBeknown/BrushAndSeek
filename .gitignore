@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.wrangler/
+test-results/
+playwright-report/
+coverage/
+.dev.vars*
+.env*
+*.tsbuildinfo
+apps/worker/worker-configuration.d.ts

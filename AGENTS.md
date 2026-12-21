@@ -1,0 +1,79 @@
+# Brush & Seek agent guide
+
+Brush & Seek is a 2D multiplayer browser game. Hiders paint their silhouettes to blend into four pictures. Seekers tap suspected hiding places. The first playtest targets Thailand, with 1 Seeker against 1 Hider and 2 Seekers against 4 Hiders as the required test layouts.
+
+## Start here
+
+This workspace currently contains specifications only. Check the files on disk before assuming a workspace, script, deployment or passing suite exists.
+
+1. Use [CONTEXT.md](CONTEXT.md) for domain terms in code, tests and UI. Keep Lobby seats, players, rooms and matches distinct.
+2. Find the relevant ticket and its direct prerequisites in [IMPLEMENTATION.md](IMPLEMENTATION.md). For an initial build, start with **01 Guest Lobby**. Two guests should see the same roster and recover their seats on reload. Add workspaces and tooling as each ticket needs them.
+3. Read the relevant specs below. Keep rules, wire examples, fixtures and tests in sync. Record changes to accepted decisions in [docs/adr](docs/adr/). Flag unresolved conflicts that affect the task and explain any assumption.
+
+## Where to look
+
+| Task | Read |
+| --- | --- |
+| Player experience, team sizes, victory and open playtest questions | [Game design](GAME_DESIGN.md) |
+| Role weights, movement, masks, paint and transforms | [Game mechanics](GAME_MECHANICS.md) |
+| Phase permissions, disconnects, timers and ties | [State machine](STATE_MACHINE.md), especially [deadline priority](STATE_MACHINE.md#deadline-priority) |
+| Runtime ownership, persistence, recovery, latency and capacity | [Architecture](ARCHITECTURE.md) and [System design](SYSTEM_DESIGN.md) |
+| Browser state, rendering, controls and design rationale | [Client architecture](CLIENT_ARCHITECTURE.md) and [Design decisions](DESIGN_DECISIONS.md) |
+| HTTP, WebSockets, authorized views, sessions and uploads | [API design](API_DESIGN.md) and [Security](SECURITY.md) |
+| Workspace layout, dependencies and naming | [Project structure](PROJECT_STRUCTURE.md) and [Implementation conventions](IMPLEMENTATION.md#coding-conventions) |
+| Acceptance cases, rollout and rollback | [Test plan](TEST_PLAN.md) and [Deployment](DEPLOYMENT.md) |
+
+## Keep responsibilities separate
+
+Follow the accepted decisions on [server validation](docs/adr/0001-server-validates-gameplay.md), [one SQLite-backed Durable Object per room](docs/adr/0003-durable-object-per-room.md), [Phaser](docs/adr/0004-phaser-game-client.md) and [predefined UV maps](docs/adr/0006-predefined-uv-mapping.md). The [PixiJS](docs/adr/0002-pixijs-rendering.md) and [per-part paint](docs/adr/0005-body-part-paint.md) decisions are superseded.
+
+The proposed strict TypeScript workspace allows these imports through public package entry points.
+
+| Workspace | May import | Owns |
+| --- | --- | --- |
+| `apps/web` | protocol, geometry | GameClient, GameStore, transport, HTML/CSS menus and HUD, one Phaser GameplayScene |
+| `apps/worker` | protocol, match | Cloudflare routing, seat authentication, serialized room events, SQLite, alarms and admission |
+| `packages/match` | geometry | Lobby and Match rules, deadlines, hit history, recipient views and private checkpoints |
+| `packages/geometry` | No workspace dependencies | Hip Anchor transforms, bounds, masks and pose maps. Keep rendering assets out of Worker bundles. |
+| `packages/protocol` | No workspace dependencies | Runtime wire schemas, public types and errors |
+
+Parse external data from `unknown`, infer wire types from schemas and handle variants exhaustively. Distinguish picture coordinates, body coordinates and CSS pixels. Use `At` or `Until` for server timestamps and `Ms` for durations. Keep fast tests beside their modules, e.g. `role-draw.test.ts`.
+
+## Rules to preserve
+
+- **Time and authority.** Inject server time and randomness into Match. Submit receipt time and the event together so Match resolves deadlines in order. At Search expiry D, the estimated tap must precede D. Process eligible receipts through D + 150 ms before closing settlement. Measure rewind from receipt separately and never add the allowances.
+- **Privacy.** Authenticate the room-scoped guest cookie, check exact Origin on writes and upgrades, and reject stale socket generations and match IDs. Build snapshots, deltas and replay for each recipient. Seekers preload backgrounds only. Release live Hider data only to ready Seekers during Search. Apply settlement and Reveal permissions separately. Never send private checkpoints.
+- **Retries and recovery.** Commit mandatory changes before publication. Reject stale saves, deduplicate actions and commit results and role history atomically once. Abandonment adds no history. Rematches use fresh match IDs. Restore original deadlines on recovery.
+- **Client input.** HTML and Phaser share GameClient's store. Send guesses immediately. Combine active movement and paint in one sequence per Hider per match, at most once per 50 ms. Flush the final stop and stroke, then stay silent. Sync on a sequence gap. Discard stale input on reconnect.
+- **Paint and hits.** Replay ordered strokes using the confirmed drawing Pose and match-pinned UV map version. Share one 512 × 512 texture per Hider across five Poses and both views. The server tests historical binary silhouettes and resolves frontmost direct hits before touch tolerance.
+- **Contract gap.** Before wiring Pose, flip or spin controls for tickets 09–10, specify actions, replies, rejections, state updates and reconnect examples in the API contract. Match rule tests can proceed independently.
+
+## Git commits and branches
+
+Check that Git is initialized, inspect the current branch and working tree, and preserve unrelated changes before starting. Do not assume a remote or branch exists. This guide does not require initializing Git for a documentation edit.
+
+- **Branches.** Use `main` as the integration branch. Create short-lived branches from the latest available `main`, with one ticket or focused change per branch. Use `<type>/<ticket>-<short-description>` for implementation tickets, such as `feat/01-guest-lobby`, or `<type>/<short-description>` for unticketed work, such as `docs/git-conventions`. Use lowercase kebab-case. Branch types are `feat`, `fix`, `docs`, `refactor`, `test`, `chore`, `build` and `ci`. Target `main` in pull requests; no long-lived `develop` branch is required.
+- **Commits.** Use Conventional Commits: `<type>(<optional-scope>): <description>`. Use the branch types above, plus `perf` and `revert` where appropriate. Write a concise, imperative description without a trailing period. Prefer domain or workspace scopes such as `lobby`, `match`, `web`, `worker`, `protocol` or `geometry`. Examples: `feat(lobby): restore guest seats on reload`, `fix(worker): reject stale socket generations`, and `docs: document Git conventions`.
+- **Scope and traceability.** Keep each commit focused and include related specs, fixtures and tests together. Reference the relevant implementation ticket in the commit body or pull request, for example `Implementation: 01 Guest Lobby`. Mark breaking changes with `!` after the type or scope and explain the impact and migration in a `BREAKING CHANGE:` footer.
+- **Integration.** Submit changes through a pull request and prefer squash merges with a Conventional Commit title. Include the behavior changed, ticket, checks run and any gaps. Run the applicable checks below before merging; a merge to `main` is the documented staging deployment trigger in [Deployment](DEPLOYMENT.md#cicd). Verify that automation exists before relying on it.
+- **History and user work.** Review the diff and stage only files belonging to the task. Never commit credentials or private gameplay data. Do not discard unrelated edits, rewrite shared history or force-push without explicit authorization. Commit, push and merge only when the task authorizes those actions.
+
+## Verify changes
+
+Start with a failing example at the public interface. Cover success and rejection or interruption. Use seeded draws and controlled time. Check timed boundaries one millisecond before, at and after expiry. Inspect actual socket frames for privacy, exercise SQLite in the Worker runtime and use isolated browser contexts for different players.
+
+For docs-only changes, check relative links and consistency with the affected specs. After scaffolding, verify the root scripts exist before using the proposed sequence.
+
+```sh
+npm ci
+npm run lint
+npm run typecheck
+npm run test:unit
+npm run test:worker
+npm run build
+npm run test:e2e
+```
+
+Report the revision if available, fixture, seed, relevant test IDs, checks run and gaps. Keep credentials, room codes, private pictures and gameplay payloads out of logs and evidence.
+
+Use presets until bounded WebP validation passes staging checks. Run load tests only against an explicit staging target with a budget and stop control. Keep the last passing player cap until both layouts pass the [release gates](TEST_PLAN.md#load-and-release-gates).

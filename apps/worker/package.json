@@ -1,0 +1,10 @@
+{
+  "name": "@brush-and-seek/worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@brush-and-seek/protocol": "0.1.0",
+    "@brush-and-seek/match": "0.1.0"
+  }
+}

@@ -1,0 +1,8 @@
+/* The Lobby remains usable with system fonts when the optional local face is absent. */
+@font-face {
+  font-family: 'Nunito';
+  src: url('/fonts/nunito.ttf') format('truetype');
+  font-style: normal;
+  font-weight: 200 900;
+  font-display: swap;
+}

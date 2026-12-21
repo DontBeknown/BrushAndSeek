@@ -1,0 +1,265 @@
+# Brush & Seek API design
+
+**Proposed v1 contract for the first playtest.** The [architecture](ARCHITECTURE.md) assigns one authoritative room to each lobby. The [game rules](GAME_DESIGN.md) and [system design](SYSTEM_DESIGN.md) define gameplay and timing. Paths, message names, wire formats and provisional limits below are design choices for implementation.
+
+Use HTTPS for membership and individual pictures. Use one ordered WebSocket per seat for live actions, outcomes and recovery. The browser draws immediately. Only the room can confirm a find, change phase or declare a winner.
+
+## Conventions
+
+- Use same-origin `/api/v1` and the WebSocket subprotocol `brush-seek.v1`. Send UTF-8 JSON objects, one per text message. Image transfers use raw WebP. Consider binary gameplay frames only after profiling.
+- IDs are opaque, case-sensitive strings. A room ID doubles as its shareable join code. A player ID identifies one seat within that room. A match ID changes on every start, including rematches.
+- All `*At` and `*Until` times are integer Unix milliseconds from the server. Durations use milliseconds. Coordinates are finite numbers in [0, 1], measured right and down from the top left. Use picture space for positions and taps, body space for paint. A Hider’s position refers to the Hip Anchor in every pose. Slots are integers 1–4.
+- Fields listed in schemas are required unless marked `?`. A nullable field uses `| null`. Clients ignore unknown response fields. Servers reject unknown actions, invalid types and unexpected input fields. Breaking changes require a new path and socket protocol version.
+
+## Guest sessions
+
+Creating or joining a room returns a seat and sets a room-scoped cookie. For room `K7PD`, an illustrative response header is
+
+```http
+Set-Cookie: guest=REDACTED; Path=/api/v1/rooms/K7PD; Secure; HttpOnly; SameSite=Strict
+```
+
+Omit Domain. Use the [guest session design](ARCHITECTURE.md#authentication-and-authorization) for token generation, digest storage, expiry and revocation. Check the exact allowed Origin for writes and upgrades. Validate membership on private reads. Never put the token in a URL, action, log or snapshot.
+
+The room derives the actor from the session and checks the current phase and permissions for every action. The Host may also be a Hider. Hosting grants no extra access to gameplay data. A valid cookie restores the same seat even at capacity. A join code or display name alone cannot reclaim it.
+
+Ticket 01 implements the Lobby subset locally; see its [run record](docs/implementation/01-guest-lobby.md) for the implemented endpoints and remaining session work. New room codes are eight uppercase hexadecimal characters. Display names are trimmed, 1–24 UTF-16 code units and contain no embedded C0 or DEL control characters. A supplied invalid or expired cookie is rejected rather than allocating another seat.
+
+### Session deadlines
+
+In Seat, `expiresAt` is the earlier of the two deadlines at response time. Follow [guest session lifetime](SECURITY.md#guest-session-lifetime). After the initial snapshot send the current socket a private `session.status`. Send it again when either warning becomes due, on recovery, on successful confirmation and when accepted activity clears an existing idle warning. Include any warning already due on connection. No per-frame countdown messages are needed.
+
+## HTTP
+
+Paths below follow `/api/v1`. Expand `{room}` to `/rooms/{roomId}` and `{picture}` to `{room}/matches/{matchId}/pictures/{slot}`. Including the match ID prevents a delayed upload or read from targeting a rematch. Use `Cache-Control: private, no-store` on private responses.
+
+| Method and path | Request | Success and authorization |
+| --- | --- | --- |
+| POST `/rooms` | JSON `{displayName}` | 201 Seat. Reserve the creator's seat and make them Host. |
+| POST `{room}/join` | JSON `{displayName}` | 201 Seat for a new Lobby member. During [empty Lobby recovery](STATE_MACHINE.md#empty-lobby), reject new seats with 409 `LOBBY_RECOVERING`. Return 200 Seat for an existing valid session without changing the name or allocating a seat. Only an authenticated socket reconnect ends recovery early. |
+| GET `{room}` | No body | 200 RoomView for a member. Use the socket for gameplay state. |
+| POST `{room}/leave` | JSON `{}` | 204. In Lobby revoke the session, clear the cookie and release the seat. If the Host leaves with others connected, [transfer immediately](STATE_MACHINE.md#voluntary-host-departure). During a match return 409. Closing a socket only disconnects. |
+| PUT `{picture}` | `image/webp` bytes or JSON `{presetId}` | 200 Picture. Only the designated picker in `selection`. Replace the slot atomically. |
+| GET `{picture}` | No body | 200 `image/webp` for an authorized upload. For presets use the static URL in Picture. |
+| GET `{room}/socket` | WebSocket upgrade with cookie and subprotocol | 101 then `state.snapshot`. Reject an invalid origin, session or version before upgrading. |
+
+**Seat** is `{roomId, playerId, hostPlayerId, expiresAt}`. **RoomView** is `{roomId, selfId, hostPlayerId, players, seekerSlots, hiderSlots, phase, matchId, revision}`. Each player has `{playerId, displayName, connected}`. In Lobby `matchId` is null. Default to one slot per team. Admit at most six seats and require the roster to match configured slots at start.
+
+Example request to `POST /api/v1/rooms` and its 201 response
+
+```json
+{"displayName":"Nok"}
+```
+
+```json
+{"roomId":"K7PD","playerId":"p1","hostPlayerId":"p1","expiresAt":1800043200000}
+```
+
+**Picture** is `{slot, kind, url, width, height}`. Kind is `upload` or `preset`. The picker awaits all four PUT responses before confirming selection. Retry the same PUT only while that slot still needs the same content. Serialize replacements per slot. Freeze the manifest on confirmation.
+
+```json
+{"slot":2,"kind":"upload","url":"/api/v1/rooms/K7PD/matches/m8/pictures/2","width":1600,"height":900}
+```
+
+The browser preserves aspect ratio, avoids upscaling and targets 500 KB. Validate actual WebP data, dimensions, byte count and preset IDs server-side. Serve the exact accepted encoding to everyone. Allow the picker to preview during selection and assigned players to fetch from Hiding through the last playable or Reveal frame. Delete temporary data after completion or abandonment. Reject stale match IDs even if the slot exists again.
+
+## WebSocket protocol
+
+Connect to `wss://<host>/api/v1/rooms/K7PD/socket`. Wait for the first snapshot before sending actions.
+
+| Direction | Envelope |
+| --- | --- |
+| Client → room | `{type, id, matchId, data}`. Generate a unique action ID per player. Use null for Lobby commands. |
+| Room → client | `{type, matchId, revision, serverAt, data, replyTo?}`. Echo the action ID as `replyTo` on direct responses. |
+
+### Client actions
+
+| Type | Data | Acceptance rule |
+| --- | --- | --- |
+| `lobby.configure` | `{seekerSlots, hiderSlots}` | Host in Lobby. Allow 1–2 Seekers and 1–4 Hiders. |
+| `match.start` | `{expectedRevision}` | Host in Lobby. Apply [start checks](STATE_MACHINE.md#start-checks), including exact seat count and every player connected. Reserve capacity, draw roles using room history and enter selection. |
+| `match.rematch` | `{expectedRevision}` | Host after completion, scoped to the finished match. Repeat all start checks with the same seats connected, then draw roles for a fresh match ID. |
+| `lobby.return` | `{}` | Host after completion. Return to Lobby to change the roster or configuration. |
+| `pictures.appoint` | `{playerId}` | Host chooses a connected Seeker during the [15-second appointment window](STATE_MACHINE.md#picker-appointment). Reject new appointments after the window closes or a picker is assigned with `WRONG_PHASE`. |
+| `pictures.confirm` | `{}` | Picker in selection with four valid slots. Start Hiding and assign distinct random spots once. |
+| `pictures.ready` | `{}` | Assigned Seeker after decoding all four backgrounds in Hiding, loading or active Search. Repeats have no additional effect. |
+| `hider.update` | `{seq, move, dragTarget?, strokes}` | Uncaught owner in Hiding or Search. During a [pending Search transition](STATE_MACHINE.md#hider-controls-during-a-search-switch), send `move: [0,0]` without a drag target with paint samples. |
+| `hider.switch` | `{slot}` | Uncaught Hider chooses a different picture. During Search reject without queuing while that Hider has a pending image switch or pose change. |
+| `seeker.view` | `{slot}` | Ready Seeker in Search. Changes only that player's view for taps and cues. Default slot 1. |
+| `seeker.guess` | `{slot, x, y, touch?}` | Ready Seeker. For touchscreen taps include `touch: {displayShortCssPx}`. Omit for exact-only guesses. |
+| `state.sync` | `{}` | Any connected member. Return a fresh authorized snapshot even if the supplied match ID is stale. |
+| `clock.ping` | `{}` | Any member. Measure round-trip time using the matching pong. |
+| `session.stay` | `{}` | Explicit Stay Connected click on the current authenticated socket. Use current match ID or null in Lobby. Accept only during the idle warning while the idle deadline is earlier than the absolute deadline. Check expiry first. Deduplicate by action ID. Reply with updated `session.status` instead of an ack. |
+
+### Server events
+
+| Type | Data and audience |
+| --- | --- |
+| `state.snapshot` | Complete recipient-specific View on connect, sync, late entry or recovery. |
+| `lobby.updated` | RoomView after a roster, connection, Host or configuration change in any phase. Apply [Host succession](STATE_MACHINE.md#lobby-host-disconnect) without clearing the current match view. |
+| `match.presence` | `{readyIds, graceUntil}` for participants when connected readiness or the Seeker grace deadline changes. Clear grace with null. |
+| `match.started` | View with new match ID and assignments. With two Seekers send null `pickerId` and the appointment deadline. With one, send the picker and selection deadline immediately. |
+| `phase.changed` | Replacement View at a phase transition. On abandonment due to appointment or picker timeout, include `reason: "NO_CONNECTED_SEEKER"` alongside the Lobby View fields. |
+| `pictures.updated` | `{pickerId, filledSlots, deadlineAt}` during selection. Broadcast the first appointment and [selection deadline](STATE_MACHINE.md#image-selection-timer) to everyone. On transfer preserve the deadline and accepted slots. No private image URLs. |
+| `hider.updated` | `{playerId, seq, slot, x, y, z, strokes}` with confirmed position, draw order and only newly accepted stroke fragments. Apply position and z together. A confirmed move within the picture brings the mover to the front. Movement-only ticks use empty strokes and the last accepted sequence. |
+| `hider.switching` | `{playerId, toSlot, completesAt}`. Source position stays active. |
+| `hider.switched` | `{playerId, slot, x, y, z}`. Clear the pending switch and apply the destination position and frontmost z together. |
+| `guess.result` | Direct reply `{outcome, caughtId, cooldownUntil}`. Outcome is `find` or `miss`. Inapplicable fields are null. |
+| `hider.caught` | `{playerId, slot, x, y}` for active viewers. Outline briefly, remove from play and cancel any switch. |
+| `sound.cue` | `{slot, sources}` for each ready Seeker. Sample unfound Hiders' horizontal positions [after due switches and before same-time view changes](STATE_MACHINE.md#switches-and-sound-cues). |
+| `match.ended` | Replacement View containing the committed winner and either Reveal or the completed phase. Emit once per match. |
+| `action.ack` | Direct `{seq?}` for accepted commands without another direct reply. Include seq for Hider batches. |
+| `clock.pong` | Direct `{}`. Read `serverAt` from the envelope. |
+| `session.status` | Private `{idleExpiresAt, absoluteExpiresAt}` in server milliseconds. Use `replyTo` for a direct response. No room revision change. Ignore older statuses from superseded sockets or retries. |
+| `error` | Direct Error object. Rejected actions have no gameplay effect. |
+
+**View** contains `{room, assignments, pickerId, pictures, deadlineAt, searchStartedAt, graceUntil, readyIds, caughtIds, hiders, self, winner}`. Room is RoomView. Assignments are `{playerId, role}` pairs using `hider` or `seeker`. Pictures are Picture entries. Winner is `hiders`, `seekers` or null. Use null for unavailable scalar values and empty arrays for unavailable collections. The deadline belongs to the current phase. During settlement the original Search deadline is `searchStartedAt + 120000`.
+
+Use `guess.result`, `clock.pong`, `state.snapshot` and `session.status` as direct successes for guesses, pings, sync requests and Stay Connected respectively. All other accepted actions receive `action.ack` in addition to any broadcast. On disconnect remove the Seeker from `readyIds`. A returning Seeker confirms readiness again after checking the four decoded pictures.
+
+Each visible Hider has `{playerId, slot, x, y, z, pose, facing, spinAngle, strokes, pendingSwitch}`. Higher z draws in front. A pending switch is null or `{toSlot, completesAt}`. Self contains `{nextSeq, viewedSlot, cooldownUntil}` with nulls for irrelevant fields. Match snapshots include `uvMapVersion` and confirmed stroke history including any open stroke. Use the matching asset set for replay.
+
+| Phase | State available to Seekers | Timing and exit |
+| --- | --- | --- |
+| `lobby`, `selection` | Roster, then assignments and picker. | In selection with null `pickerId`, `deadlineAt` is selection entry + 15000 ms. Auto-appoint a connected Seeker at expiry. Once appointed, use first appointment time + 120000 ms. Confirm early or [auto-fill and lock](STATE_MACHINE.md#automatic-picture-selection) at timeout. |
+| `appointment_wait` | No picker or pictures. Reject appointment and edits. | [Wait for a Seeker](STATE_MACHINE.md#waiting-for-an-appointment) until the original appointment deadline + 30000 ms. Send `phase.changed` on entry and exit. On a timely return include the assigned picker and new 120-second deadline in the selection View. Otherwise abandon to Lobby. |
+| `selection_wait` | [Pictures locked](STATE_MACHINE.md#waiting-for-a-seeker). No Hider data or editing. | Send `phase.changed` with `deadlineAt` set to the existing picker grace deadline. Either Seeker reconnecting before expiry starts Hiding. Otherwise return to Lobby with `NO_CONNECTED_SEEKER`. |
+| `hiding` | Backgrounds behind a waiting screen. No Hider scene or deltas. | 90 seconds even if everyone is ready early. |
+| `loading` | Same restriction. Freeze Hider input. | Start when all ready or after 10 seconds with at least one ready. Otherwise abandon without a result. |
+| `search` | Ready Seekers receive all remaining Hiders, caught IDs and future cues. Late entrants receive a snapshot with the original deadline. | Up to 120 seconds from actual start. Cues at 60 and 90 seconds. |
+| `settling` | Frozen scene for eligible Seekers. | Up to 150 ms for pending guesses only. |
+| `reveal` | Frozen survivors only. | 10 seconds after a Hider win. Then send `phase.changed` to complete. |
+| `complete` | Winner and final caught IDs. No further guesses. | Allow rematch or return to Lobby while occupied. [Close immediately](STATE_MACHINE.md#closing-a-completed-room) when empty, including on entry. |
+
+Apply visibility to snapshots **and** outgoing events. Hiders receive the scene during Hiding, loading and Search. Unready Seekers never receive live Hider events. A late arrival after play ends receives the current result or Reveal. Never serialize the private SQLite checkpoint as a client View.
+
+## Gameplay examples
+
+### Movement and painting
+
+Send eraser marks as ordinary strokes with `color: "#FFFFFF"`, `opacity: 1` and the selected eraser diameter in `size`. Reuse the same validation, clipping and replay rules. No erase command or history deletion is needed.
+
+**Input and confirmed strokes.** The example below shows client input. At stroke start the server records the confirmed pose as `drawingPose`. Include it with the original ordered points, ID and settings in confirmed fragments and snapshots. End open strokes at pose changes. The client [maps dabs to paint](GAME_MECHANICS.md#paint-rendering) using the recorded drawing pose and the match’s UV map version. Clients submit neither texture coordinates nor texture images.
+
+Pointer-down alone does not require a stroke message. When the first contact occurs between samples, include the segment’s starting point even if it lies outside the silhouette. Apply the padded bounds below. Omit gestures with no brush contact. Continue sending any independent movement updates.
+
+Normalize paint points to the [padded body rectangle](GAME_MECHANICS.md#brush-strokes) in the drawing pose. Include half the standing width as padding on each side. Accept points in gaps and outside the silhouette. Denormalize before measuring dab spacing. If a path leaves the rectangle, close the stroke at the exit and use a fresh stroke ID at reentry with the same brush settings. Never join the two paths on replay.
+
+Send only original stroke points. Preserve their order and count across fragments. Renderers [interpolate brush dabs](GAME_MECHANICS.md#brush-strokes) from the previous point of the same stroke, including across fragments. Each dab applies opacity once. A retried sequence or an empty ending contributes no additional paint.
+
+For touch follow, send `move: [0,0]` with `dragTarget: [x,y]`, the desired normalized hip position after offset and boundary adjustment. Reject a nonzero direction combined with a target. The server validates coordinates, clamps the target to the legal hip region and limits each step to the remaining distance and phase speed budget. A target never sets position directly. Each accepted input replaces the previous movement command. On release or cancellation send zero movement without a target. During a transition discard both forms of movement while processing valid paint.
+
+Batch at most once every 50 ms while active. Move is a direction vector of length at most one in picture-pixel axes. Use `[0,0]` to stop. The server integrates movement using its own clock and the [phase speed limit](GAME_MECHANICS.md#movement) of three standing heights per second in Hiding and one in Search. Number batches from 1 per Hider per match. Require the next sequence, acknowledge duplicates without reapplying and request sync on a gap.
+
+```json
+{
+  "type":"hider.update","id":"a17","matchId":"m8",
+  "data":{"seq":17,"move":[1,0],"strokes":[
+    {"strokeId":"s9","begin":true,"end":true,"color":"#547A39","opacity":0.5,"size":0.03,"points":[[0.42,0.31],[0.46,0.34]]}
+  ]}
+}
+```
+
+If the example above arrives during a pending Search switch and 17 is the expected sequence, validate the update normally. Ignore `[1,0]`, append stroke `s9` once and send `action.ack`. The confirmed position stays fixed and `self.nextSeq` becomes 18. Discard the movement permanently. Only fresh movement input after arrival can move the Hider.
+
+Require each of `size` and `opacity` to equal `p / 100` for an integer p from 1 through 100. For example, 1% sends 0.01, 10% sends 0.10 and 100% sends 1. Reject zero and fractional percentage steps for either field. Size represents brush diameter relative to the unrotated standing silhouette’s width, excluding padding.
+
+Keep the same Hider-scoped ID, RGB color, opacity and size across fragments. Append points in order. A single point with both flags draws a dot. Permit an empty final fragment to close an existing stroke. Sample adaptively up to 60 points/s, preserving turns and endpoints. Flush final marks and the stop at the next interval, then stay silent. Reconcile predicted marks by sequence so an echoed stroke draws once.
+
+During Search a switch takes two seconds. Stay clickable in the source until completion, then use the same relative location or nearest open spot. A valid rewind can still catch the Hider in the source. At [Search expiry](STATE_MACHINE.md#search-expiry-and-pending-switches), clear any remaining `pendingSwitch` without sending `hider.switched`, including for completion exactly at zero. During Hiding both image switches and pose changes are immediate.
+
+Pose requests follow the same exclusion rule as image switches. A confirmed change of position, spin angle, facing or pose carries the new frontmost z in the same revision. Starting a transition leaves z unchanged. The pose request and pending transition message formats remain open.
+
+### Seeker guess and confirmation
+
+```json
+{"type":"seeker.guess","id":"g42","matchId":"m8","data":{"slot":2,"x":0.41,"y":0.63}}
+```
+
+```json
+{"type":"guess.result","matchId":"m8","revision":82,"serverAt":1800000000050,"replyTo":"g42","data":{"outcome":"find","caughtId":"p2","cooldownUntil":null}}
+```
+
+Test [silhouette masks](GAME_MECHANICS.md#hit-detection) front to back using server-observed timing and historical picture membership, hip position, pose, facing, spin angle and draw order. Cap rewind at 150 ms from receipt.
+
+For a touch guess, `displayShortCssPx` is the shorter side of the displayed picture in CSS pixels, excluding margins. Require a finite positive number. Treat it as an untrusted hint. Only after all direct tests miss may the server apply `min(4 × pictureShortSidePx / displayShortCssPx, 0.10 × standingHeightPx)` in picture pixels. Derive both picture dimensions and standing height on the server. Use the same cap for every pose and rotation.
+
+A miss starts a 1000 ms cooldown for that Seeker only. Commit a find before confirmation. On the last find commit the result and role history together, then publish the result once.
+
+At Search deadline D, freeze the scene. Accept only eligible pending guesses received by D + 150 ms with estimated tap time strictly before D. Estimate displayed scene time separately. Never add another 150 ms of rewind. A tap estimated at D fails even when received within the window.
+
+For cues, map each source into screen space. Pan from screen center on touch or the current cursor on desktop. Ignore past cues on reconnect.
+
+## Ordering, retries and reconnects
+
+1. Serialize actions and deadlines in the room. Apply [deadline priority](STATE_MACHINE.md#deadline-priority) before evaluating same-time input, preserving the inclusive final guess cutoff. Guard gameplay timers by match, phase and deadline. Guard Host grace by room, current Host, disconnection and deadline across phases. Increment revision for state changes. Several events can share a revision. Apply them in socket order, including distinct events at the same revision. Private events can create gaps.
+2. A replacement View at revision N supersedes earlier state. Queue subsequent deltas until the View is installed, then apply only revisions above N. Process direct replies independently. On a new connection or recovery, discard the old revision baseline even if the restored revision is lower.
+3. Deduplicate by player, match and action ID. Reuse the previous direct response for an identical retry and reject changed payloads under the same ID. Keep recent replies in memory and persist accepted sequence numbers with checkpoints. Never automatically replay guesses or old input after reconnect. After an uncertain start, inspect current state before retrying.
+4. Replace the old socket when the same guest reconnects. Ignore stale input and old close callbacks. Retry transient failures with jittered exponential backoff from 500 ms to 10 seconds. Stop on revocation, expiry or replacement. Rebuild paint and resume from `self.nextSeq` using fresh input.
+5. On Hider disconnect stop movement, retain paint and allow an accepted switch to finish. On loss of the last connected ready Seeker during Search set grace expiry to the earlier of D and now + 30 seconds. Cancel on a ready return before expiry. Earlier expiry awards Hiders victory. A tie uses normal settlement.
+6. Restore the latest committed checkpoint, resolve elapsed deadlines and send fresh Views. Normal five-second saves can lose recent movement or paint. Never reconstruct missing hit history or replay cues. Commit phase changes, catches and results before announcing them.
+
+## Errors and limits
+
+HTTP failures return `{error: Error}`. Socket failures use `error` with the same Error object in data. Error is `{code, message, retryAfterMs?, expectedSeq?}`. Branch on code. For example, an early second guess returns
+
+```json
+{"type":"error","matchId":"m8","revision":85,"serverAt":1800000001200,"replyTo":"g44","data":{"code":"COOLDOWN","message":"Wait before guessing again.","retryAfterMs":600}}
+```
+
+| HTTP equivalent | Codes | Client behavior |
+| --- | --- | --- |
+| 400 | `INVALID_INPUT`, `UNKNOWN_ACTION` | Correct the payload. |
+| 401 / 403 | `SESSION_EXPIRED`, `FORBIDDEN`, `ORIGIN_DENIED` | Stop retries. Check membership and permission. |
+| 409 | `ROSTER_NOT_READY` | Check seat count and connection status. Wait for reconnects or adjust the roster in Lobby. |
+| 409 | `LOBBY_RECOVERING` | Wait for an existing player to reconnect before trying to join again. |
+| 404 | `ROOM_NOT_FOUND`, `PICTURE_NOT_FOUND` | Discard stale references. |
+| 409 | `ROOM_FULL`, `WRONG_PHASE`, `STALE_MATCH`, `STALE_REVISION`, `SEQ_GAP`, `ID_CONFLICT`, `COOLDOWN`, `TOO_LATE` | Refresh state on conflicts. Respect cooldown. Never resend an expired guess. |
+| 413 / 415 | `TOO_LARGE`, `UNSUPPORTED_MEDIA` | Resize or re-encode the upload, or reduce the batch. |
+| 429 / 503 | `RATE_LIMITED`, `CAPACITY_LIMIT`, `UNAVAILABLE` | Respect retry delay. Preserve existing sessions when admission closes. |
+
+Use socket close codes 4001 for expired or revoked sessions, 4009 for a replaced connection and 1009 for oversized messages. Use 1012 for a restart when graceful closure is possible.
+
+| Limit | First playtest policy |
+| --- | --- |
+| Movement and paint | Enforce 20 combined updates/s per Hider. Guesses bypass batching. |
+| Upload | Long edge ≤1600 pixels. Proposed hard cap 1 MiB per image, separate from the 500 KB compression target. |
+| Abuse controls | Proposed starting limits of 5 room creations/minute per IP, 60 client messages/s per seat and 16 KiB per client message. Exempt outbound snapshots from the client limit. Measure shared-network impact and replay sizes. |
+| Admission | Count seats once across rooms. Reserve projected cost before starts and rematches. Restrict at 80% and block starts at 90% per the [quota policy](SYSTEM_DESIGN.md#balanced-quota-protection). |
+
+## Contract tests before implementation sign-off
+
+- Join twice with the same cookie at capacity. Expect one seat. Replace the socket and send an action on the old connection. Expect no effect.
+- Try another room's cookie, a previous match's picture URL and a Hider upload. Verify denial. Inspect all Seeker frames before readiness for leaked paint or positions.
+- Try start and rematch at the current revision with six seats, two Seeker slots, four Hider slots and one disconnected player. Expect `ROSTER_NOT_READY`. Repeat with a disconnect processed during reservation. Verify no role draw, new match or retained match reservation. Reconnect and retry at the latest revision with a fresh action ID.
+- In a populated Lobby, reconnect at 29 seconds and verify the [seat](STATE_MACHINE.md#lobby-seat-grace-period) survives its old deadline. Then disconnect the Host for 30 seconds. Expect one roster update at expiry with the old seat removed, the earliest connected player promoted and slot counts unchanged. Repeat with everyone offline and verify no seat is released at 30 seconds.
+- Disconnect the picker with three slots filled and a fourth upload pending. Reconnect at 29 seconds and verify no transfer. Repeat without reconnecting and keep the other Seeker connected. At 30 seconds verify the other Seeker can preview the three slots. Reject the former picker's late upload with `FORBIDDEN` before it changes a slot. Let the new picker fill the fourth slot and confirm.
+- Disconnect the sole Seeker, then repeat with two Seekers and disconnect the second 25 seconds after the picker. At 30 seconds expect one Lobby transition with `NO_CONNECTED_SEEKER`, null match ID, unchanged history and no victory event. Reconnect and send the old confirmation. Expect `STALE_MATCH`.
+- Disconnect the picker 80 seconds after appointment. Verify transfer at 110 seconds leaves 10 seconds on every player's countdown, including a fresh snapshot. Confirm at 115 seconds and verify a full 90 seconds of Hiding.
+- Let selection expire with a connected Seeker and 0–4 accepted slots. Verify exactly the missing slots receive distinct unused presets and one Hiding transition occurs. Finish a pending replacement after the transition and expect 409 `WRONG_PHASE`. Restart and verify identical pictures and starting spots before any movement.
+- Disconnect the sole picker at 110 seconds. Verify lock at 120 and a snapshot after restart still showing expiry at 140. Reject a late upload with `WRONG_PHASE`. A return at 135 starts Hiding until 225. Repeat without a return and verify abandonment at 140. Disconnect at 90 to test coincident deadlines and a single Lobby transition at 120.
+- Start with two Seekers and disconnect a Hider who hosts at 5 seconds. Verify automatic appointment at 15 seconds, a selection deadline at 135 seconds, and no reset when Host ownership changes at 35 seconds. Retry with a manual appointment at 8 seconds. Expect one appointment and a deadline at 128 seconds.
+- At appointment timeout, use a controlled random source to exercise both halves of the equal draw. Verify each Seeker can win, including when one is Host. Restart after commitment, repeat the timer and send a late Host appointment. Expect the same picker and deadline, no second draw and `WRONG_PHASE` for the late request. With only one connected Seeker, verify automatic appointment without a draw.
+- Disconnect both Seekers before appointment. Verify `appointment_wait` at 15 seconds and the original 45-second expiry after restart. Return both at 44 seconds and verify the first processed Seeker gets the only appointment with a deadline at 164 seconds. Repeat with first return at 45 seconds and verify one abandonment, no draw and no result.
+- Send the only Seeker's readiness at 9999, 10000 and 10001 ms into loading in separate runs. Expect Search only in the first run. With another Seeker already ready, readiness at 10000 ms joins Search after it starts. Repeat with delayed timer callbacks and verify identical results.
+- Schedule a Forest-to-Beach switch for D − 1 ms, D and D + 1 ms in separate runs. Expect Beach, Forest and Forest respectively in settlement and Reveal for a survivor. Reverse callback order and repeat offline. For the tie, verify a valid last find in Forest skips Reveal.
+- At both 60 and 90 seconds, put one ready Seeker in Forest and one in Beach. Finish a Forest-to-Beach switch 1 ms before, exactly at and 1 ms after the cue in separate runs. Expect that Hider in Beach, Beach and Forest respectively, exactly once at the resolved position. Repeat with the Hider offline and with a Seeker changing views at cue time.
+- Test pending guesses received exactly at D + 150 ms and at D + 151 ms. Only the first passes the receipt cutoff. Reject a tap estimated at D in both cases.
+- Begin a Search switch while moving. Verify movement stops immediately. Paint halfway through with zero movement, then verify the source position stays fixed, the destination retains the paint and fresh movement works at arrival. Repeat with a reconnect during the delay and verify the original arrival time.
+- During a switch send the mixed update at sequence 17, then retry it before and after arrival. Verify one stroke, `nextSeq` 18, no movement from the update and no queued movement after arrival. Send a fresh movement update at 18 and verify normal motion.
+- Duplicate a paint batch, skip a sequence and reconnect mid-stroke. Verify one copy of each accepted point and the expected next sequence.
+- Send simultaneous guesses at overlapping Hiders. Confirm serialized outcomes, personal cooldowns and a single final result. Test receipt 50 ms and 151 ms after D.
+- Restart after a committed catch and after victory. Verify no restored target, repeated history increment, stale cue or rematch picture deletion.
+
+- Have the Host leave while two others are connected. Verify immediate promotion in join order, then deliver the old socket close and verify ownership remains unchanged after 30 seconds.
+- Disconnect everyone in the [Lobby](STATE_MACHINE.md#empty-lobby). Reconnect one seated player after 299 seconds and verify Host assignment, preserved history and no cleanup at 300 seconds. Reconnect a second player at 310 seconds. All remaining offline seats expire at 329 seconds. Repeat without reconnecting. At 300 seconds expect room closure, reservation release and `404 ROOM_NOT_FOUND` on a fresh join.
+- Disconnect everyone, then reconnect only a non-Host at 20 seconds. Verify Host transfer at 30 seconds. Reconnect the former Host at 40 seconds and verify their seat survives the 50-second deadline without reclaiming ownership.
+
+- With spare seats during recovery, try a new join using an existing display name. Expect 409 `LOBBY_RECOVERING` and no reservation. Look up an existing seat with its cookie and verify the restriction persists. Connect that seat's socket and retry the new join. Expect 201 if capacity allows.
+
+- Disconnect a Hider who hosts with 10 seconds left in Hiding and all Seekers ready. Expect Search on schedule and one Host transfer 20 seconds into Search. Verify the former Host remains a target and the Search deadline is unchanged. Repeat with a reconnect at 29 seconds after disconnection and expect no transfer.
+
+- Disconnect everyone with 20 seconds of Hiding left. With no returns, verify abandonment after 30 seconds and empty Lobby expiry 300 seconds later. Repeat during Search with 60 seconds left. Verify one Hider win after 30 seconds, a full Reveal and immediate closure at 40 seconds. A join at 41 seconds returns 404 `ROOM_NOT_FOUND`.
+- Reconnect during Reveal and stay through completion. Verify the result remains available until the last socket disconnects, then verify immediate closure even with Host grace pending. Repeat after a direct Seeker win and verify no duplicate result or reservation release.
+
+**Playtest validation** includes checking whether the proposed abuse limits fit measured mobile traffic.

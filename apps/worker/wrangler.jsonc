@@ -1,0 +1,20 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "brush-and-seek-local",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "dev": { "ip": "localhost", "port": 8787, "local_protocol": "https" },
+  "assets": {
+    "directory": "../web/dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"],
+  },
+  "vars": { "ALLOWED_ORIGIN": "https://localhost:8787" },
+  "durable_objects": {
+    "bindings": [{ "name": "ROOMS", "class_name": "RoomObject" }],
+  },
+  "exports": {
+    "RoomObject": { "type": "durable-object", "storage": "sqlite" },
+  },
+}
