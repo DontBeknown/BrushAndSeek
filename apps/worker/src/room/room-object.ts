@@ -1,14 +1,17 @@
 import { DurableObject } from 'cloudflare:workers';
-import { Lobby } from '@brush-and-seek/match';
+import { Lobby, LobbyError } from '@brush-and-seek/match';
 import {
   lobbyActionSchema,
   MAX_FRAME_BYTES,
   SOCKET_PROTOCOL,
+  PRESETS,
+  serverEventSchema,
+  httpErrorSchema,
 } from '@brush-and-seek/protocol';
 import type {
-  RoomView,
   ServerEvent,
   WireError,
+  LobbyAction,
 } from '@brush-and-seek/protocol';
 import { RoomStore } from '../storage/room-store';
 import type { StoredSeat } from '../storage/room-store';
@@ -18,6 +21,7 @@ import {
   json,
   readGuest,
   readEmptyRequest,
+  readPreset,
   requireOrigin,
 } from './http';
 import {
@@ -45,22 +49,8 @@ function connectionOf(socket: WebSocket): Connection | null {
     return null;
   return { playerId: value.playerId, generation: value.generation };
 }
-function lobbyView(room: RoomView) {
-  return {
-    room,
-    assignments: [],
-    pickerId: null,
-    pictures: [],
-    deadlineAt: null,
-    searchStartedAt: null,
-    graceUntil: null,
-    readyIds: [],
-    caughtIds: [],
-    hiders: [],
-    self: { nextSeq: null, viewedSlot: null, cooldownUntil: null },
-    winner: null,
-  };
-}
+const serverRandom = () =>
+  (crypto.getRandomValues(new Uint32Array(1))[0] ?? 0) / 0x1_0000_0000;
 const expiryOf = (seat: StoredSeat) =>
   Math.min(seat.idle_expires_at, seat.absolute_expires_at);
 
@@ -68,7 +58,7 @@ export class RoomObject extends DurableObject<Env> {
   private readonly store: RoomStore;
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
-    this.store = new RoomStore(ctx.storage);
+    this.store = new RoomStore(ctx.storage, serverRandom, PRESETS);
     // Hibernating sockets survive. Missing sockets are a disconnect, never a new session lifetime.
     void ctx.blockConcurrencyWhile(async () => {
       const lobby = this.store.load();
@@ -105,6 +95,64 @@ export class RoomObject extends DurableObject<Env> {
   }
 
   private async handleRequest(request: Request, at: number): Promise<Response> {
+    const pictureRoute =
+      /^\/api\/v1\/rooms\/([A-Z0-9]{4,32})\/matches\/([^/]{1,128})\/pictures\/([1-4])$/.exec(
+        new URL(request.url).pathname,
+      );
+    if (pictureRoute && request.method === 'PUT') {
+      requireOrigin(request, this.env.ALLOWED_ORIGIN);
+      let lobby = this.store.load();
+      if (!lobby)
+        throw new HttpError(404, 'ROOM_NOT_FOUND', 'This room does not exist.');
+      await this.settle(lobby, at);
+      await this.authenticate(guestToken(request), at);
+      if (pictureRoute[2] !== lobby.matchId)
+        throw new HttpError(
+          409,
+          'STALE_MATCH',
+          'This picture belongs to an old match.',
+        );
+      const input = await readPreset(request);
+      const acceptedAt = Date.now();
+      lobby = this.store.load();
+      if (!lobby)
+        throw new HttpError(404, 'ROOM_NOT_FOUND', 'This room does not exist.');
+      await this.settle(lobby, acceptedAt);
+      const seat = await this.authenticate(guestToken(request), acceptedAt);
+      if (pictureRoute[2] !== lobby.matchId)
+        throw new HttpError(
+          409,
+          'STALE_MATCH',
+          'This picture belongs to an old match.',
+        );
+      const result = lobby.setPreset(
+        seat.player_id,
+        Number(pictureRoute[3]),
+        input.presetId,
+        acceptedAt,
+      );
+      const warned =
+        result.changed && seat.idle_warning_for === seat.idle_expires_at;
+      if (result.changed) {
+        seat.idle_expires_at = acceptedAt + IDLE_LIFETIME_MS;
+        seat.idle_warning_for = null;
+      }
+      this.store.commit(
+        lobby,
+        this.store
+          .seats()
+          .map((stored) =>
+            stored.player_id === seat.player_id ? seat : stored,
+          ),
+      );
+      await this.schedule(lobby);
+      if (result.changed) this.publish(lobby, 'pictures');
+      if (warned)
+        for (const { socket, connection } of this.activeConnections())
+          if (connection.playerId === seat.player_id)
+            this.status(socket, lobby, seat, acceptedAt);
+      return json(result.picture);
+    }
     const route =
       /^\/api\/v1\/rooms\/([A-Z0-9]{4,32})(?:\/(join|socket|create|leave))?$/.exec(
         new URL(request.url).pathname,
@@ -126,7 +174,7 @@ export class RoomObject extends DurableObject<Env> {
           'Room identifier already in use.',
         );
       const guest = await readGuest(request);
-      lobby = new Lobby(roomId);
+      lobby = new Lobby(roomId, undefined, serverRandom, PRESETS);
       return this.addGuest(lobby, guest.displayName, at);
     }
     if (!lobby)
@@ -267,6 +315,7 @@ export class RoomObject extends DurableObject<Env> {
     at: number,
   ): Promise<Response> {
     const oldSockets = this.ctx.getWebSockets(seat.player_id);
+    const oldPhase = lobby.phase;
     const generation = crypto.randomUUID();
     lobby.connect(seat.player_id, at);
     seat.generation = generation;
@@ -286,11 +335,11 @@ export class RoomObject extends DurableObject<Env> {
       pair[1],
       lobby,
       'state.snapshot',
-      lobbyView(lobby.viewFor(seat.player_id)),
+      lobby.matchViewFor(seat.player_id),
       at,
     );
     this.status(pair[1], lobby, seat, at);
-    this.publish(lobby);
+    this.publish(lobby, oldPhase === lobby.phase ? 'room' : 'phase');
     return new Response(null, {
       status: 101,
       webSocket: pair[0],
@@ -309,7 +358,7 @@ export class RoomObject extends DurableObject<Env> {
     socket.send(
       JSON.stringify({
         type,
-        matchId: null,
+        matchId: lobby.matchId,
         revision: lobby.checkpoint().revision,
         serverAt: at,
         data,
@@ -345,7 +394,10 @@ export class RoomObject extends DurableObject<Env> {
   ): void {
     this.send(socket, lobby, 'error', { code, message }, Date.now(), replyTo);
   }
-  private publish(lobby: Lobby): void {
+  private publish(
+    lobby: Lobby,
+    mode: 'room' | 'started' | 'phase' | 'abandoned' | 'pictures' = 'room',
+  ): void {
     if (lobby.checkpoint().closed) return;
     for (const { socket, connection } of this.activeConnections()) {
       try {
@@ -355,6 +407,30 @@ export class RoomObject extends DurableObject<Env> {
           'lobby.updated',
           lobby.viewFor(connection.playerId),
         );
+        if (mode === 'started' || mode === 'phase' || mode === 'abandoned') {
+          const type = mode === 'started' ? 'match.started' : 'phase.changed';
+          this.send(socket, lobby, type, {
+            ...lobby.matchViewFor(connection.playerId),
+            ...(mode === 'abandoned'
+              ? { reason: 'NO_CONNECTED_SEEKER' as const }
+              : {}),
+          });
+        } else if (lobby.matchId !== null)
+          this.send(
+            socket,
+            lobby,
+            'state.snapshot',
+            lobby.matchViewFor(connection.playerId),
+          );
+        if (mode === 'pictures' && lobby.phase === 'selection') {
+          const view = lobby.matchViewFor(connection.playerId);
+          if (view.deadlineAt !== null)
+            this.send(socket, lobby, 'pictures.updated', {
+              pickerId: view.pickerId,
+              filledSlots: view.filledSlots,
+              deadlineAt: view.deadlineAt,
+            });
+        }
       } catch {
         socket.close(1011, 'Connection interrupted');
       }
@@ -363,6 +439,8 @@ export class RoomObject extends DurableObject<Env> {
 
   private async settle(lobby: Lobby, at: number): Promise<void> {
     const before = lobby.checkpoint().revision;
+    const oldPhase = lobby.phase;
+    const oldMatch = lobby.matchId;
     const seats = this.store.seats();
     const expiring = seats
       .filter((seat) => !seat.expired && expiryOf(seat) <= at)
@@ -405,7 +483,17 @@ export class RoomObject extends DurableObject<Env> {
       );
       if (seat) this.status(socket, lobby, seat, at);
     }
-    if (before !== lobby.checkpoint().revision) this.publish(lobby);
+    if (before !== lobby.checkpoint().revision)
+      this.publish(
+        lobby,
+        oldMatch !== null && lobby.matchId === null
+          ? 'abandoned'
+          : oldPhase !== lobby.phase
+            ? 'phase'
+            : lobby.phase === 'selection'
+              ? 'pictures'
+              : 'room',
+      );
   }
 
   private async schedule(lobby: Lobby): Promise<void> {
@@ -482,9 +570,15 @@ export class RoomObject extends DurableObject<Env> {
           typeof input === 'object' &&
           input !== null &&
           'type' in input &&
-          ['state.sync', 'clock.ping', 'session.stay'].includes(
-            String(input.type),
-          );
+          [
+            'state.sync',
+            'clock.ping',
+            'session.stay',
+            'lobby.configure',
+            'match.start',
+            'pictures.appoint',
+            'pictures.confirm',
+          ].includes(String(input.type));
         this.reject(
           socket,
           lobby,
@@ -495,7 +589,12 @@ export class RoomObject extends DurableObject<Env> {
         return;
       }
       const action = parsed.data;
-      if (action.type !== 'state.sync' && action.matchId !== null) {
+      const lobbyCommand =
+        action.type === 'lobby.configure' || action.type === 'match.start';
+      if (
+        action.type !== 'state.sync' &&
+        action.matchId !== (lobbyCommand ? null : lobby.matchId)
+      ) {
         this.reject(
           socket,
           lobby,
@@ -503,6 +602,42 @@ export class RoomObject extends DurableObject<Env> {
           'This action refers to an old match.',
           action.id,
         );
+        return;
+      }
+      const cached = this.store.actionReply(
+        seat.player_id,
+        action.matchId ?? '',
+        action.id,
+      );
+      if (cached) {
+        if (cached.request_json !== JSON.stringify(action)) {
+          this.reject(
+            socket,
+            lobby,
+            'ID_CONFLICT',
+            'Use a fresh action ID.',
+            action.id,
+          );
+          return;
+        }
+        const reply = serverEventSchema.parse(
+          JSON.parse(cached.reply_json) as unknown,
+        );
+        if (
+          action.type === 'match.start' &&
+          reply.type === 'action.ack' &&
+          reply.matchId !== lobby.matchId
+        ) {
+          this.reject(
+            socket,
+            lobby,
+            'STALE_MATCH',
+            'This start belongs to an earlier match.',
+            action.id,
+          );
+          return;
+        }
+        socket.send(cached.reply_json);
         return;
       }
       const confirmation = this.store.confirmation(seat.player_id, action.id);
@@ -522,7 +657,7 @@ export class RoomObject extends DurableObject<Env> {
             socket,
             lobby,
             'state.snapshot',
-            lobbyView(lobby.viewFor(seat.player_id)),
+            lobby.matchViewFor(seat.player_id),
             at,
             action.id,
           );
@@ -558,22 +693,128 @@ export class RoomObject extends DurableObject<Env> {
                 stored.player_id === seat.player_id ? seat : stored,
               ),
             {
-              player_id: seat.player_id,
-              action_id: action.id,
-              idle_expires_at: seat.idle_expires_at,
-              absolute_expires_at: seat.absolute_expires_at,
+              confirmation: {
+                player_id: seat.player_id,
+                action_id: action.id,
+                idle_expires_at: seat.idle_expires_at,
+                absolute_expires_at: seat.absolute_expires_at,
+              },
             },
           );
           await this.schedule(lobby);
           this.status(socket, lobby, seat, at, action.id);
           break;
         }
+        case 'lobby.configure':
+        case 'match.start':
+        case 'pictures.appoint':
+        case 'pictures.confirm':
+          await this.applyCommand(socket, lobby, seat, action, at);
+          break;
         default: {
           const exhaustive: never = action;
           return exhaustive;
         }
       }
     });
+  }
+
+  private async applyCommand(
+    socket: WebSocket,
+    lobby: Lobby,
+    seat: StoredSeat,
+    action: Extract<
+      LobbyAction,
+      {
+        type:
+          | 'lobby.configure'
+          | 'match.start'
+          | 'pictures.appoint'
+          | 'pictures.confirm';
+      }
+    >,
+    at: number,
+  ): Promise<void> {
+    const before = lobby.checkpoint().revision;
+    let failure: WireError | null = null;
+    try {
+      switch (action.type) {
+        case 'lobby.configure':
+          lobby.configure(
+            seat.player_id,
+            action.data.seekerSlots,
+            action.data.hiderSlots,
+            at,
+          );
+          break;
+        case 'match.start':
+          lobby.start(
+            seat.player_id,
+            action.data.expectedRevision,
+            crypto.randomUUID(),
+            at,
+          );
+          break;
+        case 'pictures.appoint':
+          lobby.appoint(seat.player_id, action.data.playerId, at);
+          break;
+        case 'pictures.confirm':
+          lobby.confirm(seat.player_id, at);
+          break;
+        default: {
+          const exhaustive: never = action;
+          return exhaustive;
+        }
+      }
+    } catch (error: unknown) {
+      if (!(error instanceof LobbyError)) throw error;
+      failure = httpErrorSchema.parse(await errorResponse(error).json()).error;
+    }
+    const changed = !failure && lobby.checkpoint().revision !== before;
+    const warned = changed && seat.idle_warning_for === seat.idle_expires_at;
+    if (changed) {
+      seat.idle_expires_at = at + IDLE_LIFETIME_MS;
+      seat.idle_warning_for = null;
+    }
+    const envelope = {
+      matchId: lobby.matchId,
+      revision: lobby.checkpoint().revision,
+      serverAt: at,
+      replyTo: action.id,
+    };
+    const reply: ServerEvent = failure
+      ? { ...envelope, type: 'error', data: failure }
+      : { ...envelope, type: 'action.ack', data: {} };
+    const replyJson = JSON.stringify(reply);
+    this.store.commit(
+      lobby,
+      this.store
+        .seats()
+        .map((stored) => (stored.player_id === seat.player_id ? seat : stored)),
+      {
+        reply: {
+          player_id: seat.player_id,
+          scope: action.matchId ?? '',
+          action_id: action.id,
+          request_json: JSON.stringify(action),
+          reply_json: replyJson,
+        },
+      },
+    );
+    await this.schedule(lobby);
+    if (changed)
+      this.publish(
+        lobby,
+        action.type === 'match.start'
+          ? 'started'
+          : action.type === 'pictures.confirm'
+            ? 'phase'
+            : action.type === 'pictures.appoint'
+              ? 'pictures'
+              : 'room',
+      );
+    socket.send(replyJson);
+    if (warned) this.status(socket, lobby, seat, at);
   }
 
   override webSocketClose(socket: WebSocket, code: number): Promise<void> {

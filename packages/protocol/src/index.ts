@@ -5,6 +5,48 @@ export const MAX_FRAME_BYTES = 16 * 1024;
 const idSchema = z.string().min(1).max(128);
 export const roomIdSchema = z.string().regex(/^[A-Z0-9]{4,32}$/);
 const timestampSchema = z.number().int().nonnegative();
+const slotSchema = z.number().int().min(1).max(4);
+export const presetIdSchema = z.enum(['meadow', 'harbor', 'shrine', 'maples']);
+export type PresetId = z.infer<typeof presetIdSchema>;
+export const PRESETS = [
+  {
+    id: 'meadow',
+    name: 'Meadow',
+    url: '/presets/v1/meadow.svg',
+    width: 960,
+    height: 600,
+  },
+  {
+    id: 'harbor',
+    name: 'Harbor',
+    url: '/presets/v1/harbor.svg',
+    width: 960,
+    height: 600,
+  },
+  {
+    id: 'shrine',
+    name: 'Shrine',
+    url: '/presets/v1/shrine.svg',
+    width: 960,
+    height: 600,
+  },
+  {
+    id: 'maples',
+    name: 'Maples',
+    url: '/presets/v1/maples.svg',
+    width: 960,
+    height: 600,
+  },
+] as const;
+export const presetRequestSchema = z.strictObject({ presetId: presetIdSchema });
+export const pictureSchema = z.object({
+  slot: slotSchema,
+  kind: z.literal('preset'),
+  url: z.string().regex(/^\/presets\/v1\/[a-z]+\.svg$/),
+  width: z.number().int().positive(),
+  height: z.number().int().positive(),
+});
+export type Picture = z.infer<typeof pictureSchema>;
 
 export const guestRequestSchema = z.strictObject({
   displayName: z
@@ -42,17 +84,26 @@ export const roomViewSchema = z.object({
     .max(6),
   seekerSlots: z.number().int().min(1).max(2),
   hiderSlots: z.number().int().min(1).max(4),
-  phase: z.literal('lobby'),
-  matchId: z.null(),
+  phase: z.enum([
+    'lobby',
+    'selection',
+    'appointment_wait',
+    'selection_wait',
+    'hiding',
+  ]),
+  matchId: idSchema.nullable(),
   revision: z.number().int().nonnegative(),
 });
 export type RoomView = z.infer<typeof roomViewSchema>;
-export const lobbyViewSchema = z.object({
+export const viewSchema = z.object({
   room: roomViewSchema,
-  assignments: z.array(z.never()),
-  pickerId: z.null(),
-  pictures: z.array(z.never()),
-  deadlineAt: z.null(),
+  assignments: z
+    .array(z.object({ playerId: idSchema, role: z.enum(['hider', 'seeker']) }))
+    .max(6),
+  pickerId: idSchema.nullable(),
+  pictures: z.array(pictureSchema).max(4),
+  filledSlots: z.array(slotSchema).max(4).default([]),
+  deadlineAt: timestampSchema.nullable(),
   searchStartedAt: z.null(),
   graceUntil: z.null(),
   readyIds: z.array(z.never()),
@@ -65,6 +116,8 @@ export const lobbyViewSchema = z.object({
   }),
   winner: z.null(),
 });
+export const lobbyViewSchema = viewSchema;
+export type View = z.infer<typeof viewSchema>;
 
 export const errorSchema = z.object({
   code: z.enum([
@@ -76,6 +129,9 @@ export const errorSchema = z.object({
     'ROOM_FULL',
     'LOBBY_RECOVERING',
     'ID_CONFLICT',
+    'WRONG_PHASE',
+    'ROSTER_NOT_READY',
+    'STALE_REVISION',
     'ROOM_NOT_FOUND',
     'STALE_MATCH',
     'UNAVAILABLE',
@@ -95,11 +151,30 @@ export const lobbyActionSchema = z.discriminatedUnion('type', [
   z.strictObject({ ...actionFields, type: z.literal('state.sync') }),
   z.strictObject({ ...actionFields, type: z.literal('clock.ping') }),
   z.strictObject({ ...actionFields, type: z.literal('session.stay') }),
+  z.strictObject({
+    ...actionFields,
+    type: z.literal('lobby.configure'),
+    data: z.strictObject({
+      seekerSlots: z.number().int().min(1).max(2),
+      hiderSlots: z.number().int().min(1).max(4),
+    }),
+  }),
+  z.strictObject({
+    ...actionFields,
+    type: z.literal('match.start'),
+    data: z.strictObject({ expectedRevision: z.number().int().nonnegative() }),
+  }),
+  z.strictObject({
+    ...actionFields,
+    type: z.literal('pictures.appoint'),
+    data: z.strictObject({ playerId: idSchema }),
+  }),
+  z.strictObject({ ...actionFields, type: z.literal('pictures.confirm') }),
 ]);
 export type LobbyAction = z.infer<typeof lobbyActionSchema>;
 
 const eventFields = {
-  matchId: z.null(),
+  matchId: idSchema.nullable(),
   revision: z.number().int().nonnegative(),
   serverAt: timestampSchema,
   replyTo: idSchema.optional(),
@@ -109,6 +184,32 @@ export const serverEventSchema = z.discriminatedUnion('type', [
     ...eventFields,
     type: z.literal('state.snapshot'),
     data: lobbyViewSchema,
+  }),
+  z.object({
+    ...eventFields,
+    type: z.literal('match.started'),
+    data: viewSchema,
+  }),
+  z.object({
+    ...eventFields,
+    type: z.literal('phase.changed'),
+    data: viewSchema.extend({
+      reason: z.literal('NO_CONNECTED_SEEKER').optional(),
+    }),
+  }),
+  z.object({
+    ...eventFields,
+    type: z.literal('pictures.updated'),
+    data: z.object({
+      pickerId: idSchema.nullable(),
+      filledSlots: z.array(slotSchema).max(4),
+      deadlineAt: timestampSchema,
+    }),
+  }),
+  z.object({
+    ...eventFields,
+    type: z.literal('action.ack'),
+    data: z.object({}),
   }),
   z.object({
     ...eventFields,

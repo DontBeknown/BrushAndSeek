@@ -2,8 +2,14 @@ import {
   httpErrorSchema,
   seatSchema,
   SOCKET_PROTOCOL,
+  pictureSchema,
 } from '@brush-and-seek/protocol';
-import type { Seat, LobbyAction } from '@brush-and-seek/protocol';
+import type {
+  Seat,
+  LobbyAction,
+  Picture,
+  PresetId,
+} from '@brush-and-seek/protocol';
 
 export type SocketHandlers = {
   message: (data: unknown) => void;
@@ -13,6 +19,13 @@ export interface RoomTransport {
   create(displayName: string): Promise<Seat>;
   join(roomId: string, displayName: string): Promise<Seat>;
   leave(roomId: string): Promise<void>;
+  setPreset(
+    roomId: string,
+    matchId: string,
+    slot: number,
+    presetId: PresetId,
+    signal?: AbortSignal,
+  ): Promise<Picture>;
   connect(roomId: string, handlers: SocketHandlers): RoomConnection;
 }
 export type RoomConnection = {
@@ -40,6 +53,10 @@ export class HttpRoomTransport implements RoomTransport {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ displayName }),
     });
+    return seatSchema.parse(await this.readResponse(response));
+  }
+
+  private async readResponse(response: Response): Promise<unknown> {
     const body: unknown = await response.json();
     if (!response.ok) {
       const parsed = httpErrorSchema.safeParse(body);
@@ -49,7 +66,27 @@ export class HttpRoomTransport implements RoomTransport {
           : 'Could not reach the room. Try again.',
       );
     }
-    return seatSchema.parse(body);
+    return body;
+  }
+
+  async setPreset(
+    roomId: string,
+    matchId: string,
+    slot: number,
+    presetId: PresetId,
+    signal?: AbortSignal,
+  ): Promise<Picture> {
+    const response = await fetch(
+      `/api/v1/rooms/${encodeURIComponent(roomId)}/matches/${encodeURIComponent(matchId)}/pictures/${slot}`,
+      {
+        method: 'PUT',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ presetId }),
+        ...(signal ? { signal } : {}),
+      },
+    );
+    return pictureSchema.parse(await this.readResponse(response));
   }
 
   async leave(roomId: string): Promise<void> {

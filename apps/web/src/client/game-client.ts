@@ -1,5 +1,11 @@
 import { serverEventSchema } from '@brush-and-seek/protocol';
-import type { RoomView, Seat } from '@brush-and-seek/protocol';
+import type {
+  RoomView,
+  Seat,
+  View,
+  LobbyAction,
+  PresetId,
+} from '@brush-and-seek/protocol';
 import type {
   RoomTransport,
   RoomConnection,
@@ -25,6 +31,8 @@ export type ClientState = {
     absoluteWarning: boolean;
   } | null;
   confirmationPending: boolean;
+  view: View | null;
+  controlPending: boolean;
 };
 export class GameClient {
   private readonly store = new GameStore();
@@ -37,8 +45,48 @@ export class GameClient {
     null;
   private readonly pings = new Map<string, number>();
   private pendingConfirmation: string | null = null;
+  private readonly controls = new Map<
+    string,
+    {
+      resolve: (success: boolean) => void;
+      timer: ReturnType<typeof setTimeout>;
+    }
+  >();
+  private pictureAbort: AbortController | null = null;
 
   constructor(private readonly transport: RoomTransport) {}
+  configureTeams(seekers: number, hiders: number): Promise<boolean> {
+    return this.sendControl({
+      type: 'lobby.configure',
+      id: crypto.randomUUID(),
+      matchId: null,
+      data: { seekerSlots: seekers, hiderSlots: hiders },
+    });
+  }
+  startMatch(): Promise<boolean> {
+    return this.sendControl({
+      type: 'match.start',
+      id: crypto.randomUUID(),
+      matchId: null,
+      data: { expectedRevision: this.store.current.room?.revision ?? 0 },
+    });
+  }
+  appointPicker(playerId: string): Promise<boolean> {
+    return this.sendControl({
+      type: 'pictures.appoint',
+      id: crypto.randomUUID(),
+      matchId: this.store.current.room?.matchId ?? null,
+      data: { playerId },
+    });
+  }
+  confirmPictures(): Promise<boolean> {
+    return this.sendControl({
+      type: 'pictures.confirm',
+      id: crypto.randomUUID(),
+      matchId: this.store.current.room?.matchId ?? null,
+      data: {},
+    });
+  }
 
   subscribe(listener: (state: ClientState) => void): () => void {
     return this.store.subscribe(listener);
@@ -75,6 +123,8 @@ export class GameClient {
     this.attempt = 0;
     this.store.update({
       room: null,
+      view: null,
+      controlPending: false,
       session: null,
       confirmationPending: false,
       connection: 'connecting',
@@ -100,6 +150,8 @@ export class GameClient {
         const event = parsed.data;
         switch (event.type) {
           case 'state.snapshot':
+          case 'match.started':
+          case 'phase.changed':
             if (
               event.data.room.roomId !== roomId ||
               event.revision < this.revision
@@ -113,6 +165,7 @@ export class GameClient {
             };
             this.store.update({
               room: event.data.room,
+              view: event.data,
               connection: 'connected',
               error: null,
             });
@@ -127,9 +180,33 @@ export class GameClient {
             )
               return;
             this.revision = event.revision;
-            this.store.update({ room: event.data });
+            this.store.update({
+              room: event.data,
+              view: this.store.current.view
+                ? { ...this.store.current.view, room: event.data }
+                : null,
+            });
+            break;
+          case 'pictures.updated':
+            if (
+              event.matchId === this.store.current.room?.matchId &&
+              event.revision >= this.revision &&
+              this.store.current.view
+            )
+              this.store.update({
+                view: {
+                  ...this.store.current.view,
+                  pickerId: event.data.pickerId,
+                  filledSlots: event.data.filledSlots,
+                  deadlineAt: event.data.deadlineAt,
+                },
+              });
+            break;
+          case 'action.ack':
+            if (event.replyTo) this.finishControl(event.replyTo, true);
             break;
           case 'error':
+            if (event.replyTo) this.finishControl(event.replyTo, false);
             if (event.replyTo === this.pendingConfirmation)
               this.pendingConfirmation = null;
             this.store.update({
@@ -185,12 +262,14 @@ export class GameClient {
       },
       close: (code) => {
         if (generation !== this.generation) return;
+        this.cancelControls();
         this.pendingConfirmation = null;
         this.pings.clear();
         this.store.update({ session: null, confirmationPending: false });
         if (code === 4009 || code === 4001) {
           this.store.update({
             room: null,
+            view: null,
             connection: code === 4009 ? 'replaced' : 'expired',
             error:
               code === 4009
@@ -223,6 +302,7 @@ export class GameClient {
     this.pendingConfirmation = null;
     this.pings.clear();
     this.clockReference = null;
+    this.cancelControls();
   }
 
   syncClock(): void {
@@ -230,7 +310,14 @@ export class GameClient {
     const id = crypto.randomUUID();
     this.pings.clear();
     this.pings.set(id, performance.now());
-    if (!this.socket?.send({ type: 'clock.ping', id, matchId: null, data: {} }))
+    if (
+      !this.socket?.send({
+        type: 'clock.ping',
+        id,
+        matchId: this.store.current.room?.matchId ?? null,
+        data: {},
+      })
+    )
       this.pings.delete(id);
   }
 
@@ -269,7 +356,12 @@ export class GameClient {
     this.pendingConfirmation = id;
     this.store.update({ confirmationPending: true, error: null });
     if (
-      !this.socket?.send({ type: 'session.stay', id, matchId: null, data: {} })
+      !this.socket?.send({
+        type: 'session.stay',
+        id,
+        matchId: this.store.current.room?.matchId ?? null,
+        data: {},
+      })
     ) {
       this.pendingConfirmation = null;
       this.store.update({
@@ -287,6 +379,7 @@ export class GameClient {
       this.disconnect();
       this.store.update({
         room: null,
+        view: null,
         session: null,
         confirmationPending: false,
         connection: 'idle',
@@ -296,6 +389,104 @@ export class GameClient {
     } catch {
       this.store.update({ error: 'Could not leave the Lobby. Try again.' });
       return false;
+    }
+  }
+
+  serverNow(): number {
+    return this.clockReference
+      ? this.clockReference.serverAt +
+          performance.now() -
+          this.clockReference.receivedAtMs
+      : 0;
+  }
+  private sendControl(action: LobbyAction): Promise<boolean> {
+    if (
+      this.store.current.connection !== 'connected' ||
+      this.store.current.controlPending
+    )
+      return Promise.resolve(false);
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => {
+        this.finishControl(action.id, false);
+        this.store.update({
+          error: 'No reply yet. Check the restored state before trying again.',
+        });
+        this.syncView();
+      }, 10_000);
+      this.controls.set(action.id, { resolve, timer });
+      this.store.update({ controlPending: true, error: null });
+      if (!this.socket?.send(action)) {
+        this.finishControl(action.id, false);
+        this.store.update({ error: 'Reconnect before using this control.' });
+      }
+    });
+  }
+  private finishControl(id: string, success: boolean): void {
+    const pending = this.controls.get(id);
+    if (!pending) return;
+    clearTimeout(pending.timer);
+    this.controls.delete(id);
+    this.store.update({
+      controlPending: this.controls.size > 0 || this.pictureAbort !== null,
+    });
+    pending.resolve(success);
+  }
+  private cancelControls(): void {
+    for (const pending of this.controls.values()) {
+      clearTimeout(pending.timer);
+      pending.resolve(false);
+    }
+    this.controls.clear();
+    this.pictureAbort?.abort();
+    this.pictureAbort = null;
+    this.store.update({ controlPending: false });
+  }
+  private syncView(): void {
+    this.socket?.send({
+      type: 'state.sync',
+      id: crypto.randomUUID(),
+      matchId: this.store.current.room?.matchId ?? null,
+      data: {},
+    });
+  }
+
+  async selectPreset(slot: number, presetId: PresetId): Promise<boolean> {
+    const room = this.store.current.room;
+    if (
+      !room?.matchId ||
+      this.store.current.connection !== 'connected' ||
+      this.store.current.controlPending
+    )
+      return false;
+    const generation = this.generation;
+    const abort = new AbortController();
+    this.pictureAbort = abort;
+    this.store.update({ controlPending: true, error: null });
+    try {
+      await this.transport.setPreset(
+        room.roomId,
+        room.matchId,
+        slot,
+        presetId,
+        abort.signal,
+      );
+      if (generation !== this.generation) return false;
+      this.syncView();
+      return true;
+    } catch (error: unknown) {
+      if (generation === this.generation)
+        this.store.update({
+          error:
+            error instanceof Error
+              ? error.message
+              : 'Could not save this picture. Try again.',
+        });
+      return false;
+    } finally {
+      if (generation === this.generation) {
+        this.pictureAbort = null;
+        this.store.update({ controlPending: this.controls.size > 0 });
+      }
     }
   }
 }

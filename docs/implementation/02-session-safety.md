@@ -40,6 +40,6 @@ I01/I02 cases include stale generations and late closes, denied upgrade while an
 
 ## Limits
 
-No public deployment, load gate, physical-device or assistive-technology run is claimed. Full crash/failure recovery remains ticket 14; future gameplay combinations remain ticket 13. The local forced-eviction helper stalls when explicitly evicting an already empty room after all sockets close, so that additional simulation is not claimed as passing. Live empty-room reconnect/expiry rules, persisted checkpoint restoration, and hibernation/retry with active sockets are covered separately. Revisit the empty-room forced-restart case in ticket 14.
+No public deployment, load gate, physical-device or assistive-technology run is claimed. Full crash/failure recovery remains ticket 14; future gameplay combinations remain ticket 13. At ticket 02, the additional empty-room forced-eviction test stalled. Ticket 03 traced this to an unread HTTP response body in the fixture: draining the response completes the exchange, permits eviction and makes the original-deadline recovery scenario pass. See the [selection record](03-preset-selection.md). Live empty-room reconnect/expiry rules and hibernation/retry with active sockets remain covered.
 
 Admission reservations and global budgets remain ticket 17. Room closure currently has no admission ledger to release; the local closed-room tombstone prevents reuse and retains no player/session data. Ticket 03 has not started.

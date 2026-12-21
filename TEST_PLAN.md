@@ -1,6 +1,6 @@
 # Brush & Seek test plan
 
-**First playtest acceptance criteria.** Tickets 01–02 have local automated coverage recorded in the [Lobby record](docs/implementation/01-guest-lobby.md) and [session record](docs/implementation/02-session-safety.md). The remaining cases are planned; no passing load or physical-device results are claimed. Use the [project layout](PROJECT_STRUCTURE.md) for test locations and the [deployment runbook](DEPLOYMENT.md) for release gates.
+**First playtest acceptance criteria.** Tickets 01–03 have local automated coverage recorded in the [Lobby record](docs/implementation/01-guest-lobby.md), [session record](docs/implementation/02-session-safety.md) and [selection record](docs/implementation/03-preset-selection.md). The remaining cases are planned; no passing load or physical-device results are claimed. Use the [project layout](PROJECT_STRUCTURE.md) for test locations and the [deployment runbook](DEPLOYMENT.md) for release gates.
 
 ## How to run the suites
 

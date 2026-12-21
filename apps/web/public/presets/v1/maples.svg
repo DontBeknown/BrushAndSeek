@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="600" viewBox="0 0 960 600">
+  <title>Maples</title><rect width="960" height="600" fill="#dbd9bd"/><path d="M0 310Q240 210 480 330T960 290V600H0Z" fill="#9d9f71"/>
+  <path d="M200 600Q410 400 630 360Q500 460 460 600Z" fill="#d6bd8c"/>
+  <g fill="#655c45"><path d="M130 535L145 135H166L157 535ZM400 435L420 95H437L430 435ZM760 525L775 150H800L790 525Z"/>
+    <path d="M152 260L60 170L70 155L155 235L255 145L268 165L164 280ZM428 220L345 145L360 130L433 190L510 110L525 125L435 240ZM788 305L680 215L695 200L790 270L880 180L893 200L795 330Z"/></g>
+  <g fill="#b56f45"><ellipse cx="120" cy="125" rx="150" ry="105"/><ellipse cx="790" cy="130" rx="170" ry="110"/><ellipse cx="660" cy="215" rx="95" ry="65"/></g>
+  <g fill="#ce9551"><ellipse cx="410" cy="100" rx="130" ry="80"/><ellipse cx="240" cy="205" rx="100" ry="75"/><ellipse cx="910" cy="230" rx="110" ry="90"/></g>
+  <g fill="#895f40"><ellipse cx="75" cy="560" rx="60" ry="20"/><ellipse cx="640" cy="500" rx="65" ry="22"/><ellipse cx="870" cy="560" rx="70" ry="18"/></g>
+  <g fill="#dba65f"><path d="M90 475L105 455L120 480L105 490ZM330 535L350 510L365 540L345 550ZM610 565L630 540L645 565L625 575ZM890 410L910 390L925 415L905 430Z"/></g>
+</svg>

@@ -7,6 +7,8 @@ export class GameStore {
     error: null,
     session: null,
     confirmationPending: false,
+    view: null,
+    controlPending: false,
   };
   private readonly listeners = new Set<(state: ClientState) => void>();
 

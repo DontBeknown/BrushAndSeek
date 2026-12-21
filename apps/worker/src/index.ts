@@ -35,6 +35,13 @@ export default {
         /^\/api\/v1\/rooms\/([A-Z0-9]{4,32})(?:\/(join|socket|leave))?$/.exec(
           url.pathname,
         );
+      if (request.method === 'PUT') {
+        const picture =
+          /^\/api\/v1\/rooms\/([A-Z0-9]{4,32})\/matches\/[^/]{1,128}\/pictures\/[1-4]$/.exec(
+            url.pathname,
+          );
+        if (picture?.[1]) return env.ROOMS.getByName(picture[1]).fetch(request);
+      }
       if (
         route?.[1] &&
         ((request.method === 'GET' && (!route[2] || route[2] === 'socket')) ||

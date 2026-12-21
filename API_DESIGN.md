@@ -23,7 +23,7 @@ Omit Domain. Use the [guest session design](ARCHITECTURE.md#authentication-and-a
 
 The room derives the actor from the session and checks the current phase and permissions for every action. The Host may also be a Hider. Hosting grants no extra access to gameplay data. A valid cookie restores the same seat even at capacity. A join code or display name alone cannot reclaim it.
 
-Tickets 01–02 implement the Lobby and guest-session subset locally; see the [session run record](docs/implementation/02-session-safety.md). New room codes are eight uppercase hexadecimal characters. Display names are trimmed, 1–24 UTF-16 code units and contain no embedded C0 or DEL control characters. A supplied invalid or expired cookie is rejected rather than allocating another seat. A 401 also clears only the routed room's cookie, allowing a later explicit fresh join when admission permits it.
+Tickets 01–03 implement the Lobby, guest sessions and preset-selection subset locally; see the [selection run record](docs/implementation/03-preset-selection.md). New room codes are eight uppercase hexadecimal characters. Display names are trimmed, 1–24 UTF-16 code units and contain no embedded C0 or DEL control characters. A supplied invalid or expired cookie is rejected rather than allocating another seat. A 401 also clears only the routed room's cookie, allowing a later explicit fresh join when admission permits it.
 
 ### Session deadlines
 
@@ -74,6 +74,16 @@ Example request to `POST /api/v1/rooms` and its 201 response
 ```
 
 **Picture** is `{slot, kind, url, width, height}`. Kind is `upload` or `preset`. The picker awaits all four PUT responses before confirming selection. Retry the same PUT only while that slot still needs the same content. Serialize replacements per slot. Freeze the manifest on confirmation.
+
+The local preset-only implementation accepts JSON `{presetId}` with one of `meadow`, `harbor`, `shrine` or `maples`. Each resolves to a fixed `/presets/v1/<presetId>.svg` URL and a 960 × 600 image. A repeated identical PUT during selection returns the accepted Picture without changing revision or extending idle time. Recheck session, Match scope, phase and picker authority after reading the complete body; a replacement completed after the selection deadline cannot overwrite an already accepted slot. Upload bytes remain unsupported until ticket 16. Manually accepted presets may repeat in separate slots; automatic filling never repeats an already selected preset or a preset from the same fill.
+
+For example, a PUT body `{"presetId":"meadow"}` for slot 1 returns:
+
+```json
+{"slot":1,"kind":"preset","url":"/presets/v1/meadow.svg","width":960,"height":600}
+```
+
+Only the current picker receives selected Picture entries during selection. Other participants receive the filled slot numbers, then all four locked Pictures on Hiding entry. Static preset files are public; recipient filtering protects the current manifest and also establishes the boundary needed by later private uploads.
 
 ```json
 {"slot":2,"kind":"upload","url":"/api/v1/rooms/K7PD/matches/m8/pictures/2","width":1600,"height":900}
@@ -131,7 +141,9 @@ Connect to `wss://<host>/api/v1/rooms/K7PD/socket`. Wait for the first snapshot 
 | `session.status` | Private `{idleExpiresAt, absoluteExpiresAt}` in server milliseconds. Use `replyTo` for a direct response. No room revision change. Ignore older statuses from superseded sockets or retries. |
 | `error` | Direct Error object. Rejected actions have no gameplay effect. |
 
-**View** contains `{room, assignments, pickerId, pictures, deadlineAt, searchStartedAt, graceUntil, readyIds, caughtIds, hiders, self, winner}`. Room is RoomView. Assignments are `{playerId, role}` pairs using `hider` or `seeker`. Pictures are Picture entries. Winner is `hiders`, `seekers` or null. Use null for unavailable scalar values and empty arrays for unavailable collections. The deadline belongs to the current phase. During settlement the original Search deadline is `searchStartedAt + 120000`.
+**View** contains `{room, assignments, pickerId, pictures, filledSlots, deadlineAt, searchStartedAt, graceUntil, readyIds, caughtIds, hiders, self, winner}`. Room is RoomView. Assignments are `{playerId, role}` pairs using `hider` or `seeker`. Pictures are Picture entries. `filledSlots` is the sorted list of accepted slot numbers, including when Picture URLs are withheld; it is an additive v1 field, defaulting to `[]` when reading earlier fixtures. Winner is `hiders`, `seekers` or null. Use null for unavailable scalar values and empty arrays for unavailable collections. The deadline belongs to the current phase. During settlement the original Search deadline is `searchStartedAt + 120000`.
+
+During the local selection flow, recipient snapshots may accompany `lobby.updated` or `pictures.updated` so picker transfers and reconnects replace preview permissions atomically. A `match.started` or `phase.changed` View replaces the Match view, even when it shares a revision with `lobby.updated`. A roster update alone never clears the current Match view. Mutating socket commands persist their direct ack or rejection with the canonical request; identical retries replay it, changed payloads under the same scoped ID fail with `ID_CONFLICT` and never refresh activity.
 
 Use `guess.result`, `clock.pong`, `state.snapshot` and `session.status` as direct successes for guesses, pings, sync requests and Stay Connected respectively. All other accepted actions receive `action.ack` in addition to any broadcast. On disconnect remove the Seeker from `readyIds`. A returning Seeker confirms readiness again after checking the four decoded pictures.
 

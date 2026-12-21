@@ -1,5 +1,5 @@
 import { Lobby } from '@brush-and-seek/match';
-import type { LobbyCheckpoint } from '@brush-and-seek/match';
+import type { LobbyCheckpoint, Preset } from '@brush-and-seek/match';
 
 export type StoredSeat = {
   player_id: string;
@@ -19,6 +19,13 @@ export type StoredConfirmation = {
   idle_expires_at: number;
   absolute_expires_at: number;
 };
+export type StoredActionReply = {
+  player_id: string;
+  scope: string;
+  action_id: string;
+  request_json: string;
+  reply_json: string;
+};
 type StoredRoom = {
   room_id: string;
   host_player_id: string | null;
@@ -27,7 +34,11 @@ type StoredRoom = {
 };
 
 export class RoomStore {
-  constructor(private readonly storage: DurableObjectStorage) {
+  constructor(
+    private readonly storage: DurableObjectStorage,
+    private readonly random?: () => number,
+    private readonly presets: readonly Preset[] = [],
+  ) {
     storage.sql.exec(`CREATE TABLE IF NOT EXISTS room (
       singleton INTEGER PRIMARY KEY CHECK (singleton = 1), room_id TEXT NOT NULL,
       host_player_id TEXT, revision INTEGER NOT NULL, checkpoint TEXT
@@ -47,6 +58,10 @@ export class RoomStore {
       player_id TEXT NOT NULL, action_id TEXT NOT NULL, idle_expires_at INTEGER NOT NULL,
       absolute_expires_at INTEGER NOT NULL, PRIMARY KEY(player_id, action_id)
     )`);
+    storage.sql.exec(`CREATE TABLE IF NOT EXISTS action_replies (
+      player_id TEXT NOT NULL, scope TEXT NOT NULL, action_id TEXT NOT NULL,
+      request_json TEXT NOT NULL, reply_json TEXT NOT NULL, PRIMARY KEY(player_id, scope, action_id)
+    )`);
   }
 
   private addColumn(table: string, name: string, type: string): void {
@@ -64,7 +79,7 @@ export class RoomStore {
     if (!row) return null;
     if (row.checkpoint !== null) {
       const checkpoint: unknown = JSON.parse(row.checkpoint);
-      return Lobby.restore(checkpoint);
+      return Lobby.restore(checkpoint, this.random, this.presets);
     }
     const seats = this.seats();
     const checkpoint: LobbyCheckpoint = {
@@ -84,7 +99,7 @@ export class RoomStore {
       emptyUntil: null,
       closed: false,
     };
-    return new Lobby(row.room_id, checkpoint);
+    return new Lobby(row.room_id, checkpoint, this.random, this.presets);
   }
 
   seats(): StoredSeat[] {
@@ -118,10 +133,30 @@ export class RoomStore {
     );
   }
 
+  actionReply(
+    playerId: string,
+    scope: string,
+    actionId: string,
+  ): StoredActionReply | null {
+    return (
+      this.storage.sql
+        .exec<StoredActionReply>(
+          'SELECT * FROM action_replies WHERE player_id = ? AND scope = ? AND action_id = ?',
+          playerId,
+          scope,
+          actionId,
+        )
+        .toArray()[0] ?? null
+    );
+  }
+
   commit(
     lobby: Lobby,
     seats: StoredSeat[],
-    confirmation?: StoredConfirmation,
+    effects: {
+      confirmation?: StoredConfirmation;
+      reply?: StoredActionReply;
+    } = {},
   ): void {
     const state = lobby.checkpoint();
     this.storage.transactionSync(() => {
@@ -144,6 +179,10 @@ export class RoomStore {
         if (!retained.has(old.player_id)) {
           this.storage.sql.exec(
             'DELETE FROM confirmations WHERE player_id = ?',
+            old.player_id,
+          );
+          this.storage.sql.exec(
+            'DELETE FROM action_replies WHERE player_id = ?',
             old.player_id,
           );
           this.storage.sql.exec(
@@ -170,6 +209,7 @@ export class RoomStore {
             seat.absolute_warning_for,
             seat.expired,
           );
+      const confirmation = effects.confirmation;
       if (confirmation)
         this.storage.sql.exec(
           'INSERT INTO confirmations VALUES (?, ?, ?, ?)',
@@ -178,6 +218,17 @@ export class RoomStore {
           confirmation.idle_expires_at,
           confirmation.absolute_expires_at,
         );
+      if (effects.reply) {
+        const reply = effects.reply;
+        this.storage.sql.exec(
+          'INSERT INTO action_replies VALUES (?, ?, ?, ?, ?)',
+          reply.player_id,
+          reply.scope,
+          reply.action_id,
+          reply.request_json,
+          reply.reply_json,
+        );
+      }
     });
   }
 }

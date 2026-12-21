@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="600" viewBox="0 0 960 600">
+  <title>Shrine</title><rect width="960" height="600" fill="#c6d5be"/><path d="M0 320L160 160L300 310L450 100L650 310L810 190L960 300V600H0Z" fill="#8aa28c"/>
+  <path d="M0 430Q240 340 480 420T960 390V600H0Z" fill="#6c8264"/><path d="M345 600L400 430H565L640 600Z" fill="#c6b68e"/>
+  <path d="M340 490H620M355 455H600M325 530H642M310 570H665" stroke="#8f8d74" stroke-width="7"/>
+  <g fill="#c39b6a" stroke="#6a6450" stroke-width="6"><path d="M380 430V235H590V430Z"/><path d="M445 430V310H525V430Z" fill="#586650"/></g>
+  <path d="M310 240Q395 225 485 145Q575 225 660 240L640 260H330Z" fill="#7f5f4a"/><path d="M370 200Q485 175 600 200L580 220H390Z" fill="#a67851"/>
+  <g fill="#435f4e"><path d="M70 540V170H95V540ZM820 535V135H845V535Z"/><circle cx="80" cy="145" r="105"/><circle cx="830" cy="140" r="110"/></g>
+  <g fill="#7d8770"><ellipse cx="200" cy="525" rx="60" ry="35"/><ellipse cx="735" cy="500" rx="65" ry="40"/></g>
+  <g fill="#d0c4a2" stroke="#777c65" stroke-width="5"><path d="M235 475V375H270V475Z"/><path d="M210 375L252 340L295 375Z"/><path d="M695 460V360H730V460Z"/><path d="M670 360L712 325L755 360Z"/></g>
+</svg>

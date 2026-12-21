@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="600" viewBox="0 0 960 600">
+  <title>Meadow</title><rect width="960" height="600" fill="#c2dfdc"/><circle cx="750" cy="110" r="60" fill="#f5d890"/>
+  <path d="M0 320Q180 160 370 330T960 280V600H0Z" fill="#9db995"/><path d="M0 410Q220 290 470 390T960 350V600H0Z" fill="#688f66"/>
+  <path d="M450 600Q620 460 550 380Q590 450 680 600" fill="#d9c79b"/>
+  <g fill="#355b42"><path d="M120 450V170H140V450Z"/><path d="M125 240L70 200L75 185L130 220L190 170L200 185L140 250Z"/><path d="M810 465V240H830V465Z"/></g>
+  <g fill="#4e7852"><ellipse cx="125" cy="160" rx="100" ry="75"/><ellipse cx="65" cy="220" rx="75" ry="65"/><ellipse cx="180" cy="215" rx="72" ry="55"/><ellipse cx="820" cy="235" rx="80" ry="85"/></g>
+  <g stroke="#b8ce8b" stroke-width="5"><path d="M25 590L40 530M70 580L90 500M185 590L170 520M270 590L280 540M760 590L775 520M860 590L845 525M920 590L940 510"/></g>
+  <g fill="#f8e8b2"><circle cx="70" cy="490" r="8"/><circle cx="210" cy="530" r="7"/><circle cx="320" cy="480" r="6"/><circle cx="790" cy="490" r="8"/><circle cx="900" cy="520" r="7"/></g>
+</svg>

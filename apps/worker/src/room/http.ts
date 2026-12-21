@@ -1,5 +1,8 @@
 import type { WireError } from '@brush-and-seek/protocol';
-import { guestRequestSchema } from '@brush-and-seek/protocol';
+import {
+  guestRequestSchema,
+  presetRequestSchema,
+} from '@brush-and-seek/protocol';
 import { LobbyError } from '@brush-and-seek/match';
 
 export class HttpError extends Error {
@@ -30,6 +33,38 @@ export function errorResponse(error: unknown): Response {
       error.status,
     );
   if (error instanceof LobbyError) {
+    if (error.code === 'INVALID_INPUT')
+      return json(
+        {
+          error: {
+            code: 'INVALID_INPUT',
+            message: 'Check the team sizes, picture slots and selected preset.',
+          },
+        },
+        400,
+      );
+    if (
+      error.code === 'WRONG_PHASE' ||
+      error.code === 'ROSTER_NOT_READY' ||
+      error.code === 'STALE_REVISION' ||
+      error.code === 'STALE_MATCH'
+    )
+      return json(
+        {
+          error: {
+            code: error.code,
+            message:
+              error.code === 'ROSTER_NOT_READY'
+                ? 'Fill the configured seats and connect every player before starting.'
+                : error.code === 'STALE_REVISION'
+                  ? 'The Lobby changed. Review it and try again.'
+                  : error.code === 'STALE_MATCH'
+                    ? 'This action refers to an old match.'
+                    : 'This control is not available in the current phase.',
+          },
+        },
+        409,
+      );
     if (error.code === 'ROOM_CLOSED')
       return json(
         { error: { code: 'ROOM_NOT_FOUND', message: 'This room has closed.' } },
@@ -141,5 +176,12 @@ export async function readGuest(request: Request) {
       'INVALID_INPUT',
       'Use a display name of 1–24 characters, without control characters.',
     );
+  return parsed.data;
+}
+
+export async function readPreset(request: Request) {
+  const parsed = presetRequestSchema.safeParse(await readJson(request));
+  if (!parsed.success)
+    throw new HttpError(400, 'INVALID_INPUT', 'Choose a known preset.');
   return parsed.data;
 }

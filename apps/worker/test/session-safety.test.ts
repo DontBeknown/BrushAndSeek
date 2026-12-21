@@ -274,10 +274,13 @@ it('I01–I02: retains the empty roster through recovery, denies newcomers, and 
       (await room(host)).players.every((player) => !player.connected),
     ).toBe(true);
   });
-  expect((await joinGuest(host.seat.roomId, 'Newcomer')).status).toBe(409);
+  const newcomer = await joinGuest(host.seat.roomId, 'Newcomer');
+  expect(newcomer.status).toBe(409);
+  await newcomer.arrayBuffer();
   time.mockReturnValue(startAt + 31_000);
   await alarm(host);
   expect((await room(host)).hostPlayerId).toBeNull();
+  await evictDurableObject(env.ROOMS.getByName(host.seat.roomId));
   time.mockReturnValue(startAt + 299_999);
   expect(
     (await joinGuest(host.seat.roomId, 'Unchanged', guest.cookie)).status,
