@@ -163,6 +163,17 @@ Each visible Hider has `{playerId, slot, x, y, z, pose, facing, spinAngle, strok
 
 Apply visibility to snapshots **and** outgoing events. Hiders receive the scene during Hiding, loading and Search. Unready Seekers never receive live Hider events. A late arrival after play ends receives the current result or Reveal. Never serialize the private SQLite checkpoint as a client View.
 
+### Timed finish and rematch examples (ticket 05)
+
+For Search ending at D, the preset-only implementation enters `settling` at D with `deadlineAt = D + 150`. Eligible Seekers keep the frozen scene; unready Seekers still receive no Hiders. At D + 150, commit the Hider result, role-history increments and Reveal checkpoint in one SQLite transaction before sending `match.ended`. Reveal releases the frozen survivors to all members, including reconnecting and unready Seekers, until D + 10150. Reveal expiry sends `phase.changed` to `complete` with the same winner, empty Hiders and no picture manifest. Late alarms use the original scheduled times. Guess receipt ordering at the inclusive D + 150 boundary is ticket 06 work; this ticket accepts no guesses.
+
+```json
+{"type":"match.rematch","id":"again-1","matchId":"finished-match","data":{"expectedRevision":42}}
+{"type":"lobby.return","id":"return-1","matchId":"finished-match","data":{}}
+```
+
+Both commands require the connected Host in `complete`. Rematch repeats start checks, draws from the updated history, clears old pictures/readiness/placements and publishes `match.started` with a fresh match ID and unchanged player IDs. Return publishes `phase.changed` with a Lobby View and null match ID. Success also replies with `action.ack`; identical retries replay the persisted ack without creating another match, incrementing history or refreshing idle expiry. A rematch retry is valid only while its resulting match remains current; a return retry only while its resulting Lobby remains current. Reusing the ID with a changed payload returns `ID_CONFLICT`. Fresh old-match commands return `STALE_MATCH`. Wrong Host, phase, revision and roster return `FORBIDDEN`, `WRONG_PHASE`, `STALE_REVISION` and `ROSTER_NOT_READY` respectively. Reconnect receives the current authorized `state.snapshot`, including the retained winner or original Reveal deadline, without another `match.ended`.
+
 ## Gameplay examples
 
 ### Movement and painting

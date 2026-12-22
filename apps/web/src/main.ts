@@ -125,6 +125,10 @@ codeInput.addEventListener('input', () => {
 
 client.subscribe((state) => {
   const room = state.room;
+  document.body.classList.toggle(
+    'finishing',
+    !!room && ['settling', 'reveal', 'complete'].includes(room.phase),
+  );
   const busy = state.connection === 'connecting';
   create.disabled = busy;
   join.disabled = busy;

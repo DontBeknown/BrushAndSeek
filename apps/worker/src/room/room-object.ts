@@ -396,7 +396,13 @@ export class RoomObject extends DurableObject<Env> {
   }
   private publish(
     lobby: Lobby,
-    mode: 'room' | 'started' | 'phase' | 'abandoned' | 'pictures' = 'room',
+    mode:
+      | 'room'
+      | 'started'
+      | 'ended'
+      | 'phase'
+      | 'abandoned'
+      | 'pictures' = 'room',
     abandonmentReason:
       'NO_CONNECTED_SEEKER' | 'NO_READY_SEEKER' = 'NO_CONNECTED_SEEKER',
   ): void {
@@ -409,8 +415,18 @@ export class RoomObject extends DurableObject<Env> {
           'lobby.updated',
           lobby.viewFor(connection.playerId),
         );
-        if (mode === 'started' || mode === 'phase' || mode === 'abandoned') {
-          const type = mode === 'started' ? 'match.started' : 'phase.changed';
+        if (
+          mode === 'started' ||
+          mode === 'ended' ||
+          mode === 'phase' ||
+          mode === 'abandoned'
+        ) {
+          const type =
+            mode === 'started'
+              ? 'match.started'
+              : mode === 'ended'
+                ? 'match.ended'
+                : 'phase.changed';
           this.send(socket, lobby, type, {
             ...lobby.matchViewFor(connection.playerId),
             ...(mode === 'abandoned' ? { reason: abandonmentReason } : {}),
@@ -441,6 +457,7 @@ export class RoomObject extends DurableObject<Env> {
     const before = lobby.checkpoint().revision;
     const oldPhase = lobby.phase;
     const oldMatch = lobby.matchId;
+    const hadWinner = lobby.checkpoint().match?.winner ?? null;
     const seats = this.store.seats();
     const expiring = seats
       .filter((seat) => !seat.expired && expiryOf(seat) <= at)
@@ -486,13 +503,15 @@ export class RoomObject extends DurableObject<Env> {
     if (before !== lobby.checkpoint().revision)
       this.publish(
         lobby,
-        oldMatch !== null && lobby.matchId === null
-          ? 'abandoned'
-          : oldPhase !== lobby.phase
-            ? 'phase'
-            : lobby.phase === 'selection'
-              ? 'pictures'
-              : 'room',
+        hadWinner === null && lobby.checkpoint().match?.winner
+          ? 'ended'
+          : oldMatch !== null && lobby.matchId === null
+            ? 'abandoned'
+            : oldPhase !== lobby.phase
+              ? 'phase'
+              : lobby.phase === 'selection'
+                ? 'pictures'
+                : 'room',
         oldPhase === 'loading' || oldPhase === 'hiding'
           ? 'NO_READY_SEEKER'
           : 'NO_CONNECTED_SEEKER',
@@ -579,6 +598,8 @@ export class RoomObject extends DurableObject<Env> {
             'session.stay',
             'lobby.configure',
             'match.start',
+            'match.rematch',
+            'lobby.return',
             'pictures.appoint',
             'pictures.confirm',
             'pictures.ready',
@@ -597,7 +618,16 @@ export class RoomObject extends DurableObject<Env> {
         action.type === 'lobby.configure' || action.type === 'match.start';
       if (
         action.type !== 'state.sync' &&
-        action.matchId !== (lobbyCommand ? null : lobby.matchId)
+        action.matchId !== (lobbyCommand ? null : lobby.matchId) &&
+        !(
+          action.type === 'match.rematch' &&
+          this.store.actionReply(seat.player_id, action.matchId, action.id)
+        ) &&
+        !(
+          action.type === 'lobby.return' &&
+          lobby.matchId === null &&
+          this.store.actionReply(seat.player_id, action.matchId, action.id)
+        )
       ) {
         this.reject(
           socket,
@@ -628,7 +658,9 @@ export class RoomObject extends DurableObject<Env> {
           JSON.parse(cached.reply_json) as unknown,
         );
         if (
-          action.type === 'match.start' &&
+          (action.type === 'match.start' ||
+            action.type === 'match.rematch' ||
+            action.type === 'lobby.return') &&
           reply.type === 'action.ack' &&
           reply.matchId !== lobby.matchId
         ) {
@@ -711,6 +743,8 @@ export class RoomObject extends DurableObject<Env> {
         }
         case 'lobby.configure':
         case 'match.start':
+        case 'match.rematch':
+        case 'lobby.return':
         case 'pictures.appoint':
         case 'pictures.confirm':
         case 'pictures.ready':
@@ -734,6 +768,8 @@ export class RoomObject extends DurableObject<Env> {
         type:
           | 'lobby.configure'
           | 'match.start'
+          | 'match.rematch'
+          | 'lobby.return'
           | 'pictures.appoint'
           | 'pictures.confirm'
           | 'pictures.ready';
@@ -761,6 +797,17 @@ export class RoomObject extends DurableObject<Env> {
             crypto.randomUUID(),
             at,
           );
+          break;
+        case 'match.rematch':
+          lobby.rematch(
+            seat.player_id,
+            action.data.expectedRevision,
+            crypto.randomUUID(),
+            at,
+          );
+          break;
+        case 'lobby.return':
+          lobby.returnToLobby(seat.player_id, at);
           break;
         case 'pictures.appoint':
           lobby.appoint(seat.player_id, action.data.playerId, at);
@@ -818,7 +865,7 @@ export class RoomObject extends DurableObject<Env> {
     if (changed)
       this.publish(
         lobby,
-        action.type === 'match.start'
+        action.type === 'match.start' || action.type === 'match.rematch'
           ? 'started'
           : oldPhase !== lobby.phase || action.type === 'pictures.confirm'
             ? 'phase'

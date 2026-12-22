@@ -62,6 +62,10 @@ export class RoomStore {
       player_id TEXT NOT NULL, scope TEXT NOT NULL, action_id TEXT NOT NULL,
       request_json TEXT NOT NULL, reply_json TEXT NOT NULL, PRIMARY KEY(player_id, scope, action_id)
     )`);
+    storage.sql.exec(`CREATE TABLE IF NOT EXISTS match_results (
+      match_id TEXT PRIMARY KEY, winner TEXT NOT NULL, ended_at INTEGER NOT NULL,
+      assignments_json TEXT NOT NULL
+    )`);
   }
 
   private addColumn(table: string, name: string, type: string): void {
@@ -167,6 +171,20 @@ export class RoomStore {
         .toArray()[0];
       if (previous && previous.revision > state.revision)
         throw new Error('Stale room save');
+      // The result, history in the checkpoint, and action reply share this transaction.
+      const match = state.match;
+      if (match?.winner && match.endedAt !== null) {
+        if (!match.historyRecorded) throw new Error('Outcome history missing');
+        this.storage.sql.exec(
+          'INSERT INTO match_results VALUES (?, ?, ?, ?) ON CONFLICT(match_id) DO NOTHING',
+          match.matchId,
+          match.winner,
+          match.endedAt,
+          JSON.stringify(
+            match.players.map(({ playerId, role }) => ({ playerId, role })),
+          ),
+        );
+      }
       this.storage.sql.exec(
         'INSERT INTO room (singleton, room_id, host_player_id, revision, checkpoint) VALUES (1, ?, ?, ?, ?) ON CONFLICT(singleton) DO UPDATE SET host_player_id = excluded.host_player_id, revision = excluded.revision, checkpoint = excluded.checkpoint',
         state.roomId,

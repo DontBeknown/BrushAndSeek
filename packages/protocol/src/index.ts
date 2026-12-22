@@ -92,6 +92,9 @@ export const roomViewSchema = z.object({
     'hiding',
     'loading',
     'search',
+    'settling',
+    'reveal',
+    'complete',
   ]),
   matchId: idSchema.nullable(),
   revision: z.number().int().nonnegative(),
@@ -129,7 +132,7 @@ export const viewSchema = z.object({
     viewedSlot: z.null(),
     cooldownUntil: z.null(),
   }),
-  winner: z.null(),
+  winner: z.enum(['hiders', 'seekers']).nullable(),
 });
 export const lobbyViewSchema = viewSchema;
 export type View = z.infer<typeof viewSchema>;
@@ -181,6 +184,17 @@ export const lobbyActionSchema = z.discriminatedUnion('type', [
   }),
   z.strictObject({
     ...actionFields,
+    matchId: idSchema,
+    type: z.literal('match.rematch'),
+    data: z.strictObject({ expectedRevision: z.number().int().nonnegative() }),
+  }),
+  z.strictObject({
+    ...actionFields,
+    matchId: idSchema,
+    type: z.literal('lobby.return'),
+  }),
+  z.strictObject({
+    ...actionFields,
     type: z.literal('pictures.appoint'),
     data: z.strictObject({ playerId: idSchema }),
   }),
@@ -208,6 +222,11 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   z.object({
     ...eventFields,
     type: z.literal('match.started'),
+    data: viewSchema,
+  }),
+  z.object({
+    ...eventFields,
+    type: z.literal('match.ended'),
     data: viewSchema,
   }),
   z.object({

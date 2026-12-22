@@ -270,6 +270,13 @@ export class Lobby {
       if (this.currentMatch) {
         const revision = this.currentMatch.revision;
         this.currentMatch.advanceTo(dueAt);
+        for (const assignment of this.currentMatch.recordHistory()) {
+          const player = this.requireSeat(assignment.playerId);
+          player.completedMatches = (player.completedMatches ?? 0) + 1;
+          player.matchesAsSeeker =
+            (player.matchesAsSeeker ?? 0) +
+            (assignment.role === 'seeker' ? 1 : 0);
+        }
         if (revision !== this.currentMatch.revision) this.state.revision++;
         if (this.currentMatch.phase === 'abandoned') {
           this.currentMatch = null;
@@ -434,6 +441,40 @@ export class Lobby {
     this.advanceTo(at);
     this.requireHost(actor);
     if (this.currentMatch) throw new LobbyError('WRONG_PHASE');
+    this.startMatch(expectedRevision, matchId, at);
+  }
+
+  rematch(
+    actor: string,
+    expectedRevision: number,
+    matchId: string,
+    at: number,
+  ): void {
+    this.advanceTo(at);
+    this.requireHost(actor);
+    if (this.currentMatch?.phase !== 'complete')
+      throw new LobbyError('WRONG_PHASE');
+    if (this.currentMatch.matchId === matchId)
+      throw new LobbyError('STALE_MATCH');
+    this.startMatch(expectedRevision, matchId, at);
+  }
+
+  returnToLobby(actor: string, at: number): void {
+    this.advanceTo(at);
+    this.requireHost(actor);
+    if (this.currentMatch?.phase !== 'complete')
+      throw new LobbyError('WRONG_PHASE');
+    this.currentMatch = null;
+    for (const player of this.state.players)
+      player.seatUntil = player.connected ? null : at + SEAT_GRACE_MS;
+    this.state.revision++;
+  }
+
+  private startMatch(
+    expectedRevision: number,
+    matchId: string,
+    at: number,
+  ): void {
     if (expectedRevision !== this.state.revision)
       throw new LobbyError('STALE_REVISION');
     const seekers = this.state.seekerSlots ?? 1,
@@ -501,7 +542,7 @@ export class Lobby {
       caughtIds: [],
       hiders: match?.hiders ?? [],
       self: { nextSeq: null, viewedSlot: null, cooldownUntil: null },
-      winner: null,
+      winner: match?.winner ?? null,
     };
   }
   private requireHost(actor: string): void {

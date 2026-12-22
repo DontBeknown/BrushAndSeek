@@ -2,7 +2,7 @@
 
 The first playtest needs two playable layouts, one Seeker against one Hider and two Seekers against four Hiders. Start with two guests sharing a Lobby. By 05 they can finish a timed preset match and play again. By 06 either team can win.
 
-Tickets **01 Guest Lobby**, **02 Session safety**, **03 Preset selection** and **04 Private Hiding** are implemented for local evaluation. See [local setup](../../README.md) and the [01](../implementation/01-guest-lobby.md), [02](../implementation/02-session-safety.md), [03](../implementation/03-preset-selection.md) and [04](../implementation/04-private-hiding.md) run records for checks and limits. Tickets 05–18 remain unimplemented. Ticket 04 reaches Search with readiness-gated visibility; timed finish and rematch belong to 05, movement to 07 and paint to 08. Local ticket completion does not qualify a public playtest release.
+Tickets **01 Guest Lobby**, **02 Session safety**, **03 Preset selection**, **04 Private Hiding** and **05 Timed finish and rematch** are implemented for local evaluation. See [local setup](../../README.md) and the [01](../implementation/01-guest-lobby.md), [02](../implementation/02-session-safety.md), [03](../implementation/03-preset-selection.md), [04](../implementation/04-private-hiding.md) and [05](../implementation/05-timed-finish-rematch.md) run records for checks and limits. Tickets 06–18 remain unimplemented. Ticket 05 finishes timed Search, commits one result and history update, and supports rematch or return to Lobby. Guesses belong to 06, movement to 07 and paint to 08. Local ticket completion does not qualify a public playtest release.
 
 ## Working agreements
 

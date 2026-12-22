@@ -93,6 +93,69 @@ function hidingSnapshot(revision = 1) {
 const decodedImage = () =>
   ({ naturalWidth: 960, naturalHeight: 600 }) as HTMLImageElement;
 
+it('05: delayed background decoding after victory cannot send readiness; completion clears pictures', async () => {
+  const transport = new TestTransport();
+  const pending: Array<(image: HTMLImageElement) => void> = [];
+  const client = new GameClient(
+    transport,
+    () =>
+      new Promise((resolve) => {
+        pending.push(resolve);
+      }),
+  );
+  let current: ClientState | undefined;
+  client.subscribe((state) => {
+    current = state;
+  });
+  client.resume('TESTROOM');
+  const hiding = hidingSnapshot();
+  transport.deliver(0, hiding);
+  const reveal = {
+    ...hiding,
+    type: 'match.ended',
+    revision: 2,
+    data: {
+      ...hiding.data,
+      room: { ...hiding.data.room, phase: 'reveal', revision: 2 },
+      winner: 'hiders',
+    },
+  };
+  transport.deliver(0, reveal);
+  for (const resolve of pending) resolve(decodedImage());
+  await vi.waitFor(() => expect(client.background(1)).toBeDefined());
+  expect(current?.view?.winner).toBe('hiders');
+  expect(transport.actions.some((a) => a.type === 'pictures.ready')).toBe(
+    false,
+  );
+  transport.deliver(0, {
+    ...reveal,
+    type: 'phase.changed',
+    revision: 3,
+    data: {
+      ...reveal.data,
+      room: { ...reveal.data.room, phase: 'complete', revision: 3 },
+      pictures: [],
+    },
+  });
+  expect(client.background(1)).toBeUndefined();
+  const rematch = client.rematch();
+  const action = transport.actions.find((a) => a.type === 'match.rematch')!;
+  expect(action).toMatchObject({
+    matchId: 'm1',
+    data: { expectedRevision: 3 },
+  });
+  transport.deliver(0, {
+    type: 'action.ack',
+    matchId: 'm2',
+    revision: 4,
+    serverAt: 2000,
+    replyTo: action.id,
+    data: {},
+  });
+  expect(await rematch).toBe(true);
+  client.disconnect();
+});
+
 it('I04: confirms readiness once after all four decodes and rechecks on a new connection', async () => {
   const transport = new TestTransport();
   const completions: Array<(image: HTMLImageElement) => void> = [];

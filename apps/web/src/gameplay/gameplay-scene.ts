@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { PRESETS } from '@brush-and-seek/protocol';
 import {
   HIP,
   MASK_SIZE,
@@ -59,7 +60,11 @@ export class GameplayScene extends Phaser.Scene {
     const state = this.state,
       view = state?.view;
     const matchId = view?.room.matchId ?? null;
-    if (matchId !== this.matchId || state?.connection !== 'connected') {
+    if (
+      matchId !== this.matchId ||
+      state?.connection !== 'connected' ||
+      view?.room.phase === 'complete'
+    ) {
       this.clearPictures();
       this.matchId = matchId;
     }
@@ -69,31 +74,88 @@ export class GameplayScene extends Phaser.Scene {
     )?.role;
     const visible =
       selfRole === 'hider' ||
-      (view.room.phase === 'search' &&
+      view.room.phase === 'reveal' ||
+      (['search', 'settling'].includes(view.room.phase) &&
         view.readyIds.includes(view.room.selfId));
-    if (!visible || !['hiding', 'loading', 'search'].includes(view.room.phase))
+    if (
+      !visible ||
+      !['hiding', 'loading', 'search', 'settling', 'reveal'].includes(
+        view.room.phase,
+      )
+    )
       return;
-    const picture = view.pictures.find((p) => p.slot === this.slot);
-    const image = this.client.background(this.slot);
-    if (!picture || !image) return;
-    const key = `${matchId}:${this.slot}`;
-    if (!this.textures.exists(key)) {
-      this.textures.addImage(key, image);
-      this.backgroundKeys.add(key);
-    }
-    this.add.image(0, 0, key).setOrigin(0).setDisplaySize(960, 600);
-    for (const hider of [...view.hiders]
-      .filter((h) => h.slot === this.slot)
-      .sort((a, b) => a.z - b.z)) {
-      const body = this.add
-        .image(hider.x * 960, hider.y * 600, `pose:${hider.pose}`)
-        .setOrigin(HIP.x / MASK_SIZE, HIP.y / MASK_SIZE)
-        .setScale(
-          (bodyScale(picture.width, picture.height) * 960) / picture.width,
-        )
-        .setFlipX(hider.facing === 'left')
-        .setAngle(hider.spinAngle);
-      body.setData('playerId', hider.playerId);
+    const slots =
+      view.room.phase === 'reveal'
+        ? [...new Set(view.hiders.map((h) => h.slot))].sort()
+        : [this.slot];
+    const grid = slots.length > 1;
+    const height =
+      view.room.phase === 'reveal' && slots.length === 2 ? 300 : 600;
+    if (this.scale.gameSize.height !== height)
+      this.scale.setGameSize(960, height);
+    for (const [index, slot] of slots.entries()) {
+      const scale = grid ? 0.5 : 1;
+      const offsetX = grid ? (index % 2) * 480 : 0;
+      const offsetY = grid ? Math.floor(index / 2) * 300 : 0;
+      const picture = view.pictures.find((p) => p.slot === slot);
+      const image = this.client.background(slot);
+      if (!picture || !image) continue;
+      const key = `${matchId}:${slot}`;
+      if (!this.textures.exists(key)) {
+        this.textures.addImage(key, image);
+        this.backgroundKeys.add(key);
+      }
+      this.add
+        .image(offsetX, offsetY, key)
+        .setOrigin(0)
+        .setDisplaySize(960 * scale, 600 * scale);
+      for (const hider of [...view.hiders]
+        .filter((h) => h.slot === slot)
+        .sort((a, b) => a.z - b.z)) {
+        const body = this.add
+          .image(
+            offsetX + hider.x * 960 * scale,
+            offsetY + hider.y * 600 * scale,
+            `pose:${hider.pose}`,
+          )
+          .setOrigin(HIP.x / MASK_SIZE, HIP.y / MASK_SIZE)
+          .setScale(
+            (bodyScale(picture.width, picture.height) * 960 * scale) /
+              picture.width,
+          )
+          .setFlipX(hider.facing === 'left')
+          .setAngle(hider.spinAngle);
+        body.setData('playerId', hider.playerId);
+        if (view.room.phase === 'reveal')
+          this.add
+            .circle(
+              offsetX + hider.x * 960 * scale,
+              offsetY + hider.y * 600 * scale,
+              48 * scale,
+            )
+            .setStrokeStyle(3, 0x964129);
+      }
+      if (view.room.phase === 'reveal') {
+        this.add
+          .rectangle(
+            offsetX + 480 * scale,
+            offsetY + 300 * scale,
+            960 * scale - 6,
+            600 * scale - 6,
+          )
+          .setStrokeStyle(6, 0xfffdf3);
+        this.add.text(
+          offsetX + 10,
+          offsetY + 600 * scale - 36,
+          PRESETS.find((p) => p.url === picture.url)?.name ?? `Picture ${slot}`,
+          {
+            fontFamily: 'Caveat, cursive',
+            fontSize: '26px',
+            color: '#193e46',
+            backgroundColor: '#faf5e7',
+          },
+        );
+      }
     }
   }
 }
@@ -103,7 +165,7 @@ export function createGameplay(
   client: GameClient,
 ): GameplayScene {
   const scene = new GameplayScene(client);
-  new Phaser.Game({
+  const game = new Phaser.Game({
     type: Phaser.AUTO,
     parent,
     width: 960,
@@ -118,5 +180,11 @@ export function createGameplay(
       height: 600,
     },
   });
+  // A reconnect can reveal a scene that booted inside the hidden Lobby panel.
+  const resize = new ResizeObserver(() => {
+    if (game.isBooted) game.scale.refresh();
+  });
+  resize.observe(parent);
+  game.events.once(Phaser.Core.Events.DESTROY, () => resize.disconnect());
   return scene;
 }

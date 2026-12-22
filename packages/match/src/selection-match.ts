@@ -31,9 +31,15 @@ export type MatchPhase =
   | 'hiding'
   | 'loading'
   | 'search'
+  | 'settling'
+  | 'reveal'
+  | 'complete'
   | 'abandoned';
 export type MatchCheckpoint = {
-  version: 2;
+  version: 3;
+  winner: 'hiders' | 'seekers' | null;
+  endedAt: number | null;
+  historyRecorded: boolean;
   hiders: Hider[];
   readyIds: string[];
   searchStartedAt: number | null;
@@ -82,7 +88,10 @@ export class Match {
         : null;
     return new Match(
       {
-        version: 2,
+        version: 3,
+        winner: null,
+        endedAt: null,
+        historyRecorded: false,
         hiders: [],
         readyIds: [],
         searchStartedAt: null,
@@ -105,7 +114,7 @@ export class Match {
   static restore(input: unknown, random: () => number): Match {
     if (
       !record(input) ||
-      (input.version !== 1 && input.version !== 2) ||
+      (input.version !== 1 && input.version !== 2 && input.version !== 3) ||
       typeof input.matchId !== 'string' ||
       !integer(input.revision) ||
       !integer(input.deadlineAt) ||
@@ -119,6 +128,9 @@ export class Match {
         'hiding',
         'loading',
         'search',
+        'settling',
+        'reveal',
+        'complete',
         'abandoned',
       ].includes(String(input.phase)) ||
       !Array.isArray(input.players) ||
@@ -187,6 +199,9 @@ export class Match {
       phase !== 'hiding' &&
       phase !== 'loading' &&
       phase !== 'search' &&
+      phase !== 'settling' &&
+      phase !== 'reveal' &&
+      phase !== 'complete' &&
       phase !== 'abandoned'
     )
       throw new Error('Invalid phase checkpoint');
@@ -194,7 +209,7 @@ export class Match {
     const readyIds = input.readyIds ?? [];
     const searchStartedAt = input.searchStartedAt ?? null;
     if (
-      (input.version === 2 &&
+      (Number(input.version) >= 2 &&
         (input.hiders === undefined ||
           input.readyIds === undefined ||
           input.searchStartedAt === undefined ||
@@ -211,13 +226,27 @@ export class Match {
       !(searchStartedAt === null || integer(searchStartedAt)) ||
       (input.uvMapVersion !== undefined &&
         input.uvMapVersion !== POSE_MAP_VERSION) ||
-      (['hiding', 'loading', 'search'].includes(phase) &&
-        (input.version !== 2 ||
+      ([
+        'hiding',
+        'loading',
+        'search',
+        'settling',
+        'reveal',
+        'complete',
+      ].includes(phase) &&
+        (Number(input.version) < 2 ||
           hiders.length !==
             players.filter((p) => p.role === 'hider').length)) ||
       new Set(hiders.map((h) => h.playerId)).size !== hiders.length ||
       new Set(hiders.map((h) => h.z)).size !== hiders.length ||
-      (['hiding', 'loading', 'search'].includes(phase) &&
+      ([
+        'hiding',
+        'loading',
+        'search',
+        'settling',
+        'reveal',
+        'complete',
+      ].includes(phase) &&
         (!input.locked || pictures.length !== 4)) ||
       (phase === 'search' &&
         (searchStartedAt === null ||
@@ -228,6 +257,32 @@ export class Match {
       )
     )
       throw new Error('Invalid Hiding checkpoint');
+    const winner = input.winner ?? null;
+    const endedAt = input.endedAt ?? null;
+    const historyRecorded = input.historyRecorded ?? false;
+    const finished = phase === 'reveal' || phase === 'complete';
+    if (
+      (input.version === 3 &&
+        (input.winner === undefined ||
+          input.endedAt === undefined ||
+          input.historyRecorded === undefined)) ||
+      (input.version !== 3 &&
+        ['settling', 'reveal', 'complete'].includes(phase)) ||
+      (winner !== null && winner !== 'hiders' && winner !== 'seekers') ||
+      !(endedAt === null || integer(endedAt)) ||
+      typeof historyRecorded !== 'boolean' ||
+      (finished
+        ? winner !== 'hiders' || endedAt === null
+        : winner !== null || endedAt !== null || historyRecorded) ||
+      (['settling', 'reveal', 'complete'].includes(phase) &&
+        searchStartedAt === null) ||
+      (phase === 'settling' &&
+        input.deadlineAt !== Number(searchStartedAt) + 120_150) ||
+      (finished &&
+        (endedAt !== Number(searchStartedAt) + 120_150 ||
+          input.deadlineAt !== endedAt + 10_000))
+    )
+      throw new Error('Invalid outcome checkpoint');
     for (const hider of hiders) {
       const selected = pictures.find((p) => p.slot === hider.slot);
       const picture = catalogue.find((p) => p.id === selected?.presetId);
@@ -254,7 +309,10 @@ export class Match {
     }
     return new Match(
       {
-        version: 2,
+        version: 3,
+        winner,
+        endedAt,
+        historyRecorded,
         hiders,
         readyIds: [...readyIds] as string[],
         searchStartedAt,
@@ -428,6 +486,22 @@ export class Match {
           else this.abandon(dueAt);
           break;
         case 'search':
+          this.state.phase = 'settling';
+          this.state.deadlineAt = dueAt + 150;
+          this.state.revision++;
+          break;
+        case 'settling':
+          this.state.phase = 'reveal';
+          this.state.winner = 'hiders';
+          this.state.endedAt = dueAt;
+          this.state.deadlineAt = dueAt + 10_000;
+          this.state.revision++;
+          break;
+        case 'reveal':
+          this.state.phase = 'complete';
+          this.state.revision++;
+          break;
+        case 'complete':
         case 'abandoned':
           return;
         default: {
@@ -439,7 +513,7 @@ export class Match {
   }
 
   nextDeadline(): number | null {
-    if (this.state.phase === 'search' || this.state.phase === 'abandoned')
+    if (this.state.phase === 'complete' || this.state.phase === 'abandoned')
       return null;
     return this.state.pickerUntil === null
       ? this.state.deadlineAt
@@ -449,17 +523,22 @@ export class Match {
   viewFor(playerId: string) {
     const member = this.member(playerId);
     const preview =
-      ['hiding', 'loading', 'search'].includes(this.state.phase) ||
+      ['hiding', 'loading', 'search', 'settling', 'reveal'].includes(
+        this.state.phase,
+      ) ||
       (playerId === this.state.pickerId && this.state.phase === 'selection');
     return {
       phase: this.state.phase,
       uvMapVersion: this.state.uvMapVersion,
       searchStartedAt: this.state.searchStartedAt,
       readyIds: [...this.state.readyIds],
+      winner: this.state.winner,
       hiders:
-        member.role === 'hider' ||
-        (this.state.phase === 'search' &&
-          this.state.readyIds.includes(playerId))
+        this.state.phase !== 'complete' &&
+        (member.role === 'hider' ||
+          this.state.phase === 'reveal' ||
+          (['search', 'settling'].includes(this.state.phase) &&
+            this.state.readyIds.includes(playerId)))
           ? this.state.hiders.map((hider) => ({
               ...hider,
               strokes: [] as never[],
@@ -470,7 +549,8 @@ export class Match {
         role,
       })),
       pickerId: this.state.pickerId,
-      deadlineAt: this.state.deadlineAt,
+      deadlineAt:
+        this.state.phase === 'complete' ? null : this.state.deadlineAt,
       pictures: preview
         ? this.state.pictures.map(({ slot }) => this.picture(slot))
         : [],
@@ -488,6 +568,12 @@ export class Match {
       pictures: this.state.pictures.map((picture) => ({ ...picture })),
       catalogue: this.state.catalogue.map((preset) => ({ ...preset })),
     };
+  }
+  recordHistory(): Assignment[] {
+    if (this.state.winner === null || this.state.historyRecorded) return [];
+    this.state.historyRecorded = true;
+    this.state.revision++;
+    return this.state.players.map(({ playerId, role }) => ({ playerId, role }));
   }
   private member(playerId: string) {
     const player = this.state.players.find(

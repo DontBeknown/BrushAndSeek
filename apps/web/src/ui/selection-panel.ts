@@ -115,7 +115,8 @@ export class SelectionPanel {
   private render(state: ClientState): void {
     this.state = state;
     const { room, view } = state;
-    this.root.hidden = room === null;
+    this.root.hidden =
+      room === null || ['settling', 'reveal', 'complete'].includes(room.phase);
     if (!room) {
       this.previousPhase = '';
       this.previousMatch = null;

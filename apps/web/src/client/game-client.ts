@@ -81,7 +81,9 @@ export class GameClient {
     const view = this.store.current.view;
     if (
       !view ||
-      !['hiding', 'loading', 'search'].includes(view.room.phase) ||
+      !['hiding', 'loading', 'search', 'settling', 'reveal'].includes(
+        view.room.phase,
+      ) ||
       view.pictures.length !== 4
     ) {
       this.clearBackgrounds();
@@ -120,7 +122,11 @@ export class GameClient {
         );
         if (
           seeker &&
-          !view.readyIds.includes(view.room.selfId) &&
+          this.store.current.view?.room.matchId === view.room.matchId &&
+          ['hiding', 'loading', 'search'].includes(
+            this.store.current.view.room.phase,
+          ) &&
+          !this.store.current.view.readyIds.includes(view.room.selfId) &&
           view.room.matchId
         ) {
           this.readinessId = crypto.randomUUID();
@@ -161,6 +167,26 @@ export class GameClient {
       id: crypto.randomUUID(),
       matchId: null,
       data: { expectedRevision: this.store.current.room?.revision ?? 0 },
+    });
+  }
+  rematch(): Promise<boolean> {
+    const room = this.store.current.room;
+    if (!room?.matchId) return Promise.resolve(false);
+    return this.sendControl({
+      type: 'match.rematch',
+      id: crypto.randomUUID(),
+      matchId: room.matchId,
+      data: { expectedRevision: room.revision },
+    });
+  }
+  returnToLobby(): Promise<boolean> {
+    const room = this.store.current.room;
+    if (!room?.matchId) return Promise.resolve(false);
+    return this.sendControl({
+      type: 'lobby.return',
+      id: crypto.randomUUID(),
+      matchId: room.matchId,
+      data: {},
     });
   }
   appointPicker(playerId: string): Promise<boolean> {
@@ -243,6 +269,7 @@ export class GameClient {
         switch (event.type) {
           case 'state.snapshot':
           case 'match.started':
+          case 'match.ended':
           case 'phase.changed':
             if (
               event.data.room.roomId !== roomId ||

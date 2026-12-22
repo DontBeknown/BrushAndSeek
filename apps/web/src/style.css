@@ -1,5 +1,12 @@
 @import url('/fonts.css');
 
+@font-face {
+  font-family: Caveat;
+  src: url('/fonts/caveat.ttf');
+  font-weight: 400 700;
+  font-display: swap;
+}
+
 :root {
   font-family: 'Nunito', system-ui, sans-serif;
   color: #293b35;
@@ -608,4 +615,87 @@ footer {
   padding: 2rem;
   background: #ece4d7;
   border-radius: 1rem;
+}
+
+body.finishing {
+  background: #142e39 url('/sketchbook/stillwater.png') center / cover fixed;
+  color: #193e46;
+}
+.finishing header,
+.finishing footer,
+.finishing #lobby > :not(#gameplay-panel) {
+  display: none;
+}
+.finishing #app {
+  min-height: 100svh;
+  display: grid;
+  align-content: center;
+  padding: 24px 12px;
+}
+.finishing #lobby {
+  width: min(800px, 100%);
+  margin: auto;
+  background: none;
+  border: 0;
+  padding: 0;
+  box-shadow: none;
+}
+.result-sheet {
+  background: url('/sketchbook/watercolor.png') center / 100% 100% no-repeat;
+  padding: 48px 40px 90px;
+  text-align: center;
+  filter: drop-shadow(1px 9px 18px #092e3966);
+}
+.result-sheet h2 {
+  font:
+    700 clamp(38px, 6svh, 50px) / 1 Caveat,
+    cursive;
+  color: #964129;
+  margin: 0 0 12px;
+}
+.result-sheet h2:focus {
+  outline: none;
+}
+.finishing #lobby:has([data-results]:not([hidden])) {
+  max-width: 560px;
+}
+.result-sheet .primary {
+  background: #245355;
+  mask: url('/sketchbook/stroke.svg') center / 100% 100%;
+  border: 0;
+  color: #fff6df;
+  font:
+    700 29px / 1.1 Caveat,
+    cursive;
+  min-width: 200px;
+}
+.result-sheet .primary:focus-visible {
+  mask: none;
+}
+.result-sheet .secondary {
+  background: transparent;
+  border: 0;
+  color: #245355;
+}
+.result-sheet [data-host-results] {
+  display: grid;
+  justify-content: center;
+  gap: 10px;
+}
+.result-emblem {
+  color: #964129;
+  background: #f4d8af;
+  border-radius: 46% 54% 44% 55%;
+  width: 64px;
+  height: 64px;
+  margin: 0 auto 16px;
+  font-size: 46px;
+  line-height: 64px;
+  display: grid;
+  place-items: center;
+}
+@media (max-width: 600px) {
+  .result-sheet {
+    padding: 36px 18px 72px;
+  }
 }
