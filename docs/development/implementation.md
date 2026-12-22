@@ -8,6 +8,17 @@ Tickets **01 Guest Lobby**, **02 Session safety**, **03 Preset selection** and *
 
 Use the [glossary](../game/context.md) in code and reviews. Follow the [game rules](../game/game-design.md), [mechanics](../game/game-mechanics.md) and [phase transitions](../game/state-machine.md) for behavior. Keep the [wire contract](../architecture/api-design.md) and its examples in sync with changes. Record changes to accepted decisions in [ADRs](../adr/).
 
+### Use the existing mockup UI
+
+Use the [Sketchbook mockup](../../mockup/index.html) and its [guide](../../mockup/README.md) as the visual baseline for every ticket that changes the browser UI. Implement the existing design in `apps/web`: reuse its artwork, bundled fonts, colors, typography, layouts, controls, feedback and desktop/touch adaptations. Adapt its HTML, CSS and assets where practical. Do not create a replacement UI or introduce a new visual style as part of a gameplay ticket.
+
+- Before changing a screen, inspect its matching mockup scene and the guide's previews. Carry the design through home, Lobby, role draw, picture selection, waiting, Hider and Seeker play, Reveal, results and interruption states as each ticket implements them.
+- Connect those views to GameClient and authorized server state. Keep HTML/CSS menus and HUD with Phaser gameplay as specified in the [client architecture](../architecture/client-architecture.md). The mockup's simulated players, scene menu, role choice and Skip ahead are review tools; its local clocks and approximate gameplay are not production rules.
+- For a state missing from the mockup, extend the same visual language and record the addition. Flag conflicts with accepted behavior before implementing the affected interaction. In particular, the mockup proposes painting directly on the silhouette with zoom, while the client specification requires a separate enlarged painting panel. Resolve and document that choice before wiring ticket 08; preserve the mockup's visual design around it. Record any change to an accepted decision in an ADR and update the affected specs together.
+- Compare each implemented screen with the matching mockup on desktop and touch layouts, including both required team sizes where relevant. Record the reference scene, viewport and screenshots or other comparison evidence in the ticket run record. Explain any necessary deviation.
+
+Tickets 01–04 being locally implemented does not establish visual parity. Compare their existing screens against the mockup when updating them and record any remaining UI gaps explicitly.
+
 ### Folder structure
 
 Use the [proposed repository tree](project-structure.md#proposed-repository) and [dependency rules](project-structure.md#dependency-rules) for source, tests and generated files. Maintain the tree there. The first ticket establishes only the workspaces and tooling it exercises. Add the rest with their first use.
@@ -95,6 +106,7 @@ Numbers identify tickets. **Blocked by** lists only direct prerequisites. Start 
 
 ## Definition of done
 
+- [ ] For browser UI changes, reuse the [existing mockup UI](#use-the-existing-mockup-ui), compare the affected screens on desktop and touch, and record the reference scenes, evidence and any deviations. Resolve affected interaction conflicts before wiring controls.
 - [ ] Exercise the same module interface as production callers. Keep ordering rules private and explain what varies at each new seam.
 - [ ] Demonstrate the row’s outcome and a rejected or interrupted case. Check both the visible result and the authoritative state, including what other players receive.
 - [ ] Run lint, type checking, build and applicable [suites](../operations/test-plan.md#how-to-run-the-suites) once scaffolded. Use seeded draws, controlled time and isolated browser sessions. Test timed boundaries one millisecond before, at and after expiry.
