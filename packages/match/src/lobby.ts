@@ -1,6 +1,7 @@
 import { Match } from './selection-match';
 import type { MatchCheckpoint, Preset, MatchPhase } from './selection-match';
 import { RuleError as LobbyError } from './rule-error';
+import type { Guess, GuessTiming } from './guesses';
 export { RuleError as LobbyError } from './rule-error';
 export type LobbySeat = { playerId: string; displayName: string };
 type RetainedSeat = LobbySeat & {
@@ -270,13 +271,7 @@ export class Lobby {
       if (this.currentMatch) {
         const revision = this.currentMatch.revision;
         this.currentMatch.advanceTo(dueAt);
-        for (const assignment of this.currentMatch.recordHistory()) {
-          const player = this.requireSeat(assignment.playerId);
-          player.completedMatches = (player.completedMatches ?? 0) + 1;
-          player.matchesAsSeeker =
-            (player.matchesAsSeeker ?? 0) +
-            (assignment.role === 'seeker' ? 1 : 0);
-        }
+        this.recordHistory();
         if (revision !== this.currentMatch.revision) this.state.revision++;
         if (this.currentMatch.phase === 'abandoned') {
           this.currentMatch = null;
@@ -525,6 +520,32 @@ export class Lobby {
     if (!this.currentMatch) throw new LobbyError('STALE_MATCH');
     if (this.currentMatch.ready(actor, at)) this.state.revision++;
   }
+  viewPicture(actor: string, slot: number, at: number): void {
+    this.advanceTo(at);
+    const match = this.requireMatch(),
+      revision = match.revision;
+    match.viewPicture(actor, slot, at);
+    if (match.revision !== revision) this.state.revision++;
+  }
+  guess(actor: string, guess: Guess, timing: GuessTiming, receiptAt: number) {
+    this.advanceTo(receiptAt);
+    const match = this.requireMatch(),
+      revision = match.revision;
+    try {
+      return match.guess(actor, guess, timing, receiptAt);
+    } finally {
+      this.recordHistory();
+      if (match.revision !== revision) this.state.revision++;
+    }
+  }
+  private recordHistory(): void {
+    for (const assignment of this.currentMatch?.recordHistory() ?? []) {
+      const player = this.requireSeat(assignment.playerId);
+      player.completedMatches = (player.completedMatches ?? 0) + 1;
+      player.matchesAsSeeker =
+        (player.matchesAsSeeker ?? 0) + (assignment.role === 'seeker' ? 1 : 0);
+    }
+  }
   matchViewFor(playerId: string) {
     const room = this.viewFor(playerId);
     const match = this.currentMatch?.viewFor(playerId);
@@ -539,9 +560,13 @@ export class Lobby {
       uvMapVersion: match?.uvMapVersion ?? null,
       graceUntil: null,
       readyIds: match?.readyIds ?? [],
-      caughtIds: [],
+      caughtIds: match?.caughtIds ?? [],
       hiders: match?.hiders ?? [],
-      self: { nextSeq: null, viewedSlot: null, cooldownUntil: null },
+      self: {
+        nextSeq: null,
+        viewedSlot: match?.self.viewedSlot ?? null,
+        cooldownUntil: match?.self.cooldownUntil ?? null,
+      },
       winner: match?.winner ?? null,
     };
   }

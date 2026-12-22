@@ -8,7 +8,9 @@ export type RuleCode =
   | 'WRONG_PHASE'
   | 'ROSTER_NOT_READY'
   | 'STALE_REVISION'
-  | 'STALE_MATCH';
+  | 'STALE_MATCH'
+  | 'COOLDOWN'
+  | 'TOO_LATE';
 export class RuleError extends Error {
   constructor(public readonly code: RuleCode) {
     super(code);

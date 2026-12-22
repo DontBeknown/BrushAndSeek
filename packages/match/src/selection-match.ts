@@ -9,6 +9,8 @@ import type { Hider } from './hiding-placement';
 import { drawRoles, randomUnit } from './role-draw';
 import type { Assignment, RolePlayer } from './role-draw';
 import { RuleError } from './rule-error';
+import { findHit } from './guesses';
+import type { Guess, GuessTiming, GuessResult } from './guesses';
 
 export type Preset = {
   id: string;
@@ -36,7 +38,13 @@ export type MatchPhase =
   | 'complete'
   | 'abandoned';
 export type MatchCheckpoint = {
-  version: 3;
+  version: 4;
+  caughtIds: string[];
+  seekerStates: Array<{
+    playerId: string;
+    viewedSlot: number;
+    cooldownUntil: number | null;
+  }>;
   winner: 'hiders' | 'seekers' | null;
   endedAt: number | null;
   historyRecorded: boolean;
@@ -88,7 +96,15 @@ export class Match {
         : null;
     return new Match(
       {
-        version: 3,
+        version: 4,
+        caughtIds: [],
+        seekerStates: assignments
+          .filter((p) => p.role === 'seeker')
+          .map((p) => ({
+            playerId: p.playerId,
+            viewedSlot: 1,
+            cooldownUntil: null,
+          })),
         winner: null,
         endedAt: null,
         historyRecorded: false,
@@ -114,7 +130,10 @@ export class Match {
   static restore(input: unknown, random: () => number): Match {
     if (
       !record(input) ||
-      (input.version !== 1 && input.version !== 2 && input.version !== 3) ||
+      (input.version !== 1 &&
+        input.version !== 2 &&
+        input.version !== 3 &&
+        input.version !== 4) ||
       typeof input.matchId !== 'string' ||
       !integer(input.revision) ||
       !integer(input.deadlineAt) ||
@@ -262,27 +281,85 @@ export class Match {
     const historyRecorded = input.historyRecorded ?? false;
     const finished = phase === 'reveal' || phase === 'complete';
     if (
-      (input.version === 3 &&
+      (Number(input.version) >= 3 &&
         (input.winner === undefined ||
           input.endedAt === undefined ||
           input.historyRecorded === undefined)) ||
-      (input.version !== 3 &&
+      (Number(input.version) < 3 &&
         ['settling', 'reveal', 'complete'].includes(phase)) ||
       (winner !== null && winner !== 'hiders' && winner !== 'seekers') ||
       !(endedAt === null || integer(endedAt)) ||
       typeof historyRecorded !== 'boolean' ||
       (finished
-        ? winner !== 'hiders' || endedAt === null
+        ? winner === null || endedAt === null
         : winner !== null || endedAt !== null || historyRecorded) ||
       (['settling', 'reveal', 'complete'].includes(phase) &&
         searchStartedAt === null) ||
       (phase === 'settling' &&
         input.deadlineAt !== Number(searchStartedAt) + 120_150) ||
       (finished &&
+        winner === 'hiders' &&
         (endedAt !== Number(searchStartedAt) + 120_150 ||
           input.deadlineAt !== endedAt + 10_000))
     )
       throw new Error('Invalid outcome checkpoint');
+    const caughtIds = input.caughtIds ?? [];
+    const seekerStates =
+      input.seekerStates ??
+      players
+        .filter((p) => p.role === 'seeker')
+        .map((p) => ({
+          playerId: p.playerId,
+          viewedSlot: 1,
+          cooldownUntil: null,
+        }));
+    if (
+      (input.version === 4 &&
+        (!Array.isArray(input.caughtIds) ||
+          !Array.isArray(input.seekerStates))) ||
+      !Array.isArray(caughtIds) ||
+      new Set(caughtIds).size !== caughtIds.length ||
+      !caughtIds.every(
+        (id: unknown) =>
+          typeof id === 'string' && hiders.some((h) => h.playerId === id),
+      ) ||
+      !Array.isArray(seekerStates)
+    )
+      throw new Error('Invalid catch checkpoint');
+    const parsedSeekers = seekerStates.map((s: unknown) => {
+      if (
+        !record(s) ||
+        typeof s.playerId !== 'string' ||
+        !players.some(
+          (p) => p.playerId === s.playerId && p.role === 'seeker',
+        ) ||
+        !integer(s.viewedSlot) ||
+        s.viewedSlot < 1 ||
+        s.viewedSlot > 4 ||
+        !(s.cooldownUntil === null || integer(s.cooldownUntil))
+      )
+        throw new Error('Invalid Seeker checkpoint');
+      return {
+        playerId: s.playerId,
+        viewedSlot: s.viewedSlot,
+        cooldownUntil: s.cooldownUntil,
+      };
+    });
+    if (
+      new Set(parsedSeekers.map((s) => s.playerId)).size !==
+        parsedSeekers.length ||
+      parsedSeekers.length !==
+        players.filter((p) => p.role === 'seeker').length ||
+      (winner === 'seekers' &&
+        (phase !== 'complete' ||
+          caughtIds.length !== hiders.length ||
+          endedAt === null ||
+          endedAt < Number(searchStartedAt) ||
+          endedAt > Number(searchStartedAt) + 120_150 ||
+          input.deadlineAt !== endedAt)) ||
+      (winner === 'hiders' && caughtIds.length === hiders.length)
+    )
+      throw new Error('Invalid Seeker outcome');
     for (const hider of hiders) {
       const selected = pictures.find((p) => p.slot === hider.slot);
       const picture = catalogue.find((p) => p.id === selected?.presetId);
@@ -309,7 +386,9 @@ export class Match {
     }
     return new Match(
       {
-        version: 3,
+        version: 4,
+        caughtIds: [...caughtIds] as string[],
+        seekerStates: parsedSeekers,
         winner,
         endedAt,
         historyRecorded,
@@ -493,8 +572,8 @@ export class Match {
         case 'settling':
           this.state.phase = 'reveal';
           this.state.winner = 'hiders';
-          this.state.endedAt = dueAt;
-          this.state.deadlineAt = dueAt + 10_000;
+          this.state.endedAt = this.state.deadlineAt;
+          this.state.deadlineAt += 10_000;
           this.state.revision++;
           break;
         case 'reveal':
@@ -515,6 +594,8 @@ export class Match {
   nextDeadline(): number | null {
     if (this.state.phase === 'complete' || this.state.phase === 'abandoned')
       return null;
+    // Closing at the next millisecond preserves every receipt through D + 150.
+    if (this.state.phase === 'settling') return this.state.deadlineAt + 1;
     return this.state.pickerUntil === null
       ? this.state.deadlineAt
       : Math.min(this.state.deadlineAt, this.state.pickerUntil);
@@ -533,16 +614,31 @@ export class Match {
       searchStartedAt: this.state.searchStartedAt,
       readyIds: [...this.state.readyIds],
       winner: this.state.winner,
+      caughtIds:
+        member.role === 'hider' ||
+        ['reveal', 'complete'].includes(this.state.phase) ||
+        (['search', 'settling'].includes(this.state.phase) &&
+          this.state.readyIds.includes(playerId))
+          ? [...this.state.caughtIds]
+          : [],
+      self: {
+        viewedSlot:
+          member.role === 'seeker' ? this.seeker(playerId).viewedSlot : null,
+        cooldownUntil:
+          member.role === 'seeker' ? this.seeker(playerId).cooldownUntil : null,
+      },
       hiders:
         this.state.phase !== 'complete' &&
         (member.role === 'hider' ||
           this.state.phase === 'reveal' ||
           (['search', 'settling'].includes(this.state.phase) &&
             this.state.readyIds.includes(playerId)))
-          ? this.state.hiders.map((hider) => ({
-              ...hider,
-              strokes: [] as never[],
-            }))
+          ? this.state.hiders
+              .filter((h) => !this.state.caughtIds.includes(h.playerId))
+              .map((hider) => ({
+                ...hider,
+                strokes: [] as never[],
+              }))
           : [],
       assignments: this.state.players.map(({ playerId: id, role }) => ({
         playerId: id,
@@ -562,6 +658,8 @@ export class Match {
   checkpoint(): MatchCheckpoint {
     return {
       ...this.state,
+      caughtIds: [...this.state.caughtIds],
+      seekerStates: this.state.seekerStates.map((s) => ({ ...s })),
       hiders: this.state.hiders.map((hider) => ({ ...hider, strokes: [] })),
       readyIds: [...this.state.readyIds],
       players: this.state.players.map((player) => ({ ...player })),
@@ -574,6 +672,104 @@ export class Match {
     this.state.historyRecorded = true;
     this.state.revision++;
     return this.state.players.map(({ playerId, role }) => ({ playerId, role }));
+  }
+  private seeker(playerId: string) {
+    const seeker = this.state.seekerStates.find((s) => s.playerId === playerId);
+    if (!seeker) throw new RuleError('FORBIDDEN');
+    return seeker;
+  }
+  viewPicture(actor: string, slot: number, at: number): void {
+    this.advanceTo(at);
+    if (this.state.phase !== 'search') throw new RuleError('WRONG_PHASE');
+    this.requireReadySeeker(actor);
+    if (!integer(slot) || slot < 1 || slot > 4)
+      throw new RuleError('INVALID_INPUT');
+    const seeker = this.seeker(actor);
+    if (seeker.viewedSlot !== slot) {
+      seeker.viewedSlot = slot;
+      this.state.revision++;
+    }
+  }
+  private requireReadySeeker(actor: string): void {
+    const member = this.member(actor);
+    if (
+      member.role !== 'seeker' ||
+      !member.connected ||
+      !this.state.readyIds.includes(actor)
+    )
+      throw new RuleError('FORBIDDEN');
+  }
+  guess(
+    actor: string,
+    guess: Guess,
+    timing: GuessTiming,
+    receiptAt: number,
+  ): GuessResult {
+    this.advanceTo(receiptAt);
+    if (
+      !Number.isFinite(timing.tapAt) ||
+      !Number.isFinite(timing.sceneAt) ||
+      timing.tapAt < 0
+    )
+      throw new RuleError('INVALID_INPUT');
+    const endAt = Number(this.state.searchStartedAt) + 120_000;
+    this.requireReadySeeker(actor);
+    if (
+      this.state.searchStartedAt !== null &&
+      (receiptAt > endAt + 150 ||
+        timing.tapAt >= endAt ||
+        timing.sceneAt < receiptAt - 150 ||
+        timing.sceneAt > receiptAt ||
+        timing.sceneAt < this.state.searchStartedAt ||
+        timing.tapAt > receiptAt)
+    )
+      throw new RuleError('TOO_LATE');
+    if (!['search', 'settling'].includes(this.state.phase))
+      throw new RuleError('WRONG_PHASE');
+    const seeker = this.seeker(actor);
+    if (
+      !Number.isInteger(guess.slot) ||
+      guess.slot !== seeker.viewedSlot ||
+      !Number.isFinite(guess.x) ||
+      !Number.isFinite(guess.y) ||
+      guess.x < 0 ||
+      guess.x > 1 ||
+      guess.y < 0 ||
+      guess.y > 1 ||
+      (guess.touch &&
+        (!Number.isFinite(guess.touch.displayShortCssPx) ||
+          guess.touch.displayShortCssPx <= 0))
+    )
+      throw new RuleError('INVALID_INPUT');
+    if (seeker.cooldownUntil !== null && receiptAt < seeker.cooldownUntil)
+      throw new RuleError('COOLDOWN');
+    const picture = this.picture(guess.slot);
+    const hit = findHit(
+      this.state.hiders.filter(
+        (h) => !this.state.caughtIds.includes(h.playerId),
+      ),
+      guess,
+      picture.width,
+      picture.height,
+    );
+    if (!hit) {
+      seeker.cooldownUntil = receiptAt + 1000;
+      this.state.revision++;
+      return {
+        outcome: 'miss',
+        caughtId: null,
+        cooldownUntil: seeker.cooldownUntil,
+      };
+    }
+    this.state.caughtIds.push(hit.playerId);
+    this.state.revision++;
+    if (this.state.caughtIds.length === this.state.hiders.length) {
+      this.state.phase = 'complete';
+      this.state.winner = 'seekers';
+      this.state.endedAt = receiptAt;
+      this.state.deadlineAt = receiptAt;
+    }
+    return { outcome: 'find', caughtId: hit.playerId, cooldownUntil: null };
   }
   private member(playerId: string) {
     const player = this.state.players.find(

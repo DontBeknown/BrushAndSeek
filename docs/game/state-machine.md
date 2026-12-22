@@ -87,6 +87,8 @@ For an incoming action or connection event stamped at server receipt time T, res
 
 Final guesses have one inclusive receipt boundary. Freeze Search at D and reject taps estimated at or after D. Process eligible pending guesses received through D + 150 ms, including that exact instant, before closing settlement. A receipt at D + 151 ms cannot change the result.
 
+With millisecond timestamps the closing alarm runs at D + 151, so it cannot race ahead of another receipt stamped D + 150. The logical Hider outcome time remains D + 150 and its Reveal still ends at D + 10150. Match handles a guess and its receipt in one operation; RoomObject does not advance the match first. A final find completes immediately and has no Reveal deadline.
+
 ### Hider controls during a Search switch
 
 Starting a transition preserves draw order. Completing a pose change or arriving in the destination picture brings the Hider to the front. A cancelled transition has no effect on draw order.

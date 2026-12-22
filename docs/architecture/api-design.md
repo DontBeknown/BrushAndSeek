@@ -116,7 +116,8 @@ Connect to `wss://<host>/api/v1/rooms/K7PD/socket`. Wait for the first snapshot 
 | `seeker.view` | `{slot}` | Ready Seeker in Search. Changes only that player's view for taps and cues. Default slot 1. |
 | `seeker.guess` | `{slot, x, y, touch?}` | Ready Seeker. For touchscreen taps include `touch: {displayShortCssPx}`. Omit for exact-only guesses. |
 | `state.sync` | `{}` | Any connected member. Return a fresh authorized snapshot even if the supplied match ID is stale. |
-| `clock.ping` | `{}` | Any member. Measure round-trip time using the matching pong. |
+| `clock.ping` | `{}` | Any member. Measure round-trip time using the matching pong. The server also issues an opaque timing challenge. |
+| `clock.observed` | `{probeId}` | Echo the current `clock.pong` challenge immediately on the same socket. This supplies no client timestamp and never refreshes idle expiry. |
 | `session.stay` | `{}` | Explicit Stay Connected click on the current authenticated socket. Use current match ID or null in Lobby. Accept only during the idle warning while the idle deadline is earlier than the absolute deadline. Check expiry first. Deduplicate by action ID. Reply with updated `session.status` instead of an ack. |
 
 ### Server events
@@ -137,7 +138,7 @@ Connect to `wss://<host>/api/v1/rooms/K7PD/socket`. Wait for the first snapshot 
 | `sound.cue` | `{slot, sources}` for each ready Seeker. Sample unfound Hiders' horizontal positions [after due switches and before same-time view changes](../game/state-machine.md#switches-and-sound-cues). |
 | `match.ended` | Replacement View containing the committed winner and either Reveal or the completed phase. Emit once per match. |
 | `action.ack` | Direct `{seq?}` for accepted commands without another direct reply. Include seq for Hider batches. |
-| `clock.pong` | Direct `{}`. Read `serverAt` from the envelope. |
+| `clock.pong` | Direct `{probeId?}`. Read `serverAt` from the envelope and echo a present probe with `clock.observed`. The field is optional for older fixtures. |
 | `session.status` | Private `{idleExpiresAt, absoluteExpiresAt}` in server milliseconds. Use `replyTo` for a direct response. No room revision change. Ignore older statuses from superseded sockets or retries. |
 | `error` | Direct Error object. Rejected actions have no gameplay effect. |
 
@@ -165,7 +166,7 @@ Apply visibility to snapshots **and** outgoing events. Hiders receive the scene 
 
 ### Timed finish and rematch examples (ticket 05)
 
-For Search ending at D, the preset-only implementation enters `settling` at D with `deadlineAt = D + 150`. Eligible Seekers keep the frozen scene; unready Seekers still receive no Hiders. At D + 150, commit the Hider result, role-history increments and Reveal checkpoint in one SQLite transaction before sending `match.ended`. Reveal releases the frozen survivors to all members, including reconnecting and unready Seekers, until D + 10150. Reveal expiry sends `phase.changed` to `complete` with the same winner, empty Hiders and no picture manifest. Late alarms use the original scheduled times. Guess receipt ordering at the inclusive D + 150 boundary is ticket 06 work; this ticket accepts no guesses.
+For Search ending at D, enter `settling` at D with `deadlineAt = D + 150`. Eligible Seekers keep the frozen scene; unready Seekers still receive no Hiders. Ticket 06 keeps every receipt through D + 150 eligible before closing: with millisecond server timestamps, the closing alarm runs at D + 151. If survivors remain, commit their Hider result, role-history increments and Reveal checkpoint in one SQLite transaction before sending `match.ended`. The logical outcome time remains D + 150 and Reveal ends at D + 10150. Reveal releases frozen survivors to every member, including unready Seekers. Reveal expiry sends only `phase.changed` to `complete` with the same winner, empty Hiders and no picture manifest or deadline. Late alarms use the original scheduled times. A last find instead commits immediate Seeker victory and skips Reveal.
 
 ```json
 {"type":"match.rematch","id":"again-1","matchId":"finished-match","data":{"expectedRevision":42}}
@@ -228,6 +229,14 @@ For a touch guess, `displayShortCssPx` is the shorter side of the displayed pict
 A miss starts a 1000 ms cooldown for that Seeker only. Commit a find before confirmation. On the last find commit the result and role history together, then publish the result once.
 
 At Search deadline D, freeze the scene. Accept only eligible pending guesses received by D + 150 ms with estimated tap time strictly before D. Estimate displayed scene time separately. Never add another 150 ms of rewind. A tap estimated at D fails even when received within the window.
+
+**Ticket 06 timing and stationary scenes.** `clock.pong` includes a fresh opaque `probeId`; respond with `{"type":"clock.observed","id":"echo-1","matchId":"m8","data":{"probeId":"server-probe"}}`. The Worker measures elapsed server time from issuance to the matching echo, consumes the probe once, and retains the last eight valid round trips (0–10000 ms) on that socket generation. A missing, old or duplicate probe supplies no sample. Use half the minimum retained round trip to estimate tap time: `tapAt = receiptAt - halfRttMs`. Without a sample use zero delay. Use `sceneAt = receiptAt - min(150, halfRttMs)` independently; no client timestamp or extra rewind is accepted. Replacement connections start without timing samples. This is a bounded network estimate, not proof of when a human tapped; delaying echoes can distort it, while the receipt cutoff and scene cap remain fixed.
+
+At D + 150 with an observed 302 ms round trip, tap time is D − 1 and the capped scene time is D, so an otherwise valid final hit can count. At D + 151 it cannot. A tap estimate of D fails even inside the receipt window. No state-changing guess is pre-advanced by RoomObject: submit the receipt and server estimates together to Lobby/Match. Session expiry retains its scheduled priority. An accepted find, its reply, catches and any final result/history share the SQLite transaction before publication. Identical retries return the saved `guess.result`; changed payloads return `ID_CONFLICT`, with no repeated catch, cooldown or idle extension. Unknown fields such as `tapAt` in a guess are `INVALID_INPUT`.
+
+Ticket 06 retains the immutable Search placements privately and filters caught players from each recipient's scene. Ready Seekers have an authoritative viewed slot (initially 1) and must guess there; other slots are `INVALID_INPUT`. Reconnect preserves the viewed slot and personal cooldown but clears readiness and timing observations. During Search/settling unready Seekers receive neither Hiders, caught IDs nor `hider.caught`; Reveal/completion use their own permissions. Reject wrong role/readiness, wrong phase, active cooldown and failed timing with `FORBIDDEN`, `WRONG_PHASE`, `COOLDOWN` and `TOO_LATE`; these rejections impose no new cooldown. Movement, interpolation samples, Pose/flip/spin and picture-transit history are added with their owning tickets; ticket 06 never invents moving history.
+
+If an action cannot be committed, publish no decision and close the affected socket with 1011. Reconnect restores committed state; never replay the browser's old guess automatically.
 
 For cues, map each source into screen space. Pan from screen center on touch or the current cursor on desktop. Ignore past cues on reconnect.
 

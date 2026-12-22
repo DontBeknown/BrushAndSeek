@@ -93,6 +93,109 @@ function hidingSnapshot(revision = 1) {
 const decodedImage = () =>
   ({ naturalWidth: 960, naturalHeight: 600 }) as HTMLImageElement;
 
+it('06: sends a view change and guess immediately in socket order, confirms feedback once and discards reconnect input', () => {
+  const transport = new TestTransport(),
+    client = new GameClient(transport, async () => decodedImage());
+  let current: ClientState | undefined;
+  client.subscribe((state) => {
+    current = state;
+  });
+  client.resume('TESTROOM');
+  const base = hidingSnapshot();
+  transport.deliver(0, {
+    ...base,
+    data: {
+      ...base.data,
+      room: { ...base.data.room, phase: 'search' },
+      readyIds: ['p1'],
+      self: { nextSeq: null, viewedSlot: 1, cooldownUntil: null },
+    },
+  });
+  client.viewPicture(2);
+  client.guess(2, 0.4, 0.6, 300);
+  const actions = transport.actions.filter(
+    (a) => a.type === 'seeker.view' || a.type === 'seeker.guess',
+  );
+  expect(actions.map((a) => a.type)).toEqual(['seeker.view', 'seeker.guess']);
+  expect(actions[1]).toMatchObject({
+    data: { slot: 2, x: 0.4, y: 0.6, touch: { displayShortCssPx: 300 } },
+  });
+  const reply = {
+    type: 'guess.result',
+    matchId: 'm1',
+    revision: 2,
+    serverAt: 1000,
+    replyTo: actions[1]!.id,
+    data: { outcome: 'miss', caughtId: null, cooldownUntil: 2000 },
+  };
+  transport.deliver(0, reply);
+  expect(current?.view?.self.cooldownUntil).toBe(2000);
+  const feedback = current?.guessFeedback;
+  transport.deliver(0, reply);
+  expect(current?.guessFeedback).toBe(feedback);
+  client.guess(2, 0.4, 0.6);
+  expect(
+    transport.actions.filter((a) => a.type === 'seeker.guess'),
+  ).toHaveLength(1);
+  client.resume('TESTROOM');
+  transport.deliver(0, reply);
+  expect(current?.guessFeedback).toBeNull();
+  expect(
+    transport.actions.filter((a) => a.type === 'seeker.guess'),
+  ).toHaveLength(1);
+  client.disconnect();
+});
+
+it('06: echoes a server timing challenge without sending a client timestamp', () => {
+  const transport = new TestTransport(),
+    client = new GameClient(transport);
+  client.resume('TESTROOM');
+  transport.deliver(0, snapshot(1));
+  transport.deliver(0, {
+    type: 'clock.pong',
+    matchId: null,
+    revision: 1,
+    serverAt: 1000,
+    data: { probeId: 'server-probe' },
+  });
+  expect(
+    transport.actions.find((a) => a.type === 'clock.observed'),
+  ).toMatchObject({ data: { probeId: 'server-probe' } });
+  client.disconnect();
+});
+it('06: freezes guess input one millisecond before, at and after the local Search deadline', () => {
+  vi.useFakeTimers();
+  const transport = new TestTransport(),
+    client = new GameClient(transport, async () => decodedImage());
+  client.resume('TESTROOM');
+  const base = hidingSnapshot();
+  transport.deliver(0, {
+    ...base,
+    serverAt: 119_999,
+    data: {
+      ...base.data,
+      room: { ...base.data.room, phase: 'search' },
+      deadlineAt: 120_000,
+      readyIds: ['p1'],
+      self: { nextSeq: null, viewedSlot: 1, cooldownUntil: null },
+    },
+  });
+  client.guess(1, 0, 0);
+  expect(
+    transport.actions.filter((a) => a.type === 'seeker.guess'),
+  ).toHaveLength(1);
+  vi.advanceTimersByTime(1);
+  client.guess(1, 0, 0);
+  client.viewPicture(2);
+  vi.advanceTimersByTime(1);
+  client.guess(1, 0, 0);
+  expect(
+    transport.actions.filter((a) => a.type === 'seeker.guess'),
+  ).toHaveLength(1);
+  expect(transport.actions.some((a) => a.type === 'seeker.view')).toBe(false);
+  client.disconnect();
+});
+
 it('05: delayed background decoding after victory cannot send readiness; completion clears pictures', async () => {
   const transport = new TestTransport();
   const pending: Array<(image: HTMLImageElement) => void> = [];

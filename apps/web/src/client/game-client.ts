@@ -33,6 +33,21 @@ export type ClientState = {
   confirmationPending: boolean;
   view: View | null;
   controlPending: boolean;
+  guessFeedback?: {
+    id: string;
+    outcome: 'find' | 'miss';
+    at: number;
+    slot: number;
+    x: number;
+    y: number;
+  } | null;
+  catchFeedback?: {
+    id: string;
+    at: number;
+    slot: number;
+    x: number;
+    y: number;
+  } | null;
 };
 export type BackgroundDecoder = (url: string) => Promise<HTMLImageElement>;
 const decodeBackground: BackgroundDecoder = async (url) => {
@@ -42,6 +57,12 @@ const decodeBackground: BackgroundDecoder = async (url) => {
   return image;
 };
 export class GameClient {
+  private readonly guesses = new Map<
+    string,
+    { slot: number; x: number; y: number }
+  >();
+  private pendingView: number | null = null;
+  private installedMatchId: string | null = null;
   private backgroundKey = '';
   private backgroundToken = 0;
   private readonly backgrounds = new Map<number, HTMLImageElement>();
@@ -189,6 +210,58 @@ export class GameClient {
       data: {},
     });
   }
+  viewPicture(slot: number): void {
+    const room = this.store.current.room;
+    const view = this.store.current.view;
+    if (
+      this.store.current.connection !== 'connected' ||
+      !room?.matchId ||
+      room.phase !== 'search' ||
+      !view?.readyIds.includes(room.selfId) ||
+      (view.deadlineAt !== null && this.serverNow() >= view.deadlineAt)
+    )
+      return;
+    this.pendingView = slot;
+    this.store.update({
+      view: { ...view, self: { ...view.self, viewedSlot: slot } },
+    });
+    this.socket?.send({
+      type: 'seeker.view',
+      id: crypto.randomUUID(),
+      matchId: room.matchId,
+      data: { slot },
+    });
+  }
+  guess(slot: number, x: number, y: number, displayShortCssPx?: number): void {
+    const { room, view, connection } = this.store.current;
+    if (
+      connection !== 'connected' ||
+      room?.phase !== 'search' ||
+      !room.matchId ||
+      !view?.readyIds.includes(room.selfId) ||
+      (view.deadlineAt !== null && this.serverNow() >= view.deadlineAt) ||
+      (view.self.cooldownUntil ?? 0) > this.serverNow() ||
+      (view.self.viewedSlot !== slot && this.pendingView !== slot)
+    )
+      return;
+    const id = crypto.randomUUID();
+    if (this.guesses.size >= 32)
+      this.guesses.delete(this.guesses.keys().next().value!);
+    this.guesses.set(id, { slot, x, y });
+    this.socket?.send({
+      type: 'seeker.guess',
+      id,
+      matchId: room.matchId,
+      data: {
+        slot,
+        x,
+        y,
+        ...(displayShortCssPx === undefined
+          ? {}
+          : { touch: { displayShortCssPx } }),
+      },
+    });
+  }
   appointPicker(playerId: string): Promise<boolean> {
     return this.sendControl({
       type: 'pictures.appoint',
@@ -277,6 +350,14 @@ export class GameClient {
             )
               return;
             this.revision = event.revision;
+            if (this.installedMatchId !== event.matchId) {
+              this.guesses.clear();
+              this.pendingView = null;
+              this.store.update({ guessFeedback: null, catchFeedback: null });
+            }
+            this.installedMatchId = event.matchId;
+            if (event.data.self.viewedSlot === this.pendingView)
+              this.pendingView = null;
             this.attempt = 0;
             this.clockReference = {
               serverAt: event.serverAt,
@@ -326,7 +407,44 @@ export class GameClient {
             if (event.replyTo === this.readinessId) this.readinessId = null;
             if (event.replyTo) this.finishControl(event.replyTo, true);
             break;
+          case 'guess.result': {
+            const point = event.replyTo && this.guesses.get(event.replyTo);
+            if (!point || event.matchId !== this.store.current.room?.matchId)
+              break;
+            this.guesses.delete(event.replyTo!);
+            this.store.update({
+              guessFeedback: {
+                ...point,
+                id: event.replyTo!,
+                outcome: event.data.outcome,
+                at: event.serverAt,
+              },
+              view: this.store.current.view
+                ? {
+                    ...this.store.current.view,
+                    self: {
+                      ...this.store.current.view.self,
+                      cooldownUntil: event.data.cooldownUntil,
+                    },
+                  }
+                : null,
+            });
+            break;
+          }
+          case 'hider.caught':
+            if (event.matchId === this.store.current.room?.matchId)
+              this.store.update({
+                catchFeedback: {
+                  id: `${event.revision}:${event.data.playerId}`,
+                  at: event.serverAt,
+                  slot: event.data.slot,
+                  x: event.data.x,
+                  y: event.data.y,
+                },
+              });
+            break;
           case 'error':
+            if (event.replyTo) this.guesses.delete(event.replyTo);
             if (event.replyTo) this.finishControl(event.replyTo, false);
             if (event.replyTo === this.pendingConfirmation)
               this.pendingConfirmation = null;
@@ -364,6 +482,13 @@ export class GameClient {
             break;
           }
           case 'clock.pong': {
+            if (event.data.probeId)
+              this.socket?.send({
+                type: 'clock.observed',
+                id: crypto.randomUUID(),
+                matchId: this.store.current.room?.matchId ?? null,
+                data: { probeId: event.data.probeId },
+              });
             const sentAtMs = event.replyTo && this.pings.get(event.replyTo);
             if (typeof sentAtMs === 'number') {
               const receivedAtMs = performance.now();
@@ -383,6 +508,9 @@ export class GameClient {
       },
       close: (code) => {
         if (generation !== this.generation) return;
+        this.guesses.clear();
+        this.pendingView = null;
+        this.store.update({ guessFeedback: null, catchFeedback: null });
         this.clearBackgrounds();
         this.cancelControls();
         this.pendingConfirmation = null;
@@ -417,6 +545,10 @@ export class GameClient {
   }
 
   disconnect(): void {
+    this.installedMatchId = null;
+    this.guesses.clear();
+    this.pendingView = null;
+    this.store.update({ guessFeedback: null, catchFeedback: null });
     this.generation++;
     this.clearBackgrounds();
     clearTimeout(this.retryTimer);

@@ -15,6 +15,7 @@ import type {
 } from '@brush-and-seek/protocol';
 import { RoomStore } from '../storage/room-store';
 import type { StoredSeat } from '../storage/room-store';
+import { probe, observe, estimateGuess } from './guess-timing';
 import {
   HttpError,
   errorResponse,
@@ -558,7 +559,26 @@ export class RoomObject extends DurableObject<Env> {
       const lobby = this.store.load();
       if (!lobby || !initial || initial.generation !== connection?.generation)
         return;
-      await this.settle(lobby, at);
+      let input: unknown;
+      if (
+        typeof message === 'string' &&
+        new TextEncoder().encode(message).byteLength <= MAX_FRAME_BYTES
+      ) {
+        try {
+          input = JSON.parse(message);
+        } catch {
+          /* Invalid JSON is rejected below. */
+        }
+      }
+      const parsed = lobbyActionSchema.safeParse(input);
+      // Pass a new guess and its receipt together to Lobby; never pre-close settlement.
+      if (
+        !parsed.success ||
+        parsed.data.type !== 'seeker.guess' ||
+        initial.expired ||
+        at >= expiryOf(initial)
+      )
+        await this.settle(lobby, at);
       const seat = this.store.seatById(initial.player_id);
       if (!seat || seat.expired || seat.generation !== connection.generation)
         return;
@@ -570,14 +590,10 @@ export class RoomObject extends DurableObject<Env> {
         socket.close(1009, 'Message too large');
         return;
       }
-      let input: unknown;
-      try {
-        input = JSON.parse(message);
-      } catch {
+      if (input === undefined) {
         this.reject(socket, lobby, 'INVALID_INPUT', 'Send valid JSON.');
         return;
       }
-      const parsed = lobbyActionSchema.safeParse(input);
       if (!parsed.success) {
         const replyTo =
           typeof input === 'object' &&
@@ -603,6 +619,9 @@ export class RoomObject extends DurableObject<Env> {
             'pictures.appoint',
             'pictures.confirm',
             'pictures.ready',
+            'seeker.guess',
+            'seeker.view',
+            'clock.observed',
           ].includes(String(input.type));
         this.reject(
           socket,
@@ -629,6 +648,7 @@ export class RoomObject extends DurableObject<Env> {
           this.store.actionReply(seat.player_id, action.matchId, action.id)
         )
       ) {
+        if (action.type === 'seeker.guess') await this.settle(lobby, at);
         this.reject(
           socket,
           lobby,
@@ -644,6 +664,7 @@ export class RoomObject extends DurableObject<Env> {
         action.id,
       );
       if (cached) {
+        if (action.type === 'seeker.guess') await this.settle(lobby, at);
         if (cached.request_json !== JSON.stringify(action)) {
           this.reject(
             socket,
@@ -678,6 +699,7 @@ export class RoomObject extends DurableObject<Env> {
       }
       const confirmation = this.store.confirmation(seat.player_id, action.id);
       if (confirmation && action.type !== 'session.stay') {
+        if (action.type === 'seeker.guess') await this.settle(lobby, at);
         this.reject(
           socket,
           lobby,
@@ -699,7 +721,18 @@ export class RoomObject extends DurableObject<Env> {
           );
           break;
         case 'clock.ping':
-          this.send(socket, lobby, 'clock.pong', {}, at, action.id);
+          this.send(
+            socket,
+            lobby,
+            'clock.pong',
+            { probeId: probe(socket, at) },
+            at,
+            action.id,
+          );
+          break;
+        case 'clock.observed':
+          observe(socket, action.data.probeId, at);
+          this.send(socket, lobby, 'action.ack', {}, at, action.id);
           break;
         case 'session.stay': {
           if (confirmation) {
@@ -748,6 +781,8 @@ export class RoomObject extends DurableObject<Env> {
         case 'pictures.appoint':
         case 'pictures.confirm':
         case 'pictures.ready':
+        case 'seeker.guess':
+        case 'seeker.view':
           await this.applyCommand(socket, lobby, seat, action, at);
           break;
         default: {
@@ -772,13 +807,41 @@ export class RoomObject extends DurableObject<Env> {
           | 'lobby.return'
           | 'pictures.appoint'
           | 'pictures.confirm'
-          | 'pictures.ready';
+          | 'pictures.ready'
+          | 'seeker.guess'
+          | 'seeker.view';
       }
     >,
     at: number,
   ): Promise<void> {
     const before = lobby.checkpoint().revision;
     const oldPhase = lobby.phase;
+    const oldWinner = lobby.checkpoint().match?.winner ?? null;
+    const previouslyVisible = new Set(
+      this.activeConnections()
+        .filter(
+          ({ connection }) =>
+            lobby.matchViewFor(connection.playerId).hiders.length > 0,
+        )
+        .map(({ connection }) => connection.playerId),
+    );
+    const seats = this.store.seats();
+    const expired =
+      action.type === 'seeker.guess'
+        ? seats
+            .filter((s) => !s.expired && expiryOf(s) <= at)
+            .sort((a, b) => expiryOf(a) - expiryOf(b))
+        : [];
+    for (const s of expired) {
+      lobby.expireSession(s.player_id, expiryOf(s));
+      s.expired = 1;
+      s.generation = null;
+    }
+    let guessResult: {
+      outcome: 'find' | 'miss';
+      caughtId: string | null;
+      cooldownUntil: number | null;
+    } | null = null;
     let failure: WireError | null = null;
     try {
       switch (action.type) {
@@ -818,6 +881,17 @@ export class RoomObject extends DurableObject<Env> {
         case 'pictures.ready':
           lobby.ready(seat.player_id, at);
           break;
+        case 'seeker.view':
+          lobby.viewPicture(seat.player_id, action.data.slot, at);
+          break;
+        case 'seeker.guess':
+          guessResult = lobby.guess(
+            seat.player_id,
+            action.data,
+            estimateGuess(socket, at),
+            at,
+          );
+          break;
         default: {
           const exhaustive: never = action;
           return exhaustive;
@@ -827,12 +901,13 @@ export class RoomObject extends DurableObject<Env> {
       if (!(error instanceof LobbyError)) throw error;
       failure = httpErrorSchema.parse(await errorResponse(error).json()).error;
     }
-    const changed = !failure && lobby.checkpoint().revision !== before;
+    const changed = lobby.checkpoint().revision !== before;
     const warned =
       changed &&
+      !failure &&
       action.type !== 'pictures.ready' &&
       seat.idle_warning_for === seat.idle_expires_at;
-    if (changed && action.type !== 'pictures.ready') {
+    if (changed && !failure && action.type !== 'pictures.ready') {
       seat.idle_expires_at = at + IDLE_LIFETIME_MS;
       seat.idle_warning_for = null;
     }
@@ -844,34 +919,68 @@ export class RoomObject extends DurableObject<Env> {
     };
     const reply: ServerEvent = failure
       ? { ...envelope, type: 'error', data: failure }
-      : { ...envelope, type: 'action.ack', data: {} };
+      : guessResult
+        ? { ...envelope, type: 'guess.result', data: guessResult }
+        : { ...envelope, type: 'action.ack', data: {} };
     const replyJson = JSON.stringify(reply);
-    this.store.commit(
-      lobby,
-      this.store
-        .seats()
-        .map((stored) => (stored.player_id === seat.player_id ? seat : stored)),
-      {
-        reply: {
-          player_id: seat.player_id,
-          scope: action.matchId ?? '',
-          action_id: action.id,
-          request_json: JSON.stringify(action),
-          reply_json: replyJson,
+    try {
+      this.store.commit(
+        lobby,
+        seats.map((stored) =>
+          stored.player_id === seat.player_id ? seat : stored,
+        ),
+        {
+          reply: {
+            player_id: seat.player_id,
+            scope: action.matchId ?? '',
+            action_id: action.id,
+            request_json: JSON.stringify(action),
+            reply_json: replyJson,
+          },
         },
-      },
-    );
+      );
+    } catch {
+      // transactionSync rolled back. Discard this local decision and reconnect
+      // from durable state without breaking the room's concurrency gate.
+      socket.close(1011, 'Could not save action. Reconnect to restore state.');
+      return;
+    }
     await this.schedule(lobby);
+    for (const s of expired)
+      for (const ws of this.ctx.getWebSockets(s.player_id))
+        ws.close(4001, 'Guest session expired');
+    if (guessResult?.caughtId) {
+      const target = lobby
+        .checkpoint()
+        .match?.hiders.find((h) => h.playerId === guessResult.caughtId);
+      if (target)
+        for (const { socket: ws, connection } of this.activeConnections())
+          if (previouslyVisible.has(connection.playerId))
+            this.send(
+              ws,
+              lobby,
+              'hider.caught',
+              {
+                playerId: target.playerId,
+                slot: target.slot,
+                x: target.x,
+                y: target.y,
+              },
+              at,
+            );
+    }
     if (changed)
       this.publish(
         lobby,
-        action.type === 'match.start' || action.type === 'match.rematch'
-          ? 'started'
-          : oldPhase !== lobby.phase || action.type === 'pictures.confirm'
-            ? 'phase'
-            : action.type === 'pictures.appoint'
-              ? 'pictures'
-              : 'room',
+        oldWinner === null && lobby.checkpoint().match?.winner
+          ? 'ended'
+          : action.type === 'match.start' || action.type === 'match.rematch'
+            ? 'started'
+            : oldPhase !== lobby.phase || action.type === 'pictures.confirm'
+              ? 'phase'
+              : action.type === 'pictures.appoint'
+                ? 'pictures'
+                : 'room',
         oldPhase === 'loading' ? 'NO_READY_SEEKER' : 'NO_CONNECTED_SEEKER',
       );
     socket.send(replyJson);

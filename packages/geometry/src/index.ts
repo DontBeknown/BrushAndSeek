@@ -5,6 +5,8 @@ export const POSES = [
   'arms-raised',
   'sitting',
 ] as const;
+export { silhouetteDistance } from './hit-mask';
+export type { Silhouette } from './hit-mask';
 export type Pose = (typeof POSES)[number];
 export type Facing = 'left' | 'right';
 export const POSE_MAP_VERSION = 'v1';

@@ -16,11 +16,35 @@ export class GameplayScene extends Phaser.Scene {
   private matchId: string | null = null;
   private backgroundKeys = new Set<string>();
   private dirty = true;
+  private feedbackKey = '';
+  private catchKey = '';
 
   constructor(private readonly client: GameClient) {
     super('gameplay');
   }
   create(): void {
+    this.input.on(
+      Phaser.Input.Events.POINTER_DOWN,
+      (pointer: Phaser.Input.Pointer) => {
+        const source = pointer.event;
+        if (source instanceof MouseEvent && source.button !== 0) return;
+        const x = pointer.x / 960,
+          y = pointer.y / 600;
+        if (x < 0 || x > 1 || y < 0 || y > 1) return;
+        const bounds = this.game.canvas.getBoundingClientRect();
+        const touch =
+          (typeof TouchEvent !== 'undefined' && source instanceof TouchEvent) ||
+          (typeof PointerEvent !== 'undefined' &&
+            source instanceof PointerEvent &&
+            source.pointerType === 'touch');
+        this.client.guess(
+          this.slot,
+          x,
+          y,
+          touch ? Math.min(bounds.width, bounds.height) : undefined,
+        );
+      },
+    );
     for (const pose of POSES) {
       const texture = this.textures.createCanvas(
         `pose:${pose}`,
@@ -43,6 +67,10 @@ export class GameplayScene extends Phaser.Scene {
       this.unsubscribe?.();
       this.clearPictures();
     });
+    // The authorized snapshot may reveal the parent before Phaser finishes
+    // booting, after ResizeObserver's initial notification has already run.
+    this.scale.getParentBounds();
+    this.scale.refresh();
   }
   showSlot(slot: number): void {
     this.slot = slot;
@@ -157,6 +185,49 @@ export class GameplayScene extends Phaser.Scene {
         );
       }
     }
+    const feedback = state.guessFeedback;
+    if (
+      view.room.phase === 'search' &&
+      feedback?.slot === this.slot &&
+      this.client.serverNow() - feedback.at < 1000
+    ) {
+      this.add
+        .text(
+          feedback.x * 960,
+          feedback.y * 600,
+          feedback.outcome === 'find' ? '✓' : '×',
+          {
+            fontFamily: 'Caveat, cursive',
+            fontSize: '48px',
+            color: feedback.outcome === 'find' ? '#aed9c7' : '#ffad79',
+            stroke: '#193e46',
+            strokeThickness: 2,
+          },
+        )
+        .setOrigin(0.5);
+      if (this.feedbackKey !== feedback.id) {
+        this.feedbackKey = feedback.id;
+        this.time.delayedCall(1000, () => {
+          this.dirty = true;
+        });
+      }
+    }
+    const caught = state.catchFeedback;
+    if (
+      view.room.phase === 'search' &&
+      caught?.slot === this.slot &&
+      this.client.serverNow() - caught.at < 300
+    ) {
+      this.add
+        .circle(caught.x * 960, caught.y * 600, 48)
+        .setStrokeStyle(3, 0xaed9c7);
+      if (this.catchKey !== caught.id) {
+        this.catchKey = caught.id;
+        this.time.delayedCall(300, () => {
+          this.dirty = true;
+        });
+      }
+    }
   }
 }
 
@@ -182,7 +253,10 @@ export function createGameplay(
   });
   // A reconnect can reveal a scene that booted inside the hidden Lobby panel.
   const resize = new ResizeObserver(() => {
-    if (game.isBooted) game.scale.refresh();
+    if (game.isBooted) {
+      game.scale.getParentBounds();
+      game.scale.refresh();
+    }
   });
   resize.observe(parent);
   game.events.once(Phaser.Core.Events.DESTROY, () => resize.disconnect());

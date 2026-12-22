@@ -29,9 +29,11 @@ test('02 / I01: a replaced tab waits for manual resume and returning home preser
   await expect(page.getByTestId('roster').getByRole('listitem')).toHaveCount(1);
   await page.getByRole('button', { name: 'Leave Lobby', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Your Lobby' })).toBeHidden();
-  expect(
-    (await context.cookies()).filter((cookie) => cookie.name === 'guest'),
-  ).toHaveLength(0);
+  await expect
+    .poll(async () =>
+      (await context.cookies()).filter((cookie) => cookie.name === 'guest'),
+    )
+    .toHaveLength(0);
 });
 
 test('02 / I02: warning preserves focus, sends one confirmation and disables it at expiry', async ({

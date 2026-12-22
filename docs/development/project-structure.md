@@ -14,6 +14,8 @@
 
 Phaser and the [versioned pose maps](../adr/0006-predefined-uv-mapping.md) are accepted decisions. Ticket 01 pins npm, Vite, Zod and the testing tools in the workspace manifests and lockfile. Ticket 04 adds the geometry workspace, Phaser 3.90.0 and the gameplay directory. Geometry owns five versioned prototype masks and placement bounds; UV paint maps and later-ticket directories remain deferred.
 
+Ticket 06 adds binary-mask distance tests in `geometry/src/hit-mask.ts`, hit resolution in `match/src/guesses.ts`, and socket-generation timing observations in `worker/src/room/guess-timing.ts`. Geometry remains independent of rendering assets and Worker APIs; Match owns target eligibility and priority.
+
 ## Proposed repository
 
 ```text

@@ -125,12 +125,12 @@ export const viewSchema = z.object({
   uvMapVersion: z.literal('v1').nullable().default(null),
   graceUntil: z.null(),
   readyIds: z.array(idSchema).max(2),
-  caughtIds: z.array(z.never()),
+  caughtIds: z.array(idSchema).max(4),
   hiders: z.array(hiderSchema).max(4),
   self: z.object({
     nextSeq: z.null(),
-    viewedSlot: z.null(),
-    cooldownUntil: z.null(),
+    viewedSlot: slotSchema.nullable(),
+    cooldownUntil: timestampSchema.nullable(),
   }),
   winner: z.enum(['hiders', 'seekers']).nullable(),
 });
@@ -152,6 +152,8 @@ export const errorSchema = z.object({
     'STALE_REVISION',
     'ROOM_NOT_FOUND',
     'STALE_MATCH',
+    'COOLDOWN',
+    'TOO_LATE',
     'UNAVAILABLE',
     'TOO_LARGE',
     'UNSUPPORTED_MEDIA',
@@ -166,6 +168,30 @@ const actionFields = {
   data: z.strictObject({}),
 };
 export const lobbyActionSchema = z.discriminatedUnion('type', [
+  z.strictObject({
+    ...actionFields,
+    type: z.literal('clock.observed'),
+    data: z.strictObject({ probeId: idSchema }),
+  }),
+  z.strictObject({
+    ...actionFields,
+    matchId: idSchema,
+    type: z.literal('seeker.view'),
+    data: z.strictObject({ slot: slotSchema }),
+  }),
+  z.strictObject({
+    ...actionFields,
+    matchId: idSchema,
+    type: z.literal('seeker.guess'),
+    data: z.strictObject({
+      slot: slotSchema,
+      x: z.number().min(0).max(1),
+      y: z.number().min(0).max(1),
+      touch: z
+        .strictObject({ displayShortCssPx: z.number().positive() })
+        .optional(),
+    }),
+  }),
   z.strictObject({ ...actionFields, type: z.literal('state.sync') }),
   z.strictObject({ ...actionFields, type: z.literal('clock.ping') }),
   z.strictObject({ ...actionFields, type: z.literal('session.stay') }),
@@ -214,6 +240,25 @@ const eventFields = {
   replyTo: idSchema.optional(),
 };
 export const serverEventSchema = z.discriminatedUnion('type', [
+  z.object({
+    ...eventFields,
+    type: z.literal('guess.result'),
+    data: z.object({
+      outcome: z.enum(['find', 'miss']),
+      caughtId: idSchema.nullable(),
+      cooldownUntil: timestampSchema.nullable(),
+    }),
+  }),
+  z.object({
+    ...eventFields,
+    type: z.literal('hider.caught'),
+    data: z.object({
+      playerId: idSchema,
+      slot: slotSchema,
+      x: z.number().min(0).max(1),
+      y: z.number().min(0).max(1),
+    }),
+  }),
   z.object({
     ...eventFields,
     type: z.literal('state.snapshot'),
@@ -266,7 +311,7 @@ export const serverEventSchema = z.discriminatedUnion('type', [
   z.object({
     ...eventFields,
     type: z.literal('clock.pong'),
-    data: z.object({}),
+    data: z.object({ probeId: idSchema.optional() }),
   }),
   z.object({ ...eventFields, type: z.literal('error'), data: errorSchema }),
 ]);

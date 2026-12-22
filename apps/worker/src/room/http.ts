@@ -47,6 +47,8 @@ export function errorResponse(error: unknown): Response {
       error.code === 'WRONG_PHASE' ||
       error.code === 'ROSTER_NOT_READY' ||
       error.code === 'STALE_REVISION' ||
+      error.code === 'COOLDOWN' ||
+      error.code === 'TOO_LATE' ||
       error.code === 'STALE_MATCH'
     )
       return json(
@@ -60,7 +62,11 @@ export function errorResponse(error: unknown): Response {
                   ? 'The Lobby changed. Review it and try again.'
                   : error.code === 'STALE_MATCH'
                     ? 'This action refers to an old match.'
-                    : 'This control is not available in the current phase.',
+                    : error.code === 'COOLDOWN'
+                      ? 'Wait for your guess cooldown to end.'
+                      : error.code === 'TOO_LATE'
+                        ? 'This guess is outside the Search timing window.'
+                        : 'This control is not available in the current phase.',
           },
         },
         409,

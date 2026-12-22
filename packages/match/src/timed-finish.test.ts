@@ -34,7 +34,7 @@ it('U09: seeded six-seat finish withholds settlement from an unready Seeker and 
   expect(lobby.matchViewFor(late).hiders).toEqual([]);
   expect(lobby.matchViewFor(picker).hiders).toHaveLength(4);
   expect(() => lobby.ready(late, 223_000)).toThrow('WRONG_PHASE');
-  lobby.advanceTo(223_150);
+  lobby.advanceTo(223_151);
   expect(lobby.matchViewFor(late).hiders).toHaveLength(4);
   const revision = lobby.checkpoint().revision;
   lobby.advanceTo(223_000); // An old alarm cannot repeat a transition or history update.
@@ -70,7 +70,7 @@ it('U09: restores ticket 04 Search checkpoints without redrawing or losing deadl
     },
     presets,
   );
-  restored.advanceTo(223_150);
+  restored.advanceTo(223_151);
   expect(restored.matchViewFor('a').winner).toBe('hiders');
   expect(restored.checkpoint().players.map((p) => p.completedMatches)).toEqual([
     1, 1,
@@ -111,14 +111,14 @@ it.each([-1, 0, 1, 149, 150, 151])(
     lobby.advanceTo(213_000 + offset);
     const view = lobby.matchViewFor('b');
     expect(view.room.phase).toBe(
-      offset < 0 ? 'search' : offset < 150 ? 'settling' : 'reveal',
+      offset < 0 ? 'search' : offset <= 150 ? 'settling' : 'reveal',
     );
     expect(view.hiders).toEqual(bodies);
-    expect(view.winner).toBe(offset < 150 ? null : 'hiders');
+    expect(view.winner).toBe(offset <= 150 ? null : 'hiders');
     expect(
       lobby.checkpoint().players.map((p) => p.completedMatches ?? 0),
-    ).toEqual(offset < 150 ? [0, 0] : [1, 1]);
-    if (offset >= 150) {
+    ).toEqual(offset <= 150 ? [0, 0] : [1, 1]);
+    if (offset > 150) {
       expect(
         lobby.checkpoint().players.map((p) => p.matchesAsSeeker ?? 0),
       ).toEqual([0, 1]);
@@ -134,7 +134,7 @@ it.each([-1, 0, 1])(
   'U09: Reveal expires on its original deadline offset %i after recovery',
   (offset) => {
     const lobby = fixture();
-    lobby.advanceTo(213_150);
+    lobby.advanceTo(213_151);
     const restored = Lobby.restore(
       lobby.checkpoint(),
       () => {
@@ -157,7 +157,7 @@ it('U09: rematch keeps seats and history, resets match data and rejects interrup
   expect(() =>
     lobby.rematch('a', lobby.checkpoint().revision, 'm2', 213_150),
   ).toThrow('WRONG_PHASE');
-  lobby.advanceTo(223_150);
+  lobby.advanceTo(223_151);
   expect(() =>
     lobby.rematch('b', lobby.checkpoint().revision, 'm2', 223_151),
   ).toThrow('FORBIDDEN');
