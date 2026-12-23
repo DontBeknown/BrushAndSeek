@@ -46,6 +46,7 @@ export class GameplayScene extends Phaser.Scene {
         this.client,
         this.tools,
         point,
+        () => this.cameras.main.zoom,
       );
     const removeControls = installHiderControls(
       this.game.canvas,
@@ -190,7 +191,10 @@ export class GameplayScene extends Phaser.Scene {
         : 1;
     camera.setZoom(zoom);
     if (zoom === 3 && zoomOwn)
-      camera.centerOn(zoomOwn.x * 960, zoomOwn.y * 540);
+      camera.centerOn(
+        Math.max(1 / 6, Math.min(5 / 6, zoomOwn.x)) * 960,
+        Math.max(1 / 6, Math.min(5 / 6, zoomOwn.y)) * 540,
+      );
     else camera.setScroll(0, 0);
     const slots =
       view.room.phase === 'reveal'

@@ -399,7 +399,10 @@ body.game-screen #gameplay-panel nav {
   margin: 0;
   flex-wrap: nowrap;
 }
-body.game-screen #gameplay-panel .rail [aria-pressed='true'] {
+body.game-screen
+  #gameplay-panel
+  .rail
+  [aria-pressed='true']:not(:focus-visible) {
   outline: none;
 }
 body.game-screen [data-testid='gameplay-status'] {
@@ -419,4 +422,91 @@ body.game-screen.seeker-screen .studio {
   body.game-screen.seeker-screen .studio {
     width: 100%;
   }
+}
+
+body.game-screen .brush-preview span {
+  border-radius: 50%;
+}
+
+body.game-screen .flyout output {
+  position: static;
+  display: inline;
+  float: right;
+  transform: none;
+  background: transparent;
+  color: inherit;
+  box-shadow: none;
+  border-radius: 0;
+  padding: 0;
+  width: auto;
+  max-width: none;
+  font: inherit;
+  animation: none;
+  clip-path: none;
+}
+body.game-screen .paint-swatches {
+  width: 100%;
+}
+body.game-screen .paint-swatches button {
+  background: var(--swatch);
+}
+
+body.game-screen {
+  background-blend-mode: normal;
+}
+body.game-screen::before {
+  background: #102734f5;
+}
+body.game-screen .rail {
+  background: none;
+}
+body.game-screen .rail :is([aria-pressed='true'], [aria-expanded='true']) {
+  background: none;
+}
+
+body.game-screen .paint-cursor {
+  position: absolute;
+  pointer-events: none;
+  border: 1px solid white;
+  box-shadow: 0 0 0 1px #173544;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  min-width: 3px;
+  min-height: 3px;
+  z-index: 2;
+}
+
+body.game-screen [data-testid='gameplay-status'] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font:
+    600 28px/1 Caveat,
+    cursive;
+  color: #f2eedc;
+}
+body.game-screen [data-testid='gameplay-status'] time {
+  font:
+    750 21px/1.1 Nunito,
+    sans-serif;
+  color: #aed9c7;
+  background: none;
+  padding: 0;
+}
+body.waiting-screen [data-testid='gameplay-status'] time,
+body.finishing [data-testid='gameplay-status'] time {
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+}
+
+/* Gameplay keeps the dark wash when shared sheet styles are active. */
+body.game-screen::before {
+  background: #102734f5 !important;
+}
+
+body.game-screen #gameplay-panel .rail button:focus-visible {
+  outline: 2px solid #f2eedc;
+  outline-offset: 3px;
 }

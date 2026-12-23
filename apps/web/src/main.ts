@@ -1,3 +1,4 @@
+import { recoveryContent } from './ui/recovery-panel';
 import { entryMarkup, mountEntry } from './ui/entry-view';
 import { GameplayPanel } from './ui/gameplay-panel';
 import { GameClient } from './client/game-client';
@@ -9,6 +10,7 @@ import './lobby.css';
 import './selection.css';
 import './gameplay.css';
 import './results.css';
+import './recovery.css';
 
 import { SelectionPanel } from './ui/selection-panel';
 
@@ -33,7 +35,7 @@ ${entryMarkup}
     <h2 id="session-heading"></h2><p id="session-countdown" aria-live="off"></p>
     <button id="stay" type="button" class="secondary">Stay Connected</button>
   </aside>
-  <div class="feedback"><p id="error" role="alert" hidden></p><p id="status" role="status"></p><button id="resume" type="button" class="secondary" hidden>Resume here</button><a id="return-home" href="/" hidden>Return to home</a></div>
+  <div class="feedback"><i id="recovery-emblem" class="emblem" aria-hidden="true" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M10 14l4-4M8 16l-1 1a4 4 0 0 1-6-6l5-5a4 4 0 0 1 6 0M16 8l1-1a4 4 0 0 1 6 6l-5 5a4 4 0 0 1-6 0"/></svg></i><h1 id="recovery-title" tabindex="-1" hidden></h1><p id="recovery-copy" hidden></p><p id="error" role="alert" hidden></p><p id="status" role="status"></p><button id="resume" type="button" class="secondary" hidden>Resume here</button><button id="retry-connection" type="button" hidden>Retry now</button><button id="retry-entry" type="button" hidden>Try again</button><a id="return-home" href="/" hidden>Return to home</a></div>
   <footer>A little camouflage. A lot of imagination.</footer>`;
 
 const entry = mountEntry(element('#app'));
@@ -53,6 +55,7 @@ let currentRoomId: string | null = new URL(location.href).searchParams.get(
 );
 let hadRoom = false;
 let warningKey = '';
+let recoveryKey = '';
 const stay = element<HTMLButtonElement>('#stay');
 const leave = element<HTMLButtonElement>('#leave');
 function renderSession(): void {
@@ -120,6 +123,8 @@ codeInput.addEventListener('input', () => {
 
 client.subscribe((state) => {
   const room = state.room;
+  const recovery = recoveryContent(state, !!currentRoomId);
+  document.body.classList.toggle('recovery-screen', !!recovery);
   document.body.dataset.phase = room?.phase ?? 'home';
   const role = state.view?.assignments.find(
     (a) => a.playerId === room?.selfId,
@@ -130,27 +135,34 @@ client.subscribe((state) => {
       (['hiding', 'loading'].includes(room.phase) ||
         (room.phase === 'search' &&
           !state.view?.readyIds.includes(room.selfId)))) ||
-      (role === 'hider' && room.phase === 'loading'));
+      (role === 'hider' &&
+        (room.phase === 'loading' ||
+          (room.phase === 'search' &&
+            !!state.view?.caughtIds.includes(room.selfId)))));
   document.body.classList.toggle('waiting-screen', waiting);
   document.body.classList.toggle('seeker-screen', role === 'seeker');
   document.body.classList.toggle(
     'game-screen',
     !!room &&
+      !recovery &&
       !waiting &&
       ((role === 'hider' && ['hiding', 'search'].includes(room.phase)) ||
         (role === 'seeker' && room.phase === 'search')),
   );
   document.body.classList.toggle(
     'sheet-screen',
-    !!room &&
-      (['lobby', 'selection', 'appointment_wait', 'selection_wait'].includes(
-        room.phase,
-      ) ||
-        waiting),
+    !!recovery ||
+      (!!room &&
+        (['lobby', 'selection', 'appointment_wait', 'selection_wait'].includes(
+          room.phase,
+        ) ||
+          waiting)),
   );
   document.body.classList.toggle(
     'finishing',
-    !!room && ['settling', 'reveal', 'complete'].includes(room.phase),
+    !!room &&
+      !recovery &&
+      ['settling', 'reveal', 'complete'].includes(room.phase),
   );
   const busy = state.connection === 'connecting';
   create.disabled = busy;
@@ -160,13 +172,24 @@ client.subscribe((state) => {
   error.hidden = !state.error;
   error.tabIndex = -1;
   element('#resume').hidden = state.connection !== 'replaced';
-  element('#return-home').hidden =
-    state.connection !== 'replaced' && state.connection !== 'expired';
-  welcome.hidden = room !== null || state.connection === 'replaced';
+  element('#return-home').hidden = !recovery;
+  welcome.hidden = room !== null || !!recovery;
   entry.render(!welcome.hidden);
-  lobbyPanel.hidden = room === null;
+  lobbyPanel.hidden = room === null || !!recovery;
   document.title = room ? 'Your Lobby · Brush & Seek' : 'Brush & Seek';
   leave.hidden = room !== null && room.phase !== 'lobby';
+  for (const id of ['recovery-title', 'recovery-copy', 'recovery-emblem'])
+    element('#' + id).hidden = !recovery;
+  element('#retry-connection').hidden = !recovery?.retry;
+  element('#retry-entry').hidden = !recovery || state.connection !== 'idle';
+  if (recovery) {
+    element('#recovery-title').textContent = recovery.title;
+    element('#recovery-copy').textContent = recovery.copy;
+    element('#recovery-copy').hidden = state.connection === 'idle';
+    error.classList.toggle('visually-hidden', state.connection !== 'idle');
+    if (recoveryKey !== recovery.title) element('#recovery-title').focus();
+  } else error.classList.remove('visually-hidden');
+  recoveryKey = recovery?.title ?? '';
   renderSession();
   status.textContent = busy
     ? 'Opening your Lobby…'
@@ -224,6 +247,13 @@ element('#copy').addEventListener('click', () => {
     .catch(() => {
       status.textContent = 'Select the room code above to copy it.';
     });
+});
+element('#retry-connection').addEventListener('click', () => {
+  if (currentRoomId) client.resume(currentRoomId);
+});
+element('#retry-entry').addEventListener('click', () => {
+  client.dismissError();
+  nameInput.focus();
 });
 element('#resume').addEventListener('click', () => {
   if (currentRoomId) client.resume(currentRoomId);

@@ -115,6 +115,7 @@ for (const count of [2, 6])
         emit();
       });
       try {
+        await page.emulateMedia({ reducedMotion: 'reduce' });
         await page.goto('/?room=TESTROOM');
         await page.getByRole('button', { name: 'Pose', exact: true }).click();
         const crouch = page.getByRole('combobox', {
@@ -135,7 +136,8 @@ for (const count of [2, 6])
         await expect(crouch).toBeDisabled();
         const panel = page.getByTestId('gameplay-canvas').locator('canvas');
         await expect(panel).toBeVisible();
-        await page.getByTestId('paint-tools').screenshot({
+        await page.screenshot({
+          fullPage: true,
           path: `test-results/ticket-09/pending-${count}-${width}.png`,
         });
         await page.getByRole('button', { name: 'Pose', exact: true }).click();
@@ -162,7 +164,8 @@ for (const count of [2, 6])
         emit!();
         await page.getByRole('button', { name: 'Pose', exact: true }).click();
         await expect(crouch).toHaveValue('arms-raised');
-        await page.getByTestId('paint-tools').screenshot({
+        await page.screenshot({
+          fullPage: true,
           path: `test-results/ticket-09/changed-${count}-${width}.png`,
         });
       } finally {

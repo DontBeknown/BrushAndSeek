@@ -4,7 +4,7 @@
 
 **Blocked by:** 01 Home and guest entry.
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Preserve focus, cookie seats, original deadlines and manual tab takeover.
-- [ ] Verify implemented interruptions, complete journeys and responsive visual comparisons.
+- [x] Preserve focus, cookie seats, original deadlines and manual tab takeover.
+- [x] Verify implemented interruptions, complete journeys and responsive visual comparisons.

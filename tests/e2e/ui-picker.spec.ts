@@ -1,6 +1,44 @@
 import { expect, test } from '@playwright/test';
 import { PRESETS } from '@brush-and-seek/protocol';
 import type { View, LobbyAction } from '@brush-and-seek/protocol';
+import { searchView } from './helpers/ui-view';
+
+test('UI07: a restored v1 selection keeps its accepted gallery cards', async ({
+  page,
+}) => {
+  const view = searchView(2);
+  view.room.phase = 'selection';
+  view.hiders = [];
+  view.readyIds = [];
+  view.pictures = PRESETS.map((p, i) => ({
+    ...p,
+    slot: i + 1,
+    kind: 'preset',
+    url: `/presets/v1/${p.id}.svg`,
+    height: 600,
+  }));
+  await page.routeWebSocket('**/socket', (s) =>
+    s.send(
+      JSON.stringify({
+        type: 'state.snapshot',
+        matchId: 'visual',
+        revision: 1,
+        serverAt: Date.now(),
+        data: view,
+      }),
+    ),
+  );
+  await page.goto('/?room=TESTROOM');
+  await expect(
+    page
+      .getByRole('group', { name: 'Preset gallery' })
+      .locator('[aria-pressed="true"]'),
+  ).toHaveCount(4);
+  await expect(
+    page.getByRole('button', { name: 'Confirm pictures', exact: true }),
+  ).toBeEnabled();
+});
+
 for (const width of [1366, 375])
   test(`UI03: numbered gallery restores accepted choices at ${width}px`, async ({
     page,
@@ -109,5 +147,8 @@ for (const width of [1366, 375])
     await expect(
       page.getByRole('button', { name: 'Confirm pictures', exact: true }),
     ).toBeEnabled();
-    await page.screenshot({ path: `test-results/ui-03/picker-${width}.png` });
+    await page.screenshot({
+      fullPage: true,
+      path: `test-results/ui-03/picker-${width}.png`,
+    });
   });

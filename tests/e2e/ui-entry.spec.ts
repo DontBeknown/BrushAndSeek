@@ -14,6 +14,7 @@ for (const viewport of [
     await expect(page.getByRole('img', { name: 'Brush & Seek' })).toBeVisible();
     await expect(page.getByLabel('Your name', { exact: true })).toBeHidden();
     await page.screenshot({
+      fullPage: true,
       path: `test-results/ui-01/home-${viewport.width}.png`,
     });
     await page
@@ -27,6 +28,7 @@ for (const viewport of [
       .click();
     await expect(page.getByLabel('Your name', { exact: true })).toBeFocused();
     await page.screenshot({
+      fullPage: true,
       path: `test-results/ui-01/create-${viewport.width}.png`,
     });
     await page.getByRole('button', { name: 'Back', exact: true }).click();

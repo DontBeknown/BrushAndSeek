@@ -1,4 +1,6 @@
 import { PRESETS } from '@brush-and-seek/protocol';
+const presetMatches = (url: string, id: string) =>
+  url.endsWith('/' + id + '.png') || url.endsWith('/' + id + '.svg');
 import type { GameClient, ClientState } from '../client/game-client';
 
 export class SelectionPanel {
@@ -53,7 +55,9 @@ export class SelectionPanel {
       ).addEventListener('click', () => {
         const view = this.state?.view;
         if (!view) return;
-        const accepted = view.pictures.find((picture) => picture.url === p.url);
+        const accepted = view.pictures.find((picture) =>
+          presetMatches(picture.url, p.id),
+        );
         if (accepted) {
           void client.clearPicture(accepted.slot);
           return;
@@ -233,7 +237,9 @@ export class SelectionPanel {
       const button = this.query<HTMLButtonElement>(
         '[data-preset="' + p.id + '"]',
       );
-      const accepted = view?.pictures.find((picture) => picture.url === p.url);
+      const accepted = view?.pictures.find((picture) =>
+        presetMatches(picture.url, p.id),
+      );
       button.disabled = !picker || busy;
       button.setAttribute('aria-pressed', String(!!accepted));
       button.classList.toggle('active', !!accepted);

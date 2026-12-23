@@ -1,0 +1,328 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-23T11:31:57.451Z",
+  "title": "Brush & Seek visual contract",
+  "extensions": {
+    "colorMeta": {
+      "ink": {
+        "role": "primary",
+        "displayName": "ink",
+        "canonical": "#193e46",
+        "tonalRamp": [
+          "oklch(0.15 0.0155 213.89)",
+          "oklch(0.26 0.0265 213.89)",
+          "oklch(0.38 0.0375 213.89)",
+          "oklch(0.49 0.0442 213.89)",
+          "oklch(0.61 0.0442 213.89)",
+          "oklch(0.72 0.0375 213.89)",
+          "oklch(0.84 0.0265 213.89)",
+          "oklch(0.95 0.0110 213.89)"
+        ]
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "paper",
+        "canonical": "#faf5e7",
+        "tonalRamp": [
+          "oklch(0.15 0.0067 90.54)",
+          "oklch(0.26 0.0115 90.54)",
+          "oklch(0.38 0.0163 90.54)",
+          "oklch(0.49 0.0192 90.54)",
+          "oklch(0.61 0.0192 90.54)",
+          "oklch(0.72 0.0163 90.54)",
+          "oklch(0.84 0.0115 90.54)",
+          "oklch(0.95 0.0048 90.54)"
+        ]
+      },
+      "ivory": {
+        "role": "neutral",
+        "displayName": "ivory",
+        "canonical": "#f2eedc",
+        "tonalRamp": [
+          "oklch(0.15 0.0085 96.57)",
+          "oklch(0.26 0.0145 96.57)",
+          "oklch(0.38 0.0206 96.57)",
+          "oklch(0.49 0.0242 96.57)",
+          "oklch(0.61 0.0242 96.57)",
+          "oklch(0.72 0.0206 96.57)",
+          "oklch(0.84 0.0145 96.57)",
+          "oklch(0.95 0.0060 96.57)"
+        ]
+      },
+      "apricot": {
+        "role": "secondary",
+        "displayName": "apricot",
+        "canonical": "#ffad79",
+        "tonalRamp": [
+          "oklch(0.15 0.0412 52.76)",
+          "oklch(0.26 0.0707 52.76)",
+          "oklch(0.38 0.1001 52.76)",
+          "oklch(0.49 0.1178 52.76)",
+          "oklch(0.61 0.1178 52.76)",
+          "oklch(0.72 0.1001 52.76)",
+          "oklch(0.84 0.0707 52.76)",
+          "oklch(0.95 0.0294 52.76)"
+        ]
+      },
+      "jade": {
+        "role": "secondary",
+        "displayName": "jade",
+        "canonical": "#aed9c7",
+        "tonalRamp": [
+          "oklch(0.15 0.0180 167.72)",
+          "oklch(0.26 0.0309 167.72)",
+          "oklch(0.38 0.0438 167.72)",
+          "oklch(0.49 0.0515 167.72)",
+          "oklch(0.61 0.0515 167.72)",
+          "oklch(0.72 0.0438 167.72)",
+          "oklch(0.84 0.0309 167.72)",
+          "oklch(0.95 0.0129 167.72)"
+        ]
+      },
+      "rust": {
+        "role": "secondary",
+        "displayName": "rust",
+        "canonical": "#964129",
+        "tonalRamp": [
+          "oklch(0.15 0.0422 36.58)",
+          "oklch(0.26 0.0723 36.58)",
+          "oklch(0.38 0.1025 36.58)",
+          "oklch(0.49 0.1205 36.58)",
+          "oklch(0.61 0.1205 36.58)",
+          "oklch(0.72 0.1025 36.58)",
+          "oklch(0.84 0.0723 36.58)",
+          "oklch(0.95 0.0301 36.58)"
+        ]
+      },
+      "action-ink": {
+        "role": "primary",
+        "displayName": "action ink",
+        "canonical": "#245355",
+        "tonalRamp": [
+          "oklch(0.15 0.0179 199.10)",
+          "oklch(0.26 0.0306 199.10)",
+          "oklch(0.38 0.0434 199.10)",
+          "oklch(0.49 0.0511 199.10)",
+          "oklch(0.61 0.0511 199.10)",
+          "oklch(0.72 0.0434 199.10)",
+          "oklch(0.84 0.0306 199.10)",
+          "oklch(0.95 0.0128 199.10)"
+        ]
+      },
+      "action-label": {
+        "role": "primary",
+        "displayName": "action label",
+        "canonical": "#fff6df",
+        "tonalRamp": [
+          "oklch(0.15 0.0111 89.14)",
+          "oklch(0.26 0.0190 89.14)",
+          "oklch(0.38 0.0269 89.14)",
+          "oklch(0.49 0.0316 89.14)",
+          "oklch(0.61 0.0316 89.14)",
+          "oklch(0.72 0.0269 89.14)",
+          "oklch(0.84 0.0190 89.14)",
+          "oklch(0.95 0.0079 89.14)"
+        ]
+      },
+      "muted-ink": {
+        "role": "neutral",
+        "displayName": "muted ink",
+        "canonical": "#416063",
+        "tonalRamp": [
+          "oklch(0.15 0.0128 203.58)",
+          "oklch(0.26 0.0219 203.58)",
+          "oklch(0.38 0.0311 203.58)",
+          "oklch(0.49 0.0365 203.58)",
+          "oklch(0.61 0.0365 203.58)",
+          "oklch(0.72 0.0311 203.58)",
+          "oklch(0.84 0.0219 203.58)",
+          "oklch(0.95 0.0091 203.58)"
+        ]
+      },
+      "game-wash": {
+        "role": "neutral",
+        "displayName": "game wash",
+        "canonical": "#102734f5",
+        "tonalRamp": [
+          "oklch(0.15 0.0133 235.54)",
+          "oklch(0.26 0.0227 235.54)",
+          "oklch(0.38 0.0322 235.54)",
+          "oklch(0.49 0.0379 235.54)",
+          "oklch(0.61 0.0379 235.54)",
+          "oklch(0.72 0.0322 235.54)",
+          "oklch(0.84 0.0227 235.54)",
+          "oklch(0.95 0.0095 235.54)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "display",
+        "purpose": "Handwritten sheet headings."
+      },
+      "body": {
+        "displayName": "body",
+        "purpose": "Forms, roster and explanatory copy."
+      },
+      "action": {
+        "displayName": "action",
+        "purpose": "Handwritten primary action labels."
+      },
+      "picture-label": {
+        "displayName": "picture label",
+        "purpose": "Captions on framed selections."
+      }
+    },
+    "shadows": [
+      {
+        "name": "sheet",
+        "value": "drop-shadow(1px 9px 18px #092e3966)",
+        "purpose": "Watercolor sheet silhouette."
+      },
+      {
+        "name": "canvas",
+        "value": "0 8px 32px #07172444",
+        "purpose": "Gameplay picture."
+      },
+      {
+        "name": "flyout",
+        "value": "2px 5px 16px #102a3544",
+        "purpose": "Paper settings."
+      },
+      {
+        "name": "picture-frame",
+        "value": "0 2px 6px #173c4333",
+        "purpose": "Preset frame."
+      }
+    ],
+    "motion": [
+      {
+        "name": "page-in",
+        "value": "320ms cubic-bezier(.2,.76,.28,1)",
+        "purpose": "Scene changes only; translate from 0 10px, rotate from -1deg and opacity from .25."
+      },
+      {
+        "name": "spread",
+        "value": "210ms ease-out",
+        "purpose": "Selected tool paint dab; scale from .72 and rotate from -12deg."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "prefers-reduced-motion: reduce",
+        "purpose": "Disable element and pseudo-element animations and transitions."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "compact",
+        "value": "(max-width: 760px)"
+      },
+      {
+        "name": "short-gameplay",
+        "value": "(max-height: 550px)"
+      },
+      {
+        "name": "short-home",
+        "value": "(orientation: landscape) and (max-height: 540px)"
+      },
+      {
+        "name": "portrait",
+        "value": "(orientation: portrait)"
+      }
+    ],
+    "focus": {
+      "paper": "2px solid #964129; outline-offset: 2px",
+      "gameplay": "2px solid #eeedcf; outline-offset: 3px"
+    },
+    "assets": {
+      "fonts": ["/fonts/nunito.ttf", "/fonts/caveat.ttf"],
+      "originalArt": [
+        "/sketchbook/watercolor.png",
+        "/sketchbook/wash.png",
+        "/sketchbook/stroke.svg",
+        "/sketchbook/stillwater.png",
+        "/sketchbook/stillwater-tall.png",
+        "/sketchbook/views.png"
+      ]
+    },
+    "rampPolicy": "OKLCH preview ramps are synthesized metadata, not production palette additions. Canonical values retain source colors and alpha."
+  },
+  "components": [
+    {
+      "name": "Primary action",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Dark painted stroke action on paper.",
+      "html": "<button class=\"ds-primary\">Start match</button>",
+      "css": "@font-face{font-family:Nunito;src:url('/fonts/nunito.ttf');font-display:swap}@font-face{font-family:Caveat;src:url('/fonts/caveat.ttf');font-weight:400 700;font-display:swap}.ds-primary{position:relative;isolation:isolate;min-height:48px;padding:10px 24px;border:0;background:transparent;color:#fff6df;font:700 29px/1.1 Caveat,cursive;cursor:pointer}.ds-primary:before{content:\"\";position:absolute;z-index:-1;inset:-3px -10px;background:url(/sketchbook/wash.png) center/100% 246% no-repeat;filter:sepia(1) saturate(3) hue-rotate(121deg) brightness(.37)}.ds-primary:hover:before{filter:sepia(1) saturate(3.5) hue-rotate(121deg) brightness(.29)}.ds-primary:focus-visible{outline:2px solid #964129;outline-offset:3px}.ds-primary:active{transform:scale(.97)}.ds-primary:disabled{opacity:.48}"
+    },
+    {
+      "name": "Secondary action",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Transparent paper action.",
+      "html": "<button class=\"ds-secondary\">Return to Lobby</button>",
+      "css": "@font-face{font-family:Nunito;src:url('/fonts/nunito.ttf');font-display:swap}@font-face{font-family:Caveat;src:url('/fonts/caveat.ttf');font-weight:400 700;font-display:swap}.ds-secondary{font:800 17px/1.4 Nunito,sans-serif;min-height:48px;padding:10px 18px;background:transparent;border:0;color:#245355;cursor:pointer}.ds-secondary:hover{text-decoration:underline;text-underline-offset:5px}.ds-secondary:focus-visible{outline:2px solid #964129;outline-offset:3px}.ds-secondary:active{transform:scale(.97)}.ds-secondary:disabled{opacity:.48}"
+    },
+    {
+      "name": "Paper input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Underlined field with ink focus and rust validation.",
+      "html": "<label class=\"ds-field\">Guest name<input class=\"ds-input\" placeholder=\"Your name\"></label>",
+      "css": "@font-face{font-family:Nunito;src:url('/fonts/nunito.ttf');font-display:swap}@font-face{font-family:Caveat;src:url('/fonts/caveat.ttf');font-weight:400 700;font-display:swap}.ds-field{display:grid;gap:6px;font:600 17px/1.4 Nunito,sans-serif;color:#193e46}.ds-input{box-sizing:border-box;width:100%;min-height:48px;padding:6px 2px;font:inherit;color:#193e46;background:transparent;border:0;border-bottom:1px solid #779797;border-radius:0;caret-color:#193e46}.ds-input::placeholder{color:#566e70}.ds-input:hover,.ds-input:active{border-color:#193e46}.ds-input:focus-visible{outline:none;border-color:#193e46;box-shadow:0 2px 0 #487c73}.ds-input[aria-invalid=true]{border-color:#964129;box-shadow:0 2px 0 #964129}"
+    },
+    {
+      "name": "Move tool",
+      "kind": "button",
+      "refersTo": "tool",
+      "description": "Icon with painted jade selection.",
+      "html": "<button class=\"ds-tool\" aria-label=\"Move\" aria-pressed=\"true\"><svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 2v20M2 12h20M9 5l3-3 3 3M9 19l3 3 3-3M5 9l-3 3 3 3M19 9l3 3-3 3\"/></svg></button>",
+      "css": "@font-face{font-family:Nunito;src:url('/fonts/nunito.ttf');font-display:swap}@font-face{font-family:Caveat;src:url('/fonts/caveat.ttf');font-weight:400 700;font-display:swap}.ds-tool{box-sizing:border-box;position:relative;isolation:isolate;width:44px;height:44px;padding:9px;border:0;border-radius:50%;background:none;color:#eeedcf;cursor:pointer}.ds-tool svg{width:24px;height:24px}.ds-tool:is([aria-pressed=true],:hover){color:#193e46}.ds-tool:is([aria-pressed=true],:hover):before{content:\"\";position:absolute;z-index:-1;inset:3px 2px;background:#aed9c7;border-radius:54% 43% 62% 42%;transform:rotate(-12deg);box-shadow:3px -2px #aed9c766}.ds-tool:focus-visible{outline:2px solid #eeedcf;outline-offset:3px}.ds-tool:active{transform:scale(.97)}"
+    },
+    {
+      "name": "Paper sheet",
+      "kind": "card",
+      "refersTo": "paper-sheet",
+      "description": "Original watercolor material for menus, results and recovery.",
+      "html": "<section class=\"ds-sheet\"><h2>Brush &amp; Seek</h2><p>Waiting for players</p></section>",
+      "css": "@font-face{font-family:Nunito;src:url('/fonts/nunito.ttf');font-display:swap}@font-face{font-family:Caveat;src:url('/fonts/caveat.ttf');font-weight:400 700;font-display:swap}.ds-sheet{box-sizing:border-box;width:min(560px,100%);padding:52px 46px 100px;background:url(/sketchbook/watercolor.png) center/100% 100% no-repeat;color:#193e46;text-align:center;font:600 17px/1.4 Nunito,sans-serif;filter:drop-shadow(1px 9px 18px #092e3966)}.ds-sheet h2{font:700 clamp(40px,6svh,56px)/1 Caveat,cursive;margin:0 0 14px}.ds-sheet p{margin:0}.ds-sheet:hover,.ds-sheet:active{color:#193e46}.ds-sheet:focus-visible{outline:2px solid #964129;outline-offset:3px}"
+    },
+    {
+      "name": "Picture selection",
+      "kind": "card",
+      "refersTo": "picture-card",
+      "description": "Original picture with paper caption and rust selected outline.",
+      "html": "<button class=\"ds-picture\" aria-pressed=\"true\"><span>Stillwater</span></button>",
+      "css": "@font-face{font-family:Nunito;src:url('/fonts/nunito.ttf');font-display:swap}@font-face{font-family:Caveat;src:url('/fonts/caveat.ttf');font-weight:400 700;font-display:swap}.ds-picture{position:relative;width:min(320px,100%);aspect-ratio:16/9;padding:0;overflow:hidden;border:4px solid #fffdf3;border-radius:0;background:#193e46 url(/sketchbook/views.png) 0 0/201% 201%;box-shadow:0 2px 6px #173c4333;cursor:pointer}.ds-picture span{position:absolute;bottom:3px;left:3px;padding:3px 9px;background:#fff9e8ed;color:#193e46;font:700 20px/1.1 Caveat,cursive}.ds-picture[aria-pressed=true]{outline:2px solid #964129;outline-offset:1px}.ds-picture[aria-pressed=true] span{background:#964129;color:white}.ds-picture:hover{filter:brightness(1.04)}.ds-picture:focus-visible{outline:2px solid #964129;outline-offset:3px}.ds-picture:active{transform:scale(.97)}"
+    },
+    {
+      "name": "Brush flyout",
+      "kind": "custom",
+      "refersTo": "flyout",
+      "description": "Closed-by-default paper settings, shown expanded for preview.",
+      "html": "<section class=\"ds-flyout\"><h3>Brush</h3><label>Size<input class=\"ds-range\" aria-label=\"Brush size\" type=\"range\" min=\"1\" max=\"40\" value=\"10\"></label></section>",
+      "css": "@font-face{font-family:Nunito;src:url('/fonts/nunito.ttf');font-display:swap}@font-face{font-family:Caveat;src:url('/fonts/caveat.ttf');font-weight:400 700;font-display:swap}.ds-flyout{box-sizing:border-box;width:220px;padding:16px;background:#faf5e7;color:#193e46;border-radius:2px 6px 3px 5px;box-shadow:2px 5px 16px #102a3544;text-align:left;font:600 15px/1.4 Nunito,sans-serif;color-scheme:light}.ds-flyout h3{font:700 27px/1 Caveat,cursive;margin:0 0 10px}.ds-range{display:block;width:100%;min-height:32px;accent-color:#28746b}.ds-range:hover{cursor:pointer}.ds-range:focus-visible{outline:2px solid #964129;outline-offset:3px}.ds-range:active{accent-color:#193e46}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Sketchbook",
+    "overview": "The approved Sketchbook mockup is the spatial and artwork reference, not a mood board. Reuse its original assets, Nunito and Caveat, paper sheets, illustrated lake/tree, picture framing and icon strokes. Home and gameplay are Experience surfaces; forms, Lobby and recovery are Operate surfaces.\n\nThe illustrated world carries the atmosphere; paper, ink and brush marks carry the controls. Production screens reflect real server state and recipient permissions. The seven approved UI tickets are tracked individually under `.scratch/mockup-ui/issues`, with rendered comparisons for each ticket and independent integration.",
+    "keyCharacteristics": [
+      "Original illustrated scenery and watercolor paper.",
+      "Handwritten headings with legible, rounded body text.",
+      "Paint dabs, brush strokes and lightly framed pictures."
+    ],
+    "rules": [],
+    "dos": [
+      "Do reuse the original Sketchbook art and supplied Nunito/Caveat fonts.",
+      "Do preserve measured layouts at all four reference viewports and support reduced motion.",
+      "Do keep HTML controls and Phaser gameplay consistent with real server state and privacy permissions."
+    ],
+    "donts": [
+      "Don't replace paper assets, brush marks or icon strokes with a generic card system.",
+      "Don't ship prototype role choice, gameplay simulation, Skip ahead or sound controls.",
+      "Don't expose flip or spin controls before their gameplay tickets and API contract exist."
+    ]
+  }
+}

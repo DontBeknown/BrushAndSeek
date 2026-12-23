@@ -140,3 +140,17 @@ body.finishing
     font-size: 16px;
   }
 }
+
+body.finishing .result-sheet [data-host-results] button {
+  width: auto;
+}
+body.finishing .result-sheet .primary {
+  mask: none;
+  background: none;
+  position: relative;
+  isolation: isolate;
+}
+
+body.finishing #gameplay-panel {
+  width: 100%;
+}

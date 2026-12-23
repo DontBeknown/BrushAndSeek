@@ -51,6 +51,8 @@ for (const width of [1366, 375, 812, 768])
           }),
         ),
       );
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.emulateMedia({ reducedMotion: 'reduce' });
       await page.goto('/?room=TESTROOM');
       await expect(
         page.getByRole('link', { name: 'Home', exact: true }),
@@ -90,6 +92,7 @@ for (const width of [1366, 375, 812, 768])
         ),
       ).toBe(true);
       await page.screenshot({
+        fullPage: true,
         path: `test-results/ui-06/${outcome}-${width}.png`,
       });
     });

@@ -108,9 +108,27 @@ for (const count of [2, 6])
         );
       });
       try {
+        await page.emulateMedia({ reducedMotion: 'reduce' });
         await page.goto('/?room=TESTROOM');
         const panel = page.getByTestId('gameplay-canvas').locator('canvas');
         await expect(panel).toBeVisible();
+        const selectedBrush = page.getByRole('button', {
+          name: 'Brush',
+          exact: true,
+        });
+        await selectedBrush.focus();
+        await page.keyboard.press('Shift+Tab');
+        await page.keyboard.press('Tab');
+        await expect(selectedBrush).toBeFocused();
+        await expect(selectedBrush).toHaveCSS('outline-style', 'solid');
+        await expect(selectedBrush).toHaveCSS(
+          'outline-color',
+          'rgb(242, 238, 220)',
+        );
+        await page.screenshot({
+          fullPage: true,
+          path: `test-results/ui-04/focus-${count}-${width}.png`,
+        });
         await page
           .getByRole('button', {
             name: 'Color and brush settings',
@@ -120,6 +138,10 @@ for (const count of [2, 6])
         await page.getByLabel('Brush size').fill('25');
         await page.getByLabel('Brush opacity').fill('50');
         await page.getByLabel('Brush color').fill('#547a39');
+        await page.screenshot({
+          fullPage: true,
+          path: `test-results/ui-04/brush-${count}-${width}.png`,
+        });
         await page
           .getByRole('button', {
             name: 'Color and brush settings',
@@ -181,12 +203,25 @@ for (const count of [2, 6])
             ),
           )
           .toBe(true);
+        const normalCursor = await page
+          .locator('.paint-cursor')
+          .evaluate((el) => parseFloat((el as HTMLElement).style.width));
         await page
           .getByRole('button', { name: 'Zoom around Hider', exact: true })
           .click();
         await expect(
           page.getByRole('button', { name: 'Zoom around Hider', exact: true }),
         ).toHaveAttribute('aria-pressed', 'true');
+        await expect
+          .poll(() =>
+            page
+              .locator('.paint-cursor')
+              .evaluate((el) => parseFloat((el as HTMLElement).style.width)),
+          )
+          .toBeCloseTo(normalCursor * 3, 1);
+        await panel.click({
+          position: { x: box.width / 2, y: box.height / 2 },
+        });
         await page.keyboard.press('z');
         expect(
           await page.evaluate(

@@ -61,6 +61,7 @@ for (const count of [2, 6])
         page.getByTestId('roster').getByRole('listitem'),
       ).toHaveCount(count);
       await page.screenshot({
+        fullPage: true,
         path: `test-results/ui-02/lobby-${count}-${width}.png`,
       });
       expect(

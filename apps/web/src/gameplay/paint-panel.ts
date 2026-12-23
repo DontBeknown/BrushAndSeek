@@ -1,4 +1,4 @@
-import { STANDING_WIDTH } from '@brush-and-seek/geometry';
+import { STANDING_WIDTH, bodyScale } from '@brush-and-seek/geometry';
 import type { GameClient } from '../client/game-client';
 import { picturePaintPoint } from './paint-input';
 import type { View } from '@brush-and-seek/protocol';
@@ -18,14 +18,23 @@ export class PaintPanel {
   private paintSize = 10;
   private eraserSize = 10;
   private readonly resize: ResizeObserver;
+  private readonly cursor: HTMLElement;
+  private updatePreview = () => {};
   private picture = { width: 960, height: 540 };
   constructor(
     private readonly canvas: HTMLCanvasElement,
     private readonly client: GameClient,
     private readonly tools: HTMLElement,
     private readonly worldPoint: (e: PointerEvent) => { x: number; y: number },
+    private readonly zoom: () => number = () => 1,
   ) {
     canvas.dataset.tool = 'brush';
+    this.cursor = tools.querySelector<HTMLElement>('[data-brush-preview]')!;
+    this.cursor.parentElement!.remove();
+    this.cursor.className = 'paint-cursor';
+    this.cursor.hidden = true;
+    this.cursor.setAttribute('aria-hidden', 'true');
+    canvas.parentElement!.append(this.cursor);
     const brush = tools.querySelector<HTMLButtonElement>('[data-brush]')!,
       eraser = tools.querySelector<HTMLButtonElement>('[data-eraser]')!;
     const select = (erase: boolean) => {
@@ -46,6 +55,7 @@ export class PaintPanel {
       () => {
         this.stop();
         canvas.dataset.tool = 'move';
+        this.cursor.hidden = true;
         brush.setAttribute('aria-pressed', 'false');
         eraser.setAttribute('aria-pressed', 'false');
         tools
@@ -89,14 +99,40 @@ export class PaintPanel {
         `${Math.round(size * 100)}%`;
       tools.querySelector<HTMLOutputElement>('[data-opacity-value]')!.value =
         `${Math.round(this.settings().opacity * 100)}%`;
-      const dot = tools.querySelector<HTMLElement>('[data-brush-preview]')!;
-      dot.style.width =
-        dot.style.height = `${((STANDING_WIDTH * size * 0.32) / 512) * canvas.getBoundingClientRect().width}px`;
-      dot.style.background = this.settings().color;
+      const bounds = canvas.getBoundingClientRect();
+      const diameter =
+        STANDING_WIDTH *
+        size *
+        bodyScale(this.picture.width, this.picture.height) *
+        this.zoom();
+      this.cursor.style.width =
+        (diameter / this.picture.width) * bounds.width + 'px';
+      this.cursor.style.height =
+        (diameter / this.picture.height) * bounds.height + 'px';
       tools.querySelector<HTMLElement>('.current-color')!.style.background =
         tools.querySelector<HTMLInputElement>('[data-paint-color]')!.value;
-      dot.style.opacity = String(this.settings().opacity);
     };
+    this.updatePreview = preview;
+    canvas.addEventListener(
+      'pointermove',
+      (e) => {
+        this.cursor.hidden =
+          !client.canPaint() ||
+          !this.transform ||
+          canvas.dataset.tool === 'move';
+        const bounds = canvas.parentElement!.getBoundingClientRect();
+        this.cursor.style.left = e.clientX - bounds.left + 'px';
+        this.cursor.style.top = e.clientY - bounds.top + 'px';
+      },
+      options,
+    );
+    canvas.addEventListener(
+      'pointerleave',
+      () => {
+        this.cursor.hidden = true;
+      },
+      options,
+    );
     for (const input of tools.querySelectorAll('input'))
       input.addEventListener('input', preview, options);
     for (const swatch of tools.querySelectorAll<HTMLButtonElement>(
@@ -231,11 +267,14 @@ export class PaintPanel {
   ): void {
     this.transform = h;
     this.picture = { width, height };
+    this.updatePreview();
+    if (!h || !this.client.canPaint()) this.cursor.hidden = true;
   }
   destroy(): void {
     this.stop();
     this.unsubscribe();
     this.abort.abort();
     this.resize.disconnect();
+    this.cursor.remove();
   }
 }

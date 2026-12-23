@@ -495,6 +495,10 @@ export class GameClient {
     return this.store.subscribe(listener);
   }
 
+  dismissError(): void {
+    this.store.update({ error: null });
+  }
+
   async createLobby(displayName: string): Promise<Seat | null> {
     return this.takeSeat(() => this.transport.create(displayName));
   }

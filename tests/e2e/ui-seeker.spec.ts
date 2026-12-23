@@ -83,6 +83,7 @@ for (const count of [2, 6] as const)
         ),
       ).toBe(true);
       await page.screenshot({
+        fullPage: true,
         path: `test-results/ui-05/search-${count}-${width}.png`,
       });
     });

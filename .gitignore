@@ -8,3 +8,5 @@ coverage/
 .env*
 *.tsbuildinfo
 apps/worker/worker-configuration.d.ts
+
+.impeccable/review/

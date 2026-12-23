@@ -1,4 +1,4 @@
-@scope (body:is(.entry-screen, .sheet-screen)) {
+@scope (body:is(.entry-screen, .sheet-screen, .game-screen, .finishing, .recovery-screen)) {
   @font-face {
     font-family: Nunito;
     src: url('/fonts/nunito.ttf');

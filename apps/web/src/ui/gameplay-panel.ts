@@ -120,6 +120,7 @@ export class GameplayPanel {
       'M17 17l5 5M19 11a8 8 0 1 1-16 0 8 8 0 0 1 16 0M7 11h8M11 7v8',
     );
     rail.append(brush, eraser, color, move, poseButton, zoom);
+    for (const b of rail.querySelectorAll('button')) b.classList.add('tool');
     tools.append(rail, palette, pose);
     for (const [button, flyout] of [
       [color, palette],
@@ -167,6 +168,9 @@ export class GameplayPanel {
     window.addEventListener('keydown', (e) => {
       if (
         e.key.toLowerCase() === 'z' &&
+        !e.repeat &&
+        !(e.target instanceof HTMLTextAreaElement) &&
+        !(e.target instanceof HTMLElement && e.target.isContentEditable) &&
         client.canPaint() &&
         !(e.target instanceof HTMLInputElement) &&
         !(e.target instanceof HTMLSelectElement)
@@ -290,23 +294,28 @@ export class GameplayPanel {
       role === 'seeker' &&
       !['reveal', 'complete', 'settling'].includes(phase) &&
       (phase !== 'search' || !view.readyIds.includes(view.room.selfId));
+    const caught =
+      phase === 'search' && view.caughtIds.includes(view.room.selfId);
     this.root.querySelector<HTMLElement>('.waiting-emblem')!.hidden =
-      !loadingSeeker && phase !== 'loading';
-    const title = loadingSeeker
-      ? phase === 'search'
-        ? 'Loading pictures…'
-        : 'Hiders are painting'
-      : phase === 'loading'
-        ? 'Hold still'
-        : phase === 'settling'
-          ? 'Time’s up'
-          : phase === 'reveal' || complete
-            ? view.winner === 'seekers'
-              ? 'Seekers win!'
-              : view.winner === 'hiders'
-                ? 'Hiders win!'
-                : 'Finishing match…'
-            : 'Hide in plain sight';
+      !loadingSeeker && phase !== 'loading' && !caught;
+    const title =
+      caught && phase === 'search'
+        ? 'You were found'
+        : loadingSeeker
+          ? phase === 'search'
+            ? 'Loading pictures…'
+            : 'Hiders are painting'
+          : phase === 'loading'
+            ? 'Hold still'
+            : phase === 'settling'
+              ? 'Time’s up'
+              : phase === 'reveal' || complete
+                ? view.winner === 'seekers'
+                  ? 'Seekers win!'
+                  : view.winner === 'hiders'
+                    ? 'Hiders win!'
+                    : 'Finishing match…'
+                : 'Hide in plain sight';
     if (heading.textContent !== title) {
       heading.textContent = title;
       if (finishing) heading.focus();
@@ -320,7 +329,6 @@ export class GameplayPanel {
       view.winner === 'seekers'
         ? 'Every Hider was found.'
         : 'At least one Hider stayed hidden.';
-    const caught = view.caughtIds.includes(view.room.selfId);
     const cooldownMs = Math.max(
       0,
       (view.self.cooldownUntil ?? 0) - this.client.serverNow(),
@@ -383,17 +391,22 @@ export class GameplayPanel {
         !view.readyIds.includes(view.room.selfId));
     this.root.querySelector<HTMLElement>('.gameplay-canvas')!.hidden =
       complete ||
+      caught ||
+      phase === 'loading' ||
       phase === 'settling' ||
       waiting ||
       state?.connection !== 'connected';
     this.root.querySelector<HTMLElement>('.gameplay-waiting')!.hidden =
-      (!waiting && !(phase === 'loading' && role === 'hider')) || complete;
+      (!waiting && !caught && !(phase === 'loading' && role === 'hider')) ||
+      complete;
     this.root.querySelector<HTMLElement>('.gameplay-waiting')!.textContent =
-      phase === 'loading' && role === 'hider'
-        ? 'Waiting for Seekers to load. Your paint and position are saved.'
-        : 'Pictures loaded · ' +
-          [1, 2, 3, 4].filter((n) => !!this.client.background(n)).length +
-          ' of 4. Search starts when the Hiding timer ends.';
+      caught
+        ? 'Your teammates can still win. One Hider needs to stay hidden.'
+        : phase === 'loading' && role === 'hider'
+          ? 'Waiting for Seekers to load. Your paint and position are saved.'
+          : 'Pictures loaded · ' +
+            [1, 2, 3, 4].filter((n) => !!this.client.background(n)).length +
+            ' of 4. Search starts when the Hiding timer ends.';
     const seconds = Math.max(
       0,
       Math.ceil(((view.deadlineAt ?? 0) - this.client.serverNow()) / 1000),
@@ -401,11 +414,30 @@ export class GameplayPanel {
     const status = this.root.querySelector<HTMLElement>(
       '[data-testid="gameplay-status"]',
     )!;
+    const content = this.root.querySelector('.gameplay-content')!;
+    if (phase === 'settling') {
+      if (status.parentElement !== content) content.append(status);
+    } else if (status.parentElement === content) content.before(status);
     status.hidden = complete;
-    status.textContent =
-      phase === 'settling'
-        ? 'Checking the last guesses…'
-        : `${phase === 'hiding' ? 'Hiding' : phase === 'loading' ? 'Loading — Hiders frozen' : phase === 'reveal' ? 'Reveal' : role === 'seeker' ? 'Search · ' + Math.max(0, view.room.hiderSlots - view.caughtIds.length) + ' hidden' : 'Search'} · ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+    if (phase === 'settling') status.textContent = 'Checking the last guesses…';
+    else {
+      const label =
+        phase === 'hiding'
+          ? 'Hiding'
+          : phase === 'loading'
+            ? 'Loading — Hiders frozen'
+            : phase === 'reveal'
+              ? 'Reveal'
+              : role === 'seeker'
+                ? 'Search · ' +
+                  Math.max(0, view.room.hiderSlots - view.caughtIds.length) +
+                  ' hidden'
+                : 'Search';
+      const time = document.createElement('time');
+      time.textContent =
+        Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+      status.replaceChildren(document.createTextNode(label + ' '), time);
+    }
     for (const button of this.root.querySelectorAll<HTMLButtonElement>(
       '[data-slot]',
     )) {

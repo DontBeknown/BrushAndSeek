@@ -94,7 +94,7 @@ test('02 / I02: warning preserves focus, sends one confirmation and disables it 
   });
   await page.goto('/?room=TESTROOM');
   await expect(page.getByRole('heading', { name: 'Your Lobby' })).toBeVisible();
-  await page.getByRole('button', { name: 'Copy room code' }).focus();
+  await page.getByRole('button', { name: 'Copy code' }).focus();
   emit?.('session.status', {
     idleExpiresAt: serverAt + 120_000,
     absoluteExpiresAt: serverAt + 360_000,
@@ -102,9 +102,7 @@ test('02 / I02: warning preserves focus, sends one confirmation and disables it 
   await expect(
     page.getByRole('button', { name: 'Stay Connected', exact: true }),
   ).toBeVisible();
-  await expect(
-    page.getByRole('button', { name: 'Copy room code' }),
-  ).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Copy code' })).toBeFocused();
   await page
     .getByRole('button', { name: 'Stay Connected', exact: true })
     .click();
