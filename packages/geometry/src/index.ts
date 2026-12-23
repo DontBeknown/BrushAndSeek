@@ -6,6 +6,8 @@ export const POSES = [
   'sitting',
 ] as const;
 export { silhouetteDistance } from './hit-mask';
+export { moveHip } from './movement';
+export type { PicturePoint, HipBounds } from './movement';
 export type { Silhouette } from './hit-mask';
 export type Pose = (typeof POSES)[number];
 export type Facing = 'left' | 'right';
