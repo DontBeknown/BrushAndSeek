@@ -464,6 +464,17 @@ export class Match {
     this.appointPicker(picker, at);
   }
 
+  clearPicture(actor: string, slot: number, at: number): boolean {
+    this.advanceTo(at);
+    this.requirePicker(actor);
+    if (!Number.isInteger(slot) || slot < 1 || slot > 4)
+      throw new RuleError('INVALID_INPUT');
+    const before = this.state.pictures.length;
+    this.state.pictures = this.state.pictures.filter((p) => p.slot !== slot);
+    if (this.state.pictures.length === before) return false;
+    this.state.revision++;
+    return true;
+  }
   setPreset(
     actor: string,
     slot: number,

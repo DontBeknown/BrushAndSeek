@@ -94,7 +94,12 @@ export function installHiderControls(
       )
         return;
       const p = point(e);
-      if (silhouetteDistance(h, p, 960, 600) !== 0) return;
+      const picture = client.picture(h.slot);
+      if (
+        !picture ||
+        silhouetteDistance(h, p, picture.width, picture.height) !== 0
+      )
+        return;
       e.preventDefault();
       pointerId = e.pointerId;
       offset = { x: p.x - h.x, y: p.y - h.y };

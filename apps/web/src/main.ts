@@ -6,6 +6,7 @@ import { roomIdSchema } from '@brush-and-seek/protocol';
 import './style.css';
 import './entry.css';
 import './lobby.css';
+import './selection.css';
 
 import { SelectionPanel } from './ui/selection-panel';
 
@@ -118,12 +119,24 @@ codeInput.addEventListener('input', () => {
 client.subscribe((state) => {
   const room = state.room;
   document.body.dataset.phase = room?.phase ?? 'home';
+  const role = state.view?.assignments.find(
+    (a) => a.playerId === room?.selfId,
+  )?.role;
+  const waiting =
+    !!room &&
+    ((role === 'seeker' &&
+      (['hiding', 'loading'].includes(room.phase) ||
+        (room.phase === 'search' &&
+          !state.view?.readyIds.includes(room.selfId)))) ||
+      (role === 'hider' && room.phase === 'loading'));
+  document.body.classList.toggle('waiting-screen', waiting);
   document.body.classList.toggle(
     'sheet-screen',
     !!room &&
-      ['lobby', 'selection', 'appointment_wait', 'selection_wait'].includes(
+      (['lobby', 'selection', 'appointment_wait', 'selection_wait'].includes(
         room.phase,
-      ),
+      ) ||
+        waiting),
   );
   document.body.classList.toggle(
     'finishing',

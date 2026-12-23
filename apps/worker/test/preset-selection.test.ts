@@ -223,7 +223,7 @@ it.each([-1, 0, 1])(
     if (offset >= 0) {
       expect(result.deadlineAt).toBe(at + 210_000);
       expect(result.pictures.find((picture) => picture.slot === 2)?.url).toBe(
-        '/presets/v1/shrine.svg',
+        '/presets/v2/shrine.png',
       );
       expect(new Set(result.pictures.map((picture) => picture.url)).size).toBe(
         4,
@@ -334,6 +334,42 @@ it('03: a pending preset body cannot replace a picture after the selection deadl
   const locked = await sync(first, 'locked-after-body');
   expect(locked.room.phase).toBe('hiding');
   expect(locked.pictures.find((picture) => picture.slot === 1)?.url).toBe(
-    '/presets/v1/harbor.svg',
+    '/presets/v2/harbor.png',
+  );
+});
+
+it('UI03: picker can clear a saved choice with private, durable and idempotent replies', async () => {
+  vi.spyOn(Date, 'now').mockReturnValue(at);
+  const { host, first, guests, connections } = await fixture();
+  await command(first, {
+    type: 'match.start',
+    id: 'start-clear',
+    matchId: null,
+    data: { expectedRevision: (await roster(host)).revision },
+  });
+  const view = await sync(first, 'clear-roles');
+  const index = guests.findIndex((g) => g.seat.playerId === view.pickerId);
+  const picker = connections[index]!,
+    other = connections[1 - index]!;
+  const matchId = view.room.matchId!;
+  await put(guests[index]!, matchId, 1, 'meadow');
+  const action: LobbyAction = {
+    type: 'pictures.clear',
+    id: 'clear-choice',
+    matchId,
+    data: { slot: 1 },
+  };
+  expect(
+    await command(other, { ...action, id: 'forbidden-clear' }, 'error'),
+  ).toMatchObject({ data: { code: 'FORBIDDEN' } });
+  await command(picker, action);
+  expect((await sync(other, 'cleared-private')).pictures).toEqual([]);
+  expect((await sync(other, 'cleared-slots')).filledSlots).toEqual([]);
+  await put(guests[index]!, matchId, 1, 'harbor');
+  await command(picker, action);
+  expect((await sync(picker, 'clear-retry')).filledSlots).toEqual([1]);
+  await evictDurableObject(env.ROOMS.getByName(host.seat.roomId));
+  expect((await sync(picker, 'clear-restored')).pictures[0]?.url).toBe(
+    PRESETS[1].url,
   );
 });

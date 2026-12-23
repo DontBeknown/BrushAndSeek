@@ -46,7 +46,7 @@ export class GameplayScene extends Phaser.Scene {
         const source = pointer.event;
         if (source instanceof MouseEvent && source.button !== 0) return;
         const x = pointer.x / 960,
-          y = pointer.y / 600;
+          y = pointer.y / 540;
         if (x < 0 || x > 1 || y < 0 || y > 1) return;
         const bounds = this.game.canvas.getBoundingClientRect();
         const touch =
@@ -164,13 +164,13 @@ export class GameplayScene extends Phaser.Scene {
         : [this.slot];
     const grid = slots.length > 1;
     const height =
-      view.room.phase === 'reveal' && slots.length === 2 ? 300 : 600;
+      view.room.phase === 'reveal' && slots.length === 2 ? 270 : 540;
     if (this.scale.gameSize.height !== height)
       this.scale.setGameSize(960, height);
     for (const [index, slot] of slots.entries()) {
       const scale = grid ? 0.5 : 1;
       const offsetX = grid ? (index % 2) * 480 : 0;
-      const offsetY = grid ? Math.floor(index / 2) * 300 : 0;
+      const offsetY = grid ? Math.floor(index / 2) * 270 : 0;
       const picture = view.pictures.find((p) => p.slot === slot);
       const image = this.client.background(slot);
       if (!picture || !image) continue;
@@ -182,7 +182,7 @@ export class GameplayScene extends Phaser.Scene {
       this.add
         .image(offsetX, offsetY, key)
         .setOrigin(0)
-        .setDisplaySize(960 * scale, 600 * scale);
+        .setDisplaySize(960 * scale, 540 * scale);
       let predicted = this.client.predictedHider();
       if (predicted && this.client.canMove()) {
         if (this.predictionVersion !== this.client.predictionVersion) {
@@ -228,7 +228,7 @@ export class GameplayScene extends Phaser.Scene {
         const body = this.add
           .image(
             offsetX + hider.x * 960 * scale,
-            offsetY + hider.y * 600 * scale,
+            offsetY + hider.y * 540 * scale,
             this.paintedBody(hider),
           )
           .setOrigin(HIP.x / MASK_SIZE, HIP.y / MASK_SIZE)
@@ -236,6 +236,9 @@ export class GameplayScene extends Phaser.Scene {
             (bodyScale(picture.width, picture.height) * 960 * scale) /
               2 /
               picture.width,
+            (bodyScale(picture.width, picture.height) * 540 * scale) /
+              2 /
+              picture.height,
           )
           .setFlipX(hider.facing === 'left')
           .setAngle(hider.spinAngle);
@@ -244,7 +247,7 @@ export class GameplayScene extends Phaser.Scene {
           this.add
             .circle(
               offsetX + hider.x * 960 * scale,
-              offsetY + hider.y * 600 * scale,
+              offsetY + hider.y * 540 * scale,
               48 * scale,
             )
             .setStrokeStyle(3, 0x964129);
@@ -271,14 +274,14 @@ export class GameplayScene extends Phaser.Scene {
         this.add
           .rectangle(
             offsetX + 480 * scale,
-            offsetY + 300 * scale,
+            offsetY + 270 * scale,
             960 * scale - 6,
-            600 * scale - 6,
+            540 * scale - 6,
           )
           .setStrokeStyle(6, 0xfffdf3);
         this.add.text(
           offsetX + 10,
-          offsetY + 600 * scale - 36,
+          offsetY + 540 * scale - 36,
           PRESETS.find((p) => p.url === picture.url)?.name ?? `Picture ${slot}`,
           {
             fontFamily: 'Caveat, cursive',
@@ -298,7 +301,7 @@ export class GameplayScene extends Phaser.Scene {
       this.add
         .text(
           feedback.x * 960,
-          feedback.y * 600,
+          feedback.y * 540,
           feedback.outcome === 'find' ? '✓' : '×',
           {
             fontFamily: 'Caveat, cursive',
@@ -323,7 +326,7 @@ export class GameplayScene extends Phaser.Scene {
       this.client.serverNow() - caught.at < 300
     ) {
       this.add
-        .circle(caught.x * 960, caught.y * 600, 48)
+        .circle(caught.x * 960, caught.y * 540, 48)
         .setStrokeStyle(3, 0xaed9c7);
       if (this.catchKey !== caught.id) {
         this.catchKey = caught.id;
@@ -345,7 +348,7 @@ export function createGameplay(
     type: Phaser.AUTO,
     parent,
     width: 960,
-    height: 600,
+    height: 540,
     backgroundColor: '#ece4d7',
     audio: { noAudio: true },
     scene: [scene],
@@ -353,7 +356,7 @@ export function createGameplay(
       mode: Phaser.Scale.FIT,
       autoCenter: Phaser.Scale.CENTER_BOTH,
       width: 960,
-      height: 600,
+      height: 540,
     },
   });
   // A reconnect can reveal a scene that booted inside the hidden Lobby panel.

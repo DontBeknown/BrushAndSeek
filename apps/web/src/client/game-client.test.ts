@@ -91,7 +91,7 @@ function hidingSnapshot(revision = 1) {
   };
 }
 const decodedImage = () =>
-  ({ naturalWidth: 960, naturalHeight: 600 }) as HTMLImageElement;
+  ({ naturalWidth: 960, naturalHeight: 540 }) as HTMLImageElement;
 
 it('09: paints the pending source Pose, discards stale gestures at completion and waits for fresh movement', () => {
   vi.useFakeTimers();

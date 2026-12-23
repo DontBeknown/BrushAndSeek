@@ -618,6 +618,7 @@ export class RoomObject extends DurableObject<Env> {
             'lobby.return',
             'pictures.appoint',
             'pictures.confirm',
+            'pictures.clear',
             'pictures.ready',
             'seeker.guess',
             'seeker.view',
@@ -782,6 +783,7 @@ export class RoomObject extends DurableObject<Env> {
         case 'lobby.return':
         case 'pictures.appoint':
         case 'pictures.confirm':
+        case 'pictures.clear':
         case 'pictures.ready':
         case 'seeker.guess':
         case 'hider.update':
@@ -811,6 +813,7 @@ export class RoomObject extends DurableObject<Env> {
           | 'lobby.return'
           | 'pictures.appoint'
           | 'pictures.confirm'
+          | 'pictures.clear'
           | 'pictures.ready'
           | 'seeker.guess'
           | 'seeker.view'
@@ -880,6 +883,9 @@ export class RoomObject extends DurableObject<Env> {
           break;
         case 'pictures.appoint':
           lobby.appoint(seat.player_id, action.data.playerId, at);
+          break;
+        case 'pictures.clear':
+          lobby.clearPicture(seat.player_id, action.data.slot, at);
           break;
         case 'pictures.confirm':
           lobby.confirm(seat.player_id, at);

@@ -4,7 +4,7 @@
 
 **Blocked by:** 01 Home and guest entry.
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Keep accepted slots, timeout fill, readiness privacy and restore behavior.
-- [ ] Use correct landscape framing and verify gallery, waits and real image preloading.
+- [x] Keep accepted slots, timeout fill, readiness privacy and restore behavior.
+- [x] Use correct landscape framing and verify gallery, waits and real image preloading.

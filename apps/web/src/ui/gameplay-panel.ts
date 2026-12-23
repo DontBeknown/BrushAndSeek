@@ -20,7 +20,7 @@ export class GameplayPanel {
     private readonly root: HTMLElement,
     private readonly client: GameClient,
   ) {
-    root.innerHTML = `<div class="gameplay-content"><div class="result-emblem" aria-hidden="true"><svg viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6l5 5 4-8 4 8 5-5-2 11H5ZM6 21h12"/></svg></div><h2 tabindex="-1">Hide in plain sight</h2><p data-result-copy hidden>Here’s where they hid.</p><p data-testid="gameplay-status" role="status"></p>
+    root.innerHTML = `<div class="gameplay-content"><i class="emblem eye waiting-emblem" aria-hidden="true" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2 12Q12-3 22 12Q12 27 2 12ZM16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0"/></svg></i><div class="result-emblem" aria-hidden="true"><svg viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6l5 5 4-8 4 8 5-5-2 11H5ZM6 21h12"/></svg></div><h2 tabindex="-1">Hide in plain sight</h2><p data-result-copy hidden>Here’s where they hid.</p><p data-testid="gameplay-status" role="status"></p>
       <nav aria-label="View picture">${[1, 2, 3, 4].map((slot) => `<button type="button" data-slot="${slot}" aria-pressed="${slot === 1}">Picture ${slot}</button>`).join('')}</nav>
       <p class="guess-feedback" data-testid="guess-feedback" role="status"></p><div class="gameplay-canvas" data-testid="gameplay-canvas" role="img" aria-label="Picture and visible Hider silhouettes"></div>
       <aside class="paint-tools" data-paint-tools data-testid="paint-tools" hidden><h3>Brush settings</h3><div class="paint-actions"><button type="button" data-brush aria-pressed="true">Brush</button><button type="button" data-eraser aria-pressed="false">Eraser</button></div>
@@ -150,23 +150,37 @@ export class GameplayPanel {
       '.gameplay-canvas',
     )!.style.aspectRatio =
       phase === 'reveal' && new Set(view.hiders.map((h) => h.slot)).size === 2
-        ? '16 / 5'
-        : '8 / 5';
+        ? '32 / 9'
+        : '16 / 9';
     this.root.classList.toggle('finish-screen', finishing);
     this.root
       .querySelector('.gameplay-content')!
       .classList.toggle('result-sheet', finishing);
     const heading = this.root.querySelector('h2')!;
-    const title =
-      phase === 'settling'
-        ? 'Final guesses'
-        : phase === 'reveal' || complete
-          ? view.winner === 'seekers'
-            ? 'Seekers win!'
-            : view.winner === 'hiders'
-              ? 'Hiders win!'
-              : 'Finishing match…'
-          : 'Hide in plain sight';
+    const role = view.assignments.find(
+      (a) => a.playerId === view.room.selfId,
+    )?.role;
+    const loadingSeeker =
+      role === 'seeker' &&
+      !['reveal', 'complete', 'settling'].includes(phase) &&
+      (phase !== 'search' || !view.readyIds.includes(view.room.selfId));
+    this.root.querySelector<HTMLElement>('.waiting-emblem')!.hidden =
+      !loadingSeeker && phase !== 'loading';
+    const title = loadingSeeker
+      ? phase === 'search'
+        ? 'Loading pictures…'
+        : 'Hiders are painting'
+      : phase === 'loading'
+        ? 'Hold still'
+        : phase === 'settling'
+          ? 'Final guesses'
+          : phase === 'reveal' || complete
+            ? view.winner === 'seekers'
+              ? 'Seekers win!'
+              : view.winner === 'hiders'
+                ? 'Hiders win!'
+                : 'Finishing match…'
+            : 'Hide in plain sight';
     if (heading.textContent !== title) {
       heading.textContent = title;
       if (finishing) heading.focus();
@@ -204,8 +218,7 @@ export class GameplayPanel {
                 : '';
     this.root.querySelector<HTMLElement>('nav')!.hidden = finishing;
     this.root.querySelector<HTMLElement>('[data-retry]')!.hidden =
-      complete ||
-      (finishing && !state?.error?.includes('Retry picture loading'));
+      complete || !state?.error?.includes('Retry picture loading');
     const host = view.room.selfId === view.room.hostPlayerId;
     this.root.querySelector<HTMLElement>('[data-host-results]')!.hidden = !host;
     this.root.querySelector<HTMLElement>('[data-guest-results]')!.hidden = host;
@@ -231,7 +244,13 @@ export class GameplayPanel {
     this.root.querySelector<HTMLElement>('.gameplay-canvas')!.hidden =
       complete || waiting || state?.connection !== 'connected';
     this.root.querySelector<HTMLElement>('.gameplay-waiting')!.hidden =
-      !waiting || complete;
+      (!waiting && !(phase === 'loading' && role === 'hider')) || complete;
+    this.root.querySelector<HTMLElement>('.gameplay-waiting')!.textContent =
+      phase === 'loading' && role === 'hider'
+        ? 'Waiting for Seekers to load. Your paint and position are saved.'
+        : 'Pictures loaded · ' +
+          [1, 2, 3, 4].filter((n) => !!this.client.background(n)).length +
+          ' of 4. Search starts when the Hiding timer ends.';
     const seconds = Math.max(
       0,
       Math.ceil(((view.deadlineAt ?? 0) - this.client.serverNow()) / 1000),

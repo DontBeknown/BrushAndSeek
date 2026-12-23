@@ -19,37 +19,37 @@ export const PRESETS = [
   {
     id: 'meadow',
     name: 'Meadow',
-    url: '/presets/v1/meadow.svg',
+    url: '/presets/v2/meadow.png',
     width: 960,
-    height: 600,
+    height: 540,
   },
   {
     id: 'harbor',
     name: 'Harbor',
-    url: '/presets/v1/harbor.svg',
+    url: '/presets/v2/harbor.png',
     width: 960,
-    height: 600,
+    height: 540,
   },
   {
     id: 'shrine',
     name: 'Shrine',
-    url: '/presets/v1/shrine.svg',
+    url: '/presets/v2/shrine.png',
     width: 960,
-    height: 600,
+    height: 540,
   },
   {
     id: 'maples',
     name: 'Maples',
-    url: '/presets/v1/maples.svg',
+    url: '/presets/v2/maples.png',
     width: 960,
-    height: 600,
+    height: 540,
   },
 ] as const;
 export const presetRequestSchema = z.strictObject({ presetId: presetIdSchema });
 export const pictureSchema = z.object({
   slot: slotSchema,
   kind: z.literal('preset'),
-  url: z.string().regex(/^\/presets\/v1\/[a-z]+\.svg$/),
+  url: z.string().regex(/^\/presets\/(?:v1\/[a-z]+\.svg|v2\/[a-z]+\.png)$/),
   width: z.number().int().positive(),
   height: z.number().int().positive(),
 });
@@ -296,6 +296,12 @@ export const lobbyActionSchema = z.discriminatedUnion('type', [
     data: z.strictObject({ playerId: idSchema }),
   }),
   z.strictObject({ ...actionFields, type: z.literal('pictures.confirm') }),
+  z.strictObject({
+    ...actionFields,
+    type: z.literal('pictures.clear'),
+    matchId: idSchema,
+    data: z.strictObject({ slot: slotSchema }),
+  }),
   z.strictObject({
     ...actionFields,
     matchId: idSchema,

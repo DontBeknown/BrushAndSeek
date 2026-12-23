@@ -75,12 +75,12 @@ Example request to `POST /api/v1/rooms` and its 201 response
 
 **Picture** is `{slot, kind, url, width, height}`. Kind is `upload` or `preset`. The picker awaits all four PUT responses before confirming selection. Retry the same PUT only while that slot still needs the same content. Serialize replacements per slot. Freeze the manifest on confirmation.
 
-The local preset-only implementation accepts JSON `{presetId}` with one of `meadow`, `harbor`, `shrine` or `maples`. Each resolves to a fixed `/presets/v1/<presetId>.svg` URL and a 960 × 600 image. A repeated identical PUT during selection returns the accepted Picture without changing revision or extending idle time. Recheck session, Match scope, phase and picker authority after reading the complete body; a replacement completed after the selection deadline cannot overwrite an already accepted slot. Upload bytes remain unsupported until ticket 16. Manually accepted presets may repeat in separate slots; automatic filling never repeats an already selected preset or a preset from the same fill.
+The local preset-only implementation accepts JSON `{presetId}` with one of `meadow`, `harbor`, `shrine` or `maples`. Each resolves to a fixed `/presets/v2/<presetId>.png` URL and a 960 × 540 image. Existing Match checkpoints retain their pinned v1 SVG catalogue and dimensions. A repeated identical PUT during selection returns the accepted Picture without changing revision or extending idle time. Recheck session, Match scope, phase and picker authority after reading the complete body; a replacement completed after the selection deadline cannot overwrite an already accepted slot. Upload bytes remain unsupported until ticket 16. Manually accepted presets may repeat in separate slots; automatic filling never repeats an already selected preset or a preset from the same fill.
 
 For example, a PUT body `{"presetId":"meadow"}` for slot 1 returns:
 
 ```json
-{"slot":1,"kind":"preset","url":"/presets/v1/meadow.svg","width":960,"height":600}
+{"slot":1,"kind":"preset","url":"/presets/v2/meadow.png","width":960,"height":540}
 ```
 
 Only the current picker receives selected Picture entries during selection. Other participants receive the filled slot numbers, then all four locked Pictures on Hiding entry. Static preset files are public; recipient filtering protects the current manifest and also establishes the boundary needed by later private uploads.
@@ -109,6 +109,7 @@ Connect to `wss://<host>/api/v1/rooms/K7PD/socket`. Wait for the first snapshot 
 | `match.rematch` | `{expectedRevision}` | Host after completion, scoped to the finished match. Repeat all start checks with the same seats connected, then draw roles for a fresh match ID. |
 | `lobby.return` | `{}` | Host after completion. Return to Lobby to change the roster or configuration. |
 | `pictures.appoint` | `{playerId}` | Host chooses a connected Seeker during the [15-second appointment window](../game/state-machine.md#picker-appointment). Reject new appointments after the window closes or a picker is assigned with `WRONG_PHASE`. |
+| `pictures.clear` | `{slot}` | Picker in selection only. Remove the accepted slot, commit before publishing recipient views; empty slots are a no-op. Standard action-ID retries replay the prior reply and never clear a subsequent replacement. Stale Match IDs and non-pickers are rejected. Reconnect snapshots restore accepted slots; non-pickers receive only filled slot numbers until lock. |
 | `pictures.confirm` | `{}` | Picker in selection with four valid slots. Start Hiding and assign distinct random spots once. |
 | `pictures.ready` | `{}` | Assigned Seeker after decoding all four backgrounds in Hiding, loading or active Search. Repeats have no additional effect. |
 | `hider.update` | `{seq, move, dragTarget?, strokes}` | Uncaught owner in Hiding or Search. During a [pending Search transition](../game/state-machine.md#hider-controls-during-a-search-switch), send `move: [0,0]` without a drag target with paint samples. |

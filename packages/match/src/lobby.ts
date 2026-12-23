@@ -506,6 +506,11 @@ export class Lobby {
     match.appoint(actor, this.state.hostPlayerId, picker, at);
     this.state.revision++;
   }
+  clearPicture(actor: string, slot: number, at: number): void {
+    this.advanceTo(at);
+    if (this.requireMatch().clearPicture(actor, slot, at))
+      this.state.revision++;
+  }
   setPreset(actor: string, slot: number, presetId: string, at: number) {
     this.advanceTo(at);
     const result = this.requireMatch().setPreset(actor, slot, presetId, at);

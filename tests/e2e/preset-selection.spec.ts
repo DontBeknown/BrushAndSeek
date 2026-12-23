@@ -5,18 +5,12 @@ import type { Page, BrowserContext } from '@playwright/test';
 import { PRESETS } from '@brush-and-seek/protocol';
 
 async function choosePictures(page: Page) {
-  for (const [index, preset] of PRESETS.entries()) {
-    const group = page.getByRole('group', {
-      name: `Picture ${index + 1}`,
-      exact: true,
-    });
-    await group.getByRole('radio', { name: preset.name, exact: true }).check();
-    await group
-      .getByRole('button', { name: `Save picture ${index + 1}`, exact: true })
-      .click();
-    await expect(
-      group.getByText(`Accepted: ${preset.name}`, { exact: true }),
-    ).toBeVisible();
+  for (const preset of PRESETS) {
+    const button = page
+      .getByRole('group', { name: 'Preset gallery' })
+      .getByRole('button', { name: preset.name, exact: true });
+    await button.click();
+    await expect(button).toHaveAttribute('aria-pressed', 'true');
   }
   const loaded = await page.evaluate(
     async (urls) =>
@@ -27,7 +21,7 @@ async function choosePictures(page: Page) {
               const image = new Image();
               image.onload = () =>
                 resolve(
-                  image.naturalWidth === 960 && image.naturalHeight === 600,
+                  image.naturalWidth === 960 && image.naturalHeight === 540,
                 );
               image.onerror = () => resolve(false);
               image.src = url;
@@ -40,9 +34,7 @@ async function choosePictures(page: Page) {
   await page
     .getByRole('button', { name: 'Confirm pictures', exact: true })
     .click();
-  await expect(
-    page.getByRole('heading', { name: 'Pictures locked', exact: true }),
-  ).toBeVisible();
+  await expect(page.getByTestId('gameplay-status')).toContainText('Hiding');
 }
 
 test('03: two players select presets and restore the same locked set on reload', async ({
@@ -90,9 +82,7 @@ test('03: two players select presets and restore the same locked set on reload',
       .getByRole('button', { name: 'Start match', exact: true })
       .click();
     for (const page of [host, guest])
-      await expect(
-        page.getByRole('heading', { name: 'Picture selection', exact: true }),
-      ).toBeVisible();
+      await expect(page.getByTestId('self-role')).toContainText('You are a');
     const picker = (await host.getByTestId('picker-controls').isVisible())
       ? host
       : guest;
@@ -100,11 +90,9 @@ test('03: two players select presets and restore the same locked set on reload',
     await expect(waiting.getByTestId('picker-controls')).toBeHidden();
     await choosePictures(picker);
     for (const page of [host, guest]) {
+      await expect(page.getByTestId('gameplay-status')).toContainText('Hiding');
       await expect(
-        page.getByRole('heading', { name: 'Pictures locked', exact: true }),
-      ).toBeVisible();
-      await expect(
-        page.getByTestId('locked-manifest').getByRole('listitem'),
+        page.getByTestId('locked-manifest').locator('li'),
       ).toHaveCount(4);
       await expect(
         page.getByRole('button', { name: 'Leave Lobby', exact: true }),
@@ -112,9 +100,7 @@ test('03: two players select presets and restore the same locked set on reload',
     }
     await verifyHiding([host, guest]);
     await picker.reload();
-    await expect(
-      picker.getByRole('heading', { name: 'Pictures locked', exact: true }),
-    ).toBeVisible();
+    await expect(picker.getByTestId('gameplay-status')).toContainText('Hiding');
     await expect(picker.getByTestId('locked-manifest')).toContainText('Shrine');
     await picker.setViewportSize({ width: 375, height: 812 });
     expect(
@@ -230,11 +216,9 @@ test('03: six players use the 2-Seeker 4-Hider layout and the Host appoints one 
     await choosePictures(visible[0]!);
     await verifyHiding(pages);
     for (const page of pages) {
+      await expect(page.getByTestId('gameplay-status')).toContainText('Hiding');
       await expect(
-        page.getByRole('heading', { name: 'Pictures locked', exact: true }),
-      ).toBeVisible();
-      await expect(
-        page.getByTestId('locked-manifest').getByRole('listitem'),
+        page.getByTestId('locked-manifest').locator('li'),
       ).toHaveCount(4);
     }
   } finally {

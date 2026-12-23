@@ -1,5 +1,4 @@
-import { PRESETS, presetIdSchema } from '@brush-and-seek/protocol';
-import type { PresetId } from '@brush-and-seek/protocol';
+import { PRESETS } from '@brush-and-seek/protocol';
 import type { GameClient, ClientState } from '../client/game-client';
 
 export class SelectionPanel {
@@ -7,7 +6,6 @@ export class SelectionPanel {
   private previousPhase = '';
   private previousMatch: string | null = null;
   private appointmentKey = '';
-  private readonly drafts = new Map<number, PresetId>();
 
   constructor(
     private readonly root: HTMLElement,
@@ -30,40 +28,45 @@ export class SelectionPanel {
         <div id="selection-complete" hidden><p>Pictures locked. Hiders have 90 seconds to prepare.</p><ol id="locked-manifest" data-testid="locked-manifest"></ol></div>
       </section>`;
     const pickerControls = this.query('#picker-controls');
-    for (let slot = 1; slot <= 4; slot++) {
-      const form = document.createElement('form');
-      form.method = 'post';
-      form.action = '/api/v1/rooms';
-      form.innerHTML = `<fieldset id="picture-${slot}"><legend>Picture ${slot}</legend><div class="preset-grid">${PRESETS.map(
-        (preset) => `
-        <div class="preset-option"><input class="choice-radio" type="radio" id="picture-${slot}-${preset.id}" name="preset" value="${preset.id}" required />
-        <label for="picture-${slot}-${preset.id}"><img src="${preset.url}" alt="" width="${preset.width}" height="${preset.height}" loading="lazy" /><span>${preset.name}</span></label></div>`,
-      ).join('')}</div>
-        <p id="accepted-${slot}" class="muted">No picture accepted yet</p><button type="submit" class="secondary">Save picture ${slot}</button></fieldset>`;
-      form.addEventListener('change', () => {
-        const preset = presetIdSchema.safeParse(
-          new FormData(form).get('preset'),
-        );
-        if (preset.success) this.drafts.set(slot, preset.data);
-      });
-      form.addEventListener('submit', (event) => {
-        event.preventDefault();
-        const preset = presetIdSchema.safeParse(
-          new FormData(form).get('preset'),
-        );
-        if (!preset.success) {
-          form.querySelector<HTMLInputElement>('input')?.focus();
+    pickerControls.innerHTML =
+      '<div class="preset-gallery grid" role="group" aria-label="Preset gallery">' +
+      PRESETS.map(
+        (p) =>
+          '<button type="button" class="scene" data-preset="' +
+          p.id +
+          '" aria-label="' +
+          p.name +
+          '" aria-pressed="false"><img src="' +
+          p.url +
+          '" alt="" width="' +
+          p.width +
+          '" height="' +
+          p.height +
+          '"><span>' +
+          p.name +
+          '</span></button>',
+      ).join('') +
+      '</div>';
+    for (const p of PRESETS)
+      this.query<HTMLButtonElement>(
+        '[data-preset="' + p.id + '"]',
+      ).addEventListener('click', () => {
+        const view = this.state?.view;
+        if (!view) return;
+        const accepted = view.pictures.find((picture) => picture.url === p.url);
+        if (accepted) {
+          void client.clearPicture(accepted.slot);
           return;
         }
-        void client.selectPreset(slot, preset.data);
+        const slot = [1, 2, 3, 4].find((n) => !view.filledSlots.includes(n));
+        if (slot) void client.selectPreset(slot, p.id);
       });
-      pickerControls.append(form);
-    }
     const confirm = document.createElement('button');
     confirm.id = 'confirm-pictures';
     confirm.type = 'button';
     confirm.className = 'primary';
     confirm.textContent = 'Confirm pictures';
+    confirm.setAttribute('aria-label', 'Confirm pictures');
     confirm.addEventListener('click', () => {
       void client.confirmPictures();
     });
@@ -108,15 +111,16 @@ export class SelectionPanel {
     this.state = state;
     const { room, view } = state;
     this.root.hidden =
-      room === null || ['settling', 'reveal', 'complete'].includes(room.phase);
+      room === null ||
+      !['lobby', 'selection', 'appointment_wait', 'selection_wait'].includes(
+        room.phase,
+      );
     if (!room) {
       this.previousPhase = '';
       this.previousMatch = null;
-      this.drafts.clear();
       return;
     }
     if (this.previousMatch !== room.matchId) {
-      this.drafts.clear();
       this.previousMatch = room.matchId;
     }
     const host = room.hostPlayerId === room.selfId;
@@ -224,28 +228,32 @@ export class SelectionPanel {
     }
     this.query<HTMLFieldSetElement>('#appointment-controls').disabled = busy;
     const picker = room.phase === 'selection' && view?.pickerId === room.selfId;
-    if (!picker) this.drafts.clear();
     this.query('#picker-controls').hidden = !picker;
-    for (let slot = 1; slot <= 4; slot++) {
-      this.query<HTMLFieldSetElement>(`#picture-${slot}`).disabled =
-        !picker || busy;
-      const accepted = PRESETS.find(
-        (preset) =>
-          preset.url ===
-          view?.pictures.find((picture) => picture.slot === slot)?.url,
+    for (const p of PRESETS) {
+      const button = this.query<HTMLButtonElement>(
+        '[data-preset="' + p.id + '"]',
       );
-      if (accepted?.id === this.drafts.get(slot)) this.drafts.delete(slot);
-      const chosen = this.drafts.get(slot) ?? accepted?.id;
-      for (const input of this.root.querySelectorAll<HTMLInputElement>(
-        `#picture-${slot} input`,
-      ))
-        input.checked = input.value === chosen;
-      this.query(`#accepted-${slot}`).textContent = accepted
-        ? `Accepted: ${accepted.name}`
-        : 'No picture accepted yet';
+      const accepted = view?.pictures.find((picture) => picture.url === p.url);
+      button.disabled = !picker || busy;
+      button.setAttribute('aria-pressed', String(!!accepted));
+      button.classList.toggle('active', !!accepted);
+      button.querySelector('span')!.textContent =
+        (accepted ? accepted.slot + ' · ' : '') + p.name;
     }
+    this.root.parentElement?.classList.toggle('picker-mode', !!picker);
+    if (picker)
+      this.query('#selection-message').textContent =
+        'You’re the Seeker and image picker. Tap in play order. Empty slots fill at timeout.';
+    if (!inLobby && room.phase === 'selection' && view?.pickerId)
+      this.query('#stage-title').textContent = picker
+        ? 'Pick four pictures'
+        : role === 'hider'
+          ? 'You’re a Hider'
+          : 'You’re a Seeker';
     this.query<HTMLButtonElement>('#confirm-pictures').disabled =
       busy || view?.filledSlots.length !== 4;
+    this.query<HTMLButtonElement>('#confirm-pictures').textContent =
+      'Confirm pictures · ' + (view?.filledSlots.length ?? 0) + '/4';
     this.query('#selection-complete').hidden = room.phase !== 'hiding';
     if (room.phase === 'hiding') {
       this.query('#locked-manifest').replaceChildren(

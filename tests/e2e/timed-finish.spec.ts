@@ -110,7 +110,7 @@ test('05: a two-picture Reveal uses one canvas row on touch and the Host can ret
     page.getByRole('heading', { name: 'Hiders win!', exact: true }),
   ).toBeVisible();
   const canvas = page.getByTestId('gameplay-canvas').locator('canvas');
-  await expect(canvas).toHaveAttribute('height', '300');
+  await expect(canvas).toHaveAttribute('height', '270');
   await expect(canvas).toHaveAttribute('width', '960');
   await expect(
     page.getByRole('button', { name: 'Retry picture loading', exact: true }),
@@ -120,7 +120,7 @@ test('05: a two-picture Reveal uses one canvas row on touch and the Host can ret
       const bounds = await canvas.boundingBox();
       return Math.round((bounds!.width / bounds!.height) * 10) / 10;
     })
-    .toBe(3.2);
+    .toBe(3.6);
   await page.locator('#gameplay-panel').screenshot({
     path: 'test-results/ticket-05/two-picture-reveal-touch.png',
   });

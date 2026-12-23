@@ -11,3 +11,7 @@ Checks: lint, typecheck, 176 unit tests, 62 Worker tests, browser build and Work
 ## UI02 Lobby and role handoff
 
 The Lobby uses the original sheet, two-column pigment roster, compact Host steppers and copy icon. Steppers submit server configuration directly; guests cannot change them. Role handoff uses the actual assignment with the mockup emblem rather than prototype role-choice buttons. Picker appointment remains server-authorized. Captures: `test-results/ui-02/lobby-{2,6}-{1366,375}.png`, inspected against the supplied Lobby reference. Legacy browser flows now use the visible steppers. Lint, typecheck, 176 unit tests, 62 Worker tests, build/dry run and 9 applicable browser cases passed.
+
+## UI03 Picture selection and waiting screens
+
+The original four landscape quadrants are served as pinned v2 960 × 540 PNG presets; existing v1 Match checkpoints remain supported. The numbered gallery saves choices immediately and lets the picker clear an accepted slot through an authenticated, deduplicated command. Other roles receive filled slot numbers only until lock. Waiting screens use real readiness and decoded-image counts. Main/Reveal framing now follows 16:9. Captures: test-results/ui-03/picker-{1366,375}.png, inspected against the supplied art. Lint, typecheck, 177 unit tests, 63 Worker tests, build/dry run and four browser cases passed, including both required team layouts and reload.

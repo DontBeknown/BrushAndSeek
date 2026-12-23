@@ -976,6 +976,19 @@ export class GameClient {
     });
   }
 
+  clearPicture(slot: number): Promise<boolean> {
+    const matchId = this.store.current.room?.matchId;
+    if (!matchId) return Promise.resolve(false);
+    return this.sendControl({
+      type: 'pictures.clear',
+      id: crypto.randomUUID(),
+      matchId,
+      data: { slot },
+    });
+  }
+  picture(slot: number) {
+    return this.store.current.view?.pictures.find((p) => p.slot === slot);
+  }
   async selectPreset(slot: number, presetId: PresetId): Promise<boolean> {
     const room = this.store.current.room;
     if (
