@@ -5,6 +5,7 @@ import { HttpRoomTransport } from './transport/room-transport';
 import { roomIdSchema } from '@brush-and-seek/protocol';
 import './style.css';
 import './entry.css';
+import './lobby.css';
 
 import { SelectionPanel } from './ui/selection-panel';
 
@@ -16,13 +17,13 @@ function element<T extends HTMLElement>(selector: string): T {
 
 element('#app').innerHTML = `
 ${entryMarkup}
-  <section id="lobby" class="lobby paper" hidden aria-labelledby="lobby-title">
-    <p class="eyebrow">Everyone starts here</p><div class="lobby-heading"><h1 id="lobby-title" tabindex="-1">Your Lobby</h1><span id="connection" role="status"></span></div>
-    <div class="invite"><div><span class="muted">Room code</span><strong data-testid="room-code" id="lobby-code"></strong></div><button id="copy" type="button" class="secondary">Copy room code</button></div>
-    <p id="roster-summary" class="muted"></p><ul id="roster" data-testid="roster" aria-label="Lobby players"></ul>
+  <section id="lobby" class="lobby panel stack lobby-sheet" hidden aria-labelledby="lobby-title">
+    <div class="lobby-heading lobby-only"><h1 id="lobby-title" tabindex="-1" aria-label="Your Lobby">Lobby</h1><span id="connection" role="status"></span></div>
+    <div class="invite row lobby-only"><div><span class="muted">Room · </span><strong data-testid="room-code" id="lobby-code"></strong></div><button id="copy" type="button" class="secondary" aria-label="Copy code"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M9 9h12v12H9zM15 5V3H3v12h2"/></svg>Copy code</button></div>
+    <p id="roster-summary" class="visually-hidden lobby-only"></p><ul class="lobby-only" id="roster" data-testid="roster" aria-label="Lobby players"></ul>
     <div id="selection-panel"></div><section id="gameplay-panel" hidden></section>
     <button id="leave" type="button" class="secondary">Leave Lobby</button>
-    <a href="/" class="home-link">Back to home</a>
+    <a href="/" class="home-link lobby-only">Back to home</a>
   </section>
   <p id="session-announcement" role="status" class="visually-hidden"></p>
   <aside id="session-banner" data-testid="session-banner" class="session-banner" hidden>
@@ -116,6 +117,14 @@ codeInput.addEventListener('input', () => {
 
 client.subscribe((state) => {
   const room = state.room;
+  document.body.dataset.phase = room?.phase ?? 'home';
+  document.body.classList.toggle(
+    'sheet-screen',
+    !!room &&
+      ['lobby', 'selection', 'appointment_wait', 'selection_wait'].includes(
+        room.phase,
+      ),
+  );
   document.body.classList.toggle(
     'finishing',
     !!room && ['settling', 'reveal', 'complete'].includes(room.phase),
@@ -156,24 +165,21 @@ client.subscribe((state) => {
       const item = document.createElement('li');
       const avatar = document.createElement('span');
       avatar.className = `avatar tone-${index % 4}`;
-      avatar.textContent = [...player.displayName][0] ?? '?';
+      avatar.textContent = '';
       avatar.setAttribute('aria-hidden', 'true');
       const identity = document.createElement('div');
       const name = document.createElement('strong');
-      name.textContent = player.displayName;
+      name.textContent =
+        player.displayName + (player.playerId === room.selfId ? ' (you)' : '');
       const detail = document.createElement('small');
       detail.textContent =
-        [
-          player.playerId === room.selfId ? 'You' : null,
-          player.playerId === room.hostPlayerId ? 'Lobby Host' : null,
-        ]
-          .filter(Boolean)
-          .join(' · ') || 'Guest';
+        player.playerId === room.hostPlayerId ? 'Host · ' : '';
       identity.append(name, detail);
       const presence = document.createElement('span');
       presence.className = player.connected ? 'presence online' : 'presence';
       presence.textContent = player.connected ? 'Connected' : 'Disconnected';
-      item.append(avatar, identity, presence);
+      detail.append(presence);
+      item.append(avatar, identity);
       return item;
     }),
   );

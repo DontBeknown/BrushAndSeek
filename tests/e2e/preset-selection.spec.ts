@@ -1,3 +1,4 @@
+import { configureTeams } from './helpers/ui-actions';
 import { observeHiding, verifyHiding } from './hiding-assertions';
 import { expect, test } from '@playwright/test';
 import type { Page, BrowserContext } from '@playwright/test';
@@ -83,7 +84,7 @@ test('03: two players select presets and restore the same locked set on reload',
       2,
     );
     await expect(
-      guest.getByRole('button', { name: 'Apply team sizes', exact: true }),
+      guest.getByRole('button', { name: 'More Seekers', exact: true }),
     ).toBeDisabled();
     await host
       .getByRole('button', { name: 'Start match', exact: true })
@@ -148,17 +149,7 @@ test('03: six players use the 2-Seeker 4-Hider layout and the Host appoints one 
     await expect(
       host.getByRole('heading', { name: 'Your Lobby' }),
     ).toBeVisible();
-    await host
-      .getByRole('group', { name: 'Seekers', exact: true })
-      .getByRole('radio', { name: '2', exact: true })
-      .check();
-    await host
-      .getByRole('group', { name: 'Hiders', exact: true })
-      .getByRole('radio', { name: '4', exact: true })
-      .check();
-    await host
-      .getByRole('button', { name: 'Apply team sizes', exact: true })
-      .click();
+    await configureTeams(host);
     await expect(host.getByTestId('team-summary')).toHaveText(
       '2 Seekers · 4 Hiders',
     );

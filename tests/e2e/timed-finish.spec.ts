@@ -1,3 +1,4 @@
+import { configureTeams } from './helpers/ui-actions';
 import { expect, test } from '@playwright/test';
 import type { BrowserContext, Page } from '@playwright/test';
 import { PRESETS, viewSchema } from '@brush-and-seek/protocol';
@@ -185,27 +186,7 @@ test('05: both layouts finish on the server clock, show Reveal and rematch or re
         host.getByRole('button', { name: 'Start match', exact: true }),
       ).toBeVisible();
       if (count === 6) {
-        await host
-          .getByRole('group', { name: 'Seekers', exact: true })
-          .getByRole('radio', { name: '2', exact: true })
-          .check();
-        await host
-          .getByRole('group', { name: 'Hiders', exact: true })
-          .getByRole('radio', { name: '4', exact: true })
-          .check();
-        await expect(
-          host
-            .getByRole('group', { name: 'Seekers', exact: true })
-            .getByRole('radio', { name: '2', exact: true }),
-        ).toBeChecked();
-        await expect(
-          host
-            .getByRole('group', { name: 'Hiders', exact: true })
-            .getByRole('radio', { name: '4', exact: true }),
-        ).toBeChecked();
-        await host
-          .getByRole('button', { name: 'Apply team sizes', exact: true })
-          .click();
+        await configureTeams(host);
         await expect(host.getByTestId('team-summary')).toHaveText(
           '2 Seekers · 4 Hiders',
         );

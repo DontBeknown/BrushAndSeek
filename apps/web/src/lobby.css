@@ -1,0 +1,259 @@
+body.sheet-screen {
+  --sheet: url('/sketchbook/watercolor.png') center/100% 100% no-repeat;
+}
+body.sheet-screen #app {
+  max-width: none;
+  padding: 0;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+}
+body.sheet-screen .app-header {
+  border: 0;
+  padding: 8px 24px;
+}
+body.sheet-screen .app-header a {
+  margin-right: auto;
+  display: grid;
+  place-items: center;
+}
+body.sheet-screen footer,
+body.sheet-screen #connection,
+body.sheet-screen .home-link {
+  display: none;
+}
+body.sheet-screen
+  .feedback:has(#error[hidden]):has(#status:empty):has(#resume[hidden]) {
+  display: none;
+}
+body.sheet-screen #lobby {
+  background: var(--sheet);
+  color: #193e46;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  filter: drop-shadow(1px 9px 18px #092e3966);
+  width: min(560px, calc(100% - 20px));
+  max-width: none;
+  margin: auto auto auto 7vw;
+  padding: 38px 46px 95px;
+  gap: 10px;
+  text-align: center;
+}
+body[data-phase='lobby'] #lobby {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+body.sheet-screen .lobby-heading {
+  display: block;
+  grid-row: 1;
+}
+body.sheet-screen #lobby-title {
+  font:
+    700 56px/1 Caveat,
+    cursive;
+  margin: 0;
+}
+body.sheet-screen .invite {
+  border: 0;
+  background: none;
+  padding: 0;
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  grid-row: 2;
+}
+body.sheet-screen .invite > div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+body.sheet-screen #lobby-code {
+  font: inherit;
+  letter-spacing: 0;
+}
+body.sheet-screen #copy {
+  min-height: 44px;
+  padding: 0 8px;
+  background: none;
+  border: 0;
+  color: #193e46;
+}
+body.sheet-screen #selection-panel,
+body[data-phase='lobby'] #team-setup {
+  display: contents;
+}
+body.sheet-screen #teams-form {
+  grid-row: 3;
+}
+body.sheet-screen .team-steppers {
+  display: flex;
+  justify-content: center;
+  gap: 28px;
+  padding: 8px 0;
+  border: 0;
+  margin: 0;
+}
+body.sheet-screen .team-steppers > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+}
+body.sheet-screen .team-steppers button {
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #964129;
+  font:
+    700 26px Caveat,
+    cursive;
+}
+body.sheet-screen #roster {
+  grid-row: 4;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 20px;
+  margin: 0;
+  padding: 4px 0 0;
+  border-top: 1px solid #153a462a;
+}
+body.sheet-screen #roster li {
+  display: grid;
+  grid-template-columns: 25px minmax(0, 1fr);
+  gap: 6px;
+  border-bottom: 1px solid #153a462a;
+  padding: 9px 0;
+  background: none;
+  text-align: left;
+}
+body.sheet-screen #roster .avatar {
+  width: 21px;
+  height: 22px;
+  min-width: 0;
+  border-radius: 53% 46% 54% 38%;
+  transform: rotate(-15deg);
+  background: #cb6c44;
+  grid-row: span 2;
+  margin-top: 5px;
+  box-shadow: 3px -3px #cb6c4444;
+}
+body.sheet-screen #roster li:nth-child(2) .avatar {
+  background: #449e98;
+}
+body.sheet-screen #roster li:nth-child(3) .avatar {
+  background: #8d89ac;
+}
+body.sheet-screen #roster li:nth-child(4) .avatar {
+  background: #d2a039;
+}
+body.sheet-screen #roster li:nth-child(5) .avatar {
+  background: #5f8cb8;
+}
+body.sheet-screen #roster li:nth-child(6) .avatar {
+  background: #8c9f59;
+}
+body.sheet-screen #roster strong,
+body.sheet-screen #roster small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+body.sheet-screen #roster small,
+body.sheet-screen .presence,
+body.sheet-screen #start-hint {
+  color: #416063;
+  font-size: 14px;
+}
+body.sheet-screen .presence {
+  grid-column: 2;
+  padding: 0;
+  background: none;
+}
+body.sheet-screen .presence:before {
+  display: none;
+}
+body.sheet-screen #start-hint {
+  grid-row: 5;
+  margin: 0;
+}
+body.sheet-screen #start-match {
+  grid-row: 6;
+  justify-self: center;
+  width: min(310px, 100%);
+}
+body.sheet-screen #leave {
+  grid-row: 7;
+  color: #964129;
+  margin: 0;
+}
+body.sheet-screen:not([data-phase='lobby']) .lobby-only {
+  display: none !important;
+}
+body.sheet-screen #selection-stage {
+  width: 100%;
+}
+body.sheet-screen #self-role {
+  font:
+    700 27px Caveat,
+    cursive;
+}
+@media (max-width: 760px) {
+  body.sheet-screen #lobby {
+    margin: auto;
+    padding: 36px 24px 85px;
+  }
+  body.sheet-screen #lobby-title {
+    font-size: 44px;
+  }
+  body.sheet-screen .team-steppers {
+    gap: 4px;
+  }
+  body.sheet-screen .team-steppers > div {
+    gap: 0;
+    font-size: 15px;
+  }
+  body.sheet-screen #roster {
+    column-gap: 10px;
+  }
+  body.sheet-screen #roster li {
+    grid-template-columns: 18px minmax(0, 1fr);
+    font-size: 15px;
+  }
+  body.sheet-screen #roster .avatar {
+    width: 16px;
+    height: 17px;
+  }
+}
+
+body.sheet-screen #lobby button {
+  position: relative;
+  isolation: isolate;
+}
+
+body.sheet-screen #self-role {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+body.sheet-screen .invite {
+  margin: 0;
+}
+body.sheet-screen .invite .muted {
+  font-size: 16px;
+}
+body.sheet-screen #copy {
+  display: flex;
+  align-items: center;
+}
+body.sheet-screen #leave {
+  border: 0;
+  background: none;
+  font-size: 15px;
+}
+body.sheet-screen #lobby-title:focus-visible {
+  outline: none;
+}

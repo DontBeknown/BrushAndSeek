@@ -7,7 +7,6 @@ export class SelectionPanel {
   private previousPhase = '';
   private previousMatch: string | null = null;
   private appointmentKey = '';
-  private teamsDirty = false;
   private readonly drafts = new Map<number, PresetId>();
 
   constructor(
@@ -17,14 +16,8 @@ export class SelectionPanel {
     root.className = 'selection-panel';
     root.innerHTML = `
       <section id="team-setup">
-        <h2 id="teams-title" tabindex="-1">Team sizes</h2><p data-testid="team-summary" id="team-summary"></p>
-        <form id="teams-form" aria-labelledby="teams-title" method="post" action="/api/v1/rooms">
-          <fieldset id="teams-controls"><legend>Choose the teams</legend>
-            <fieldset><legend>Seekers</legend><div class="radio-row">${[1, 2].map((value) => `<label for="seekers-${value}"><input id="seekers-${value}" name="seekers" type="radio" value="${value}" />${value}</label>`).join('')}</div></fieldset>
-            <fieldset><legend>Hiders</legend><div class="radio-row">${[1, 2, 3, 4].map((value) => `<label for="hiders-${value}"><input id="hiders-${value}" name="hiders" type="radio" value="${value}" />${value}</label>`).join('')}</div></fieldset>
-            <button type="submit" class="secondary">Apply team sizes</button>
-          </fieldset>
-        </form>
+        <h2 id="teams-title" tabindex="-1" class="visually-hidden">Team sizes</h2><p data-testid="team-summary" id="team-summary" class="visually-hidden"></p>
+        <form id="teams-form"><fieldset id="teams-controls" class="team-steppers"><div role="group" aria-label="Seekers"><button type="button" data-team="seekers" data-step="-1" aria-label="Fewer Seekers">−</button><span data-count="seekers"></span><button type="button" data-team="seekers" data-step="1" aria-label="More Seekers">+</button></div><div role="group" aria-label="Hiders"><button type="button" data-team="hiders" data-step="-1" aria-label="Fewer Hiders">−</button><span data-count="hiders"></span><button type="button" data-team="hiders" data-step="1" aria-label="More Hiders">+</button></div></fieldset></form>
         <p id="start-hint" class="muted"></p><button id="start-match" type="button" class="primary">Start match</button>
       </section>
       <section id="selection-stage" hidden>
@@ -75,23 +68,22 @@ export class SelectionPanel {
       void client.confirmPictures();
     });
     pickerControls.append(confirm);
-    const teams = this.query<HTMLFormElement>('#teams-form');
-    teams.addEventListener('change', () => {
-      this.teamsDirty = true;
-    });
-    teams.addEventListener('submit', (event) => {
-      event.preventDefault();
-      const values = new FormData(teams);
-      void client
-        .configureTeams(
-          Number(values.get('seekers')),
-          Number(values.get('hiders')),
-        )
-        .then((accepted) => {
-          if (accepted) this.teamsDirty = false;
-          if (this.state) this.render(this.state);
-        });
-    });
+    for (const button of this.root.querySelectorAll<HTMLButtonElement>(
+      '[data-team]',
+    ))
+      button.addEventListener('click', () => {
+        const room = this.state?.room;
+        if (!room) return;
+        const delta = Number(button.dataset.step);
+        void client.configureTeams(
+          room.seekerSlots + (button.dataset.team === 'seekers' ? delta : 0),
+          room.hiderSlots + (button.dataset.team === 'hiders' ? delta : 0),
+        );
+      });
+    this.query<HTMLFormElement>('#teams-form').addEventListener(
+      'submit',
+      (event) => event.preventDefault(),
+    );
     this.query('#start-match').addEventListener('click', () => {
       void client.startMatch();
     });
@@ -135,14 +127,20 @@ export class SelectionPanel {
     this.query<HTMLFieldSetElement>('#teams-controls').disabled = !host || busy;
     this.query('#team-summary').textContent =
       `${room.seekerSlots} Seeker${room.seekerSlots === 1 ? '' : 's'} · ${room.hiderSlots} Hider${room.hiderSlots === 1 ? '' : 's'}`;
-    if (!inLobby || !host) this.teamsDirty = false;
-    if (!this.teamsDirty)
-      for (const input of this.root.querySelectorAll<HTMLInputElement>(
-        '#teams-form input',
-      ))
-        input.checked =
-          Number(input.value) ===
-          (input.name === 'seekers' ? room.seekerSlots : room.hiderSlots);
+    this.query('[data-count="seekers"]').textContent =
+      room.seekerSlots + (room.seekerSlots === 1 ? ' Seeker' : ' Seekers');
+    this.query('[data-count="hiders"]').textContent =
+      room.hiderSlots + (room.hiderSlots === 1 ? ' Hider' : ' Hiders');
+    for (const button of this.root.querySelectorAll<HTMLButtonElement>(
+      '[data-team]',
+    )) {
+      const count =
+        button.dataset.team === 'seekers' ? room.seekerSlots : room.hiderSlots;
+      button.disabled =
+        Number(button.dataset.step) < 0
+          ? count <= 1
+          : count >= (button.dataset.team === 'seekers' ? 2 : 4);
+    }
     const ready =
       room.players.length === room.seekerSlots + room.hiderSlots &&
       room.players.every((player) => player.connected);
@@ -166,6 +164,14 @@ export class SelectionPanel {
     this.query('#self-role').textContent = role
       ? `You are a ${role === 'seeker' ? 'Seeker' : 'Hider'}.`
       : 'Drawing roles…';
+    if (role) {
+      const target = this.query('#self-role');
+      const text = target.textContent;
+      target.innerHTML = `<i class="emblem ${role === 'seeker' ? 'eye' : 'brush'}" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="${role === 'seeker' ? 'M2 12Q12-3 22 12Q12 27 2 12ZM16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0' : 'M14 4 5 15l4 4L20 8q3-4 0-5t-6 1M5 15q-5 0-4 7 6 1 8-3'}"/></svg></i>`;
+      target.append(document.createTextNode(text ?? ''));
+    }
+    if (room.phase === 'selection' && !view?.pickerId)
+      this.query('#stage-title').textContent = 'Choose an image picker';
     const pickerName = room.players.find(
       (player) => player.playerId === view?.pickerId,
     )?.displayName;

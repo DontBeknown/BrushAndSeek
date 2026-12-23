@@ -1,3 +1,4 @@
+import { configureTeams } from './helpers/ui-actions';
 import { expect, test } from '@playwright/test';
 import type { BrowserContext, Page } from '@playwright/test';
 import { PRESETS, viewSchema } from '@brush-and-seek/protocol';
@@ -203,22 +204,12 @@ test('06/07: both layouts move by keyboard and touch, stop and win on the last f
       await host.page.goto(`/?room=${roomId}`);
       await expect(
         host.page.getByRole('button', {
-          name: 'Apply team sizes',
+          name: 'More Seekers',
           exact: true,
         }),
       ).toBeEnabled();
       if (count === 6) {
-        await host.page
-          .getByRole('group', { name: 'Seekers', exact: true })
-          .getByRole('radio', { name: '2', exact: true })
-          .check();
-        await host.page
-          .getByRole('group', { name: 'Hiders', exact: true })
-          .getByRole('radio', { name: '4', exact: true })
-          .check();
-        await host.page
-          .getByRole('button', { name: 'Apply team sizes', exact: true })
-          .click();
+        await configureTeams(host.page);
         await expect(host.page.getByTestId('team-summary')).toHaveText(
           '2 Seekers · 4 Hiders',
         );

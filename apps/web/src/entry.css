@@ -1,4 +1,4 @@
-@scope (body.entry-screen) {
+@scope (body:is(.entry-screen, .sheet-screen)) {
   @font-face {
     font-family: Nunito;
     src: url('/fonts/nunito.ttf');

@@ -4,7 +4,7 @@
 
 **Blocked by:** 01 Home and guest entry.
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Render real seats and authority; keep role draws and deadlines server-owned.
-- [ ] Verify both required team layouts, reconnect and Host/guest screenshots.
+- [x] Render real seats and authority; keep role draws and deadlines server-owned.
+- [x] Verify both required team layouts, reconnect and Host/guest screenshots.
