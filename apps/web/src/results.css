@@ -1,0 +1,142 @@
+body.finishing {
+  min-height: 100svh;
+  font-weight: 600;
+  background: #132f3d url('/sketchbook/stillwater.png') center/cover fixed;
+  isolation: isolate;
+}
+body.finishing::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background: #0f364545;
+  z-index: -1;
+  pointer-events: none;
+}
+body.finishing #app {
+  max-width: none;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+}
+body.finishing .app-header {
+  display: flex;
+  height: 64px;
+  padding: 8px 24px;
+  justify-content: space-between;
+  border: 0;
+}
+body.finishing .app-header .round {
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  background: #0c29399c;
+  color: #eeedcf;
+  border: 0;
+  border-radius: 50%;
+  padding: 12px;
+}
+body.finishing .app-header svg {
+  width: 24px;
+  height: 24px;
+}
+body.finishing #lobby {
+  width: min(560px, calc(100% - 20px));
+  margin: auto auto auto 7vw;
+  max-width: none;
+}
+body.finishing[data-phase='reveal'] #lobby {
+  width: min(760px, max(530px, calc(155svh - 550px)));
+  margin: auto;
+}
+body.finishing .result-sheet {
+  padding: 52px 46px 100px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  color: #193e46;
+}
+body.finishing .result-sheet h2 {
+  font:
+    700 clamp(40px, 6svh, 56px)/1 Caveat,
+    cursive;
+  margin: 0;
+  color: #193e46;
+}
+body.finishing .result-sheet p {
+  margin: 0;
+  font-size: 17px;
+}
+body.finishing .result-emblem {
+  margin: 0;
+}
+body.finishing [data-result-copy] {
+  order: 1;
+}
+body.finishing .studio {
+  order: 2;
+  width: 100%;
+}
+body.finishing .film {
+  display: none;
+}
+body.finishing[data-phase='reveal'] [data-testid='gameplay-status'] {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #143544ed;
+  color: #eeedcf;
+  padding: 7px 16px;
+  border-radius: 4px;
+  font-variant-numeric: tabular-nums;
+}
+body.finishing .gameplay-canvas {
+  border-radius: 2px;
+}
+body.finishing [data-results] {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+body.finishing [data-host-results] {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+}
+body.finishing .result-sheet .primary {
+  min-width: 130px;
+  min-height: 48px;
+  padding: 10px 24px;
+}
+body.finishing .result-sheet .secondary {
+  font-size: 17px;
+  min-height: 48px;
+}
+body.finishing #gameplay-panel {
+  margin: 0;
+  border: 0;
+}
+body.finishing
+  .feedback:has(#error[hidden]):has(#status:empty):has(#resume[hidden]) {
+  display: none;
+}
+@media (max-width: 760px) {
+  body.finishing #lobby,
+  body.finishing[data-phase='reveal'] #lobby {
+    width: calc(100% - 20px);
+    margin: auto;
+  }
+  body.finishing .result-sheet {
+    padding: 36px 24px 85px;
+    gap: 10px;
+  }
+  body.finishing .result-sheet p {
+    font-size: 16px;
+  }
+}

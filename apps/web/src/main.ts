@@ -8,6 +8,7 @@ import './entry.css';
 import './lobby.css';
 import './selection.css';
 import './gameplay.css';
+import './results.css';
 
 import { SelectionPanel } from './ui/selection-panel';
 

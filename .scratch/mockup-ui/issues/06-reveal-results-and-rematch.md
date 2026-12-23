@@ -4,7 +4,7 @@
 
 **Blocked by:** 04 Hider gameplay; 05 Seeker gameplay.
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Verify server deadlines, survivor framing, fresh-match rematches and return to Lobby.
-- [ ] Compare both victory outcomes and layouts on desktop and touch.
+- [x] Verify server deadlines, survivor framing, fresh-match rematches and return to Lobby.
+- [x] Compare both victory outcomes and layouts on desktop and touch.

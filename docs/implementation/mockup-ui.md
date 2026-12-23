@@ -23,3 +23,7 @@ The original full landscape, dark backdrop, phase clock, thumbnail strip and ico
 ## UI05 Seeker gameplay
 
 Search now uses the original wide picture, compact live clock/hidden count and numbered landscape thumbnails. Only ready Seekers receive this surface; waiting and recipient privacy stay authoritative. Immediate guesses, private miss cooldown and find feedback use the existing API. Captures: test-results/ui-05/search-{2,6}-{1366,375,812,768}.png. Lint, typecheck, 178 unit tests, 63 Worker tests, build/dry run and 10 browser cases passed, including real-clock Hiding privacy, keyboard/touch movement, resized touch coordinates, personal cooldown and last-find victory in both required layouts.
+
+## UI06 Reveal, results and rematch
+
+Settlement freezes the canvas and shows the Time’s up paper card. Survivor Reveal uses the original landscape framing and a separate clock above the sheet; victory sheets retain Home/Menu, the crown and actual Host or guest actions. Rematch/return continue through the server. Captures: test-results/ui-06/{reveal,hiders,seekers,guest,settling}-{1366,375,812,768}.png, with the mobile clock overlap corrected and recaptured. Lint, typecheck, 178 unit tests, 63 Worker tests and build/dry run passed. Twenty-two browser cases passed, including full server-clock Hiding/Search/Reveal, both team layouts, survivor-only framing, fresh Match IDs and unchanged seats; twenty visual cases were rerun after the clock fix.

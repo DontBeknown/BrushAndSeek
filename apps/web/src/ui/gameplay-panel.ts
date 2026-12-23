@@ -34,6 +34,7 @@ export class GameplayPanel {
       <div data-results hidden><p>At least one Hider stayed hidden.</p><div data-host-results><button type="button" class="primary" data-rematch>Rematch</button><button type="button" class="secondary" data-return>Back to Lobby</button></div><p data-guest-results>Waiting for the Host to choose a rematch or return to the Lobby.</p><p data-rematch-hint></p></div></div>`;
     const canvas = root.querySelector<HTMLElement>('.gameplay-canvas')!;
     const content = root.querySelector('.gameplay-content')!;
+    content.before(root.querySelector('[data-testid="gameplay-status"]')!);
     const studio = document.createElement('div');
     studio.className = 'studio';
     content.insertBefore(studio, canvas);
@@ -298,7 +299,7 @@ export class GameplayPanel {
       : phase === 'loading'
         ? 'Hold still'
         : phase === 'settling'
-          ? 'Final guesses'
+          ? 'Time’s up'
           : phase === 'reveal' || complete
             ? view.winner === 'seekers'
               ? 'Seekers win!'
@@ -381,7 +382,10 @@ export class GameplayPanel {
       (!['search', 'settling'].includes(phase) ||
         !view.readyIds.includes(view.room.selfId));
     this.root.querySelector<HTMLElement>('.gameplay-canvas')!.hidden =
-      complete || waiting || state?.connection !== 'connected';
+      complete ||
+      phase === 'settling' ||
+      waiting ||
+      state?.connection !== 'connected';
     this.root.querySelector<HTMLElement>('.gameplay-waiting')!.hidden =
       (!waiting && !(phase === 'loading' && role === 'hider')) || complete;
     this.root.querySelector<HTMLElement>('.gameplay-waiting')!.textContent =
@@ -400,7 +404,7 @@ export class GameplayPanel {
     status.hidden = complete;
     status.textContent =
       phase === 'settling'
-        ? 'Play is frozen while final guesses settle.'
+        ? 'Checking the last guesses…'
         : `${phase === 'hiding' ? 'Hiding' : phase === 'loading' ? 'Loading — Hiders frozen' : phase === 'reveal' ? 'Reveal' : role === 'seeker' ? 'Search · ' + Math.max(0, view.room.hiderSlots - view.caughtIds.length) + ' hidden' : 'Search'} · ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
     for (const button of this.root.querySelectorAll<HTMLButtonElement>(
       '[data-slot]',
