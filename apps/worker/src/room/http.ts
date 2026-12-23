@@ -33,6 +33,20 @@ export function errorResponse(error: unknown): Response {
       error.status,
     );
   if (error instanceof LobbyError) {
+    if (error.code === 'SEQ_GAP' || error.code === 'RATE_LIMITED')
+      return json(
+        {
+          error: {
+            code: error.code,
+            message:
+              error.code === 'SEQ_GAP'
+                ? 'Refresh the movement stream.'
+                : 'Wait before the next movement update.',
+            ...(error.expectedSeq ? { expectedSeq: error.expectedSeq } : {}),
+          },
+        },
+        409,
+      );
     if (error.code === 'INVALID_INPUT')
       return json(
         {

@@ -624,6 +624,44 @@ footer {
   background: #ece4d7;
   border-radius: 1rem;
 }
+.movement-tools {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #193e46;
+}
+.movement-tools button {
+  background: #aed9c7;
+  border: 0;
+  border-radius: 48% 52% 46% 54%;
+  min-width: 48px;
+  min-height: 48px;
+  font-family: Caveat, cursive;
+  font-size: 24px;
+}
+.movement-tools p {
+  font-size: 14px;
+}
+@media (min-width: 900px) {
+  .gameplay-content {
+    position: relative;
+  }
+  .movement-tools {
+    position: absolute;
+    left: -56px;
+    top: 50%;
+  }
+  .movement-tools button {
+    padding: 8px;
+  }
+  .movement-tools button span {
+    display: block;
+    font-size: 16px;
+  }
+  .movement-tools p {
+    display: none;
+  }
+}
 
 body.finishing {
   background: #142e39 url('/sketchbook/stillwater.png') center / cover fixed;

@@ -13,6 +13,7 @@ export function moveHip(
   obstacles: readonly PicturePoint[],
   width: number,
   height: number,
+  onSegment?: (point: PicturePoint, fraction: number) => void,
 ): PicturePoint {
   let x = start.x * width,
     y = start.y * height;
@@ -20,6 +21,7 @@ export function moveHip(
     dy = displacementPx.y;
   const radius = 0.015 * Math.min(width, height);
   const epsilon = 1e-9;
+  let fraction = 0;
   // Each pass spends displacement or removes its inward component. A bounded
   // fallback stops safely in degenerate multi-contact configurations.
   for (let pass = 0; pass < 32 && Math.hypot(dx, dy) > epsilon; pass++) {
@@ -56,6 +58,8 @@ export function moveHip(
     }
     x += dx * first;
     y += dy * first;
+    fraction += (1 - fraction) * first;
+    onSegment?.({ x: x / width, y: y / height }, fraction);
     dx *= 1 - first;
     dy *= 1 - first;
     if (!normals.length || first === 1) break;

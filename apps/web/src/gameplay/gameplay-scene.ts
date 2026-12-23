@@ -8,6 +8,7 @@ import {
   bodyScale,
 } from '@brush-and-seek/geometry';
 import type { GameClient, ClientState } from '../client/game-client';
+import { installHiderControls } from './hider-controls';
 
 export class GameplayScene extends Phaser.Scene {
   private unsubscribe: (() => void) | undefined;
@@ -18,11 +19,19 @@ export class GameplayScene extends Phaser.Scene {
   private dirty = true;
   private feedbackKey = '';
   private catchKey = '';
+  private predictionVersion = -1;
+  private displayedHip: { x: number; y: number } | null = null;
+  private correction = { x: 0, y: 0, atMs: 0, durationMs: 0 };
 
   constructor(private readonly client: GameClient) {
     super('gameplay');
   }
   create(): void {
+    const removeControls = installHiderControls(
+      this.game.canvas,
+      this.client,
+      () => this.slot,
+    );
     this.input.on(
       Phaser.Input.Events.POINTER_DOWN,
       (pointer: Phaser.Input.Pointer) => {
@@ -65,6 +74,7 @@ export class GameplayScene extends Phaser.Scene {
     });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.unsubscribe?.();
+      removeControls();
       this.clearPictures();
     });
     // The authorized snapshot may reveal the parent before Phaser finishes
@@ -73,6 +83,7 @@ export class GameplayScene extends Phaser.Scene {
     this.scale.refresh();
   }
   showSlot(slot: number): void {
+    if (this.slot !== slot) this.client.move([0, 0]);
     this.slot = slot;
     this.dirty = true;
   }
@@ -82,6 +93,11 @@ export class GameplayScene extends Phaser.Scene {
     this.backgroundKeys.clear();
   }
   update(): void {
+    if (
+      this.client.animatingMovement() ||
+      performance.now() < this.correction.atMs + this.correction.durationMs
+    )
+      this.dirty = true;
     if (!this.dirty) return;
     this.dirty = false;
     this.children.removeAll(true);
@@ -137,7 +153,46 @@ export class GameplayScene extends Phaser.Scene {
         .image(offsetX, offsetY, key)
         .setOrigin(0)
         .setDisplaySize(960 * scale, 600 * scale);
-      for (const hider of [...view.hiders]
+      let predicted = this.client.predictedHider();
+      if (predicted && this.client.canMove()) {
+        if (this.predictionVersion !== this.client.predictionVersion) {
+          const old = this.displayedHip;
+          const x = old ? old.x - predicted.x : 0,
+            y = old ? old.y - predicted.y : 0;
+          const fraction =
+            Math.hypot(x * picture.width, y * picture.height) /
+            (0.15 * Math.min(picture.width, picture.height));
+          this.correction = {
+            x,
+            y,
+            atMs: performance.now(),
+            durationMs: fraction > 0.2 ? 0 : fraction < 0.05 ? 50 : 100,
+          };
+          this.predictionVersion = this.client.predictionVersion;
+        }
+        const fade = this.correction.durationMs
+          ? Math.max(
+              0,
+              1 -
+                (performance.now() - this.correction.atMs) /
+                  this.correction.durationMs,
+            )
+          : 0;
+        predicted = {
+          ...predicted,
+          x: predicted.x + this.correction.x * fade,
+          y: predicted.y + this.correction.y * fade,
+        };
+        this.displayedHip = predicted;
+      } else {
+        this.displayedHip = null;
+        this.correction.durationMs = 0;
+      }
+      for (const hider of this.client
+        .renderedHiders()
+        .map((h) =>
+          h.playerId === view.room.selfId && predicted ? predicted : h,
+        )
         .filter((h) => h.slot === slot)
         .sort((a, b) => a.z - b.z)) {
         const body = this.add

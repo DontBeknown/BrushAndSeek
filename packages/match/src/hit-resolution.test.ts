@@ -13,6 +13,7 @@ function scene(hips = [0.5, 0.5 + 10 / 960]) {
   match.ready('f', 4000);
   match.advanceTo(93_000);
   const checkpoint = match.checkpoint();
+  checkpoint.motion = undefined; // Explicit stationary scene replaces the placement fixture.
   checkpoint.hiders = checkpoint.hiders.map((h, index) => ({
     ...h,
     pose: 'standing',

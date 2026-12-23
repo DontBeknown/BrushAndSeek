@@ -87,7 +87,7 @@ test('06: touch guesses use picture coordinates after a portrait resize', async 
   }
 });
 
-test('06: both layouts make mouse and touch guesses, preserve personal cooldowns and win immediately on the last find', async ({
+test('06/07: both layouts move by keyboard and touch, stop and win on the last find', async ({
   browser,
 }) => {
   test.setTimeout(180_000);
@@ -125,6 +125,72 @@ test('06: both layouts make mouse and touch guesses, preserve personal cooldowns
     return { context, page };
   }
   const rooms: Array<{ count: number; pages: Page[]; seekers: Page[] }> = [];
+  async function moveHider(page: Page, touch: boolean, label: string) {
+    const view = latest.get(page)!;
+    const body = view.hiders.find((h) => h.playerId === view.room.selfId)!;
+    const surface = page.getByTestId('gameplay-canvas').locator('canvas');
+    await surface.scrollIntoViewIfNeeded();
+    const direction = body.x < 0.5 ? 1 : -1;
+    if (touch) {
+      await page.setViewportSize({ width: 375, height: 812 });
+      await surface.scrollIntoViewIfNeeded();
+      const box = (await surface.boundingBox())!;
+      const session = await page.context().newCDPSession(page);
+      const point = {
+        x: box.x + body.x * box.width,
+        y: box.y + body.y * box.height,
+      };
+      await session.send('Input.dispatchTouchEvent', {
+        type: 'touchStart',
+        touchPoints: [point],
+      });
+      await session.send('Input.dispatchTouchEvent', {
+        type: 'touchMove',
+        touchPoints: [{ x: point.x + direction * 30, y: point.y }],
+      });
+      try {
+        await expect
+          .poll(() =>
+            Math.abs(
+              (latest
+                .get(page)
+                ?.hiders.find((h) => h.playerId === body.playerId)?.x ??
+                body.x) - body.x,
+            ),
+          )
+          .toBeGreaterThan(0.002);
+      } finally {
+        await session.send('Input.dispatchTouchEvent', {
+          type: 'touchEnd',
+          touchPoints: [],
+        });
+        await session.detach();
+      }
+    } else {
+      const key = direction > 0 ? 'ArrowRight' : 'ArrowLeft';
+      await page.keyboard.down(key);
+      try {
+        await expect
+          .poll(() =>
+            Math.abs(
+              (latest
+                .get(page)
+                ?.hiders.find((h) => h.playerId === body.playerId)?.x ??
+                body.x) - body.x,
+            ),
+          )
+          .toBeGreaterThan(0.002);
+      } finally {
+        await page.keyboard.up(key);
+      }
+    }
+    await expect
+      .poll(() => latest.get(page)?.self.nextSeq ?? 1)
+      .toBeGreaterThan(view.self.nextSeq ?? 1);
+    await page
+      .locator('#gameplay-panel')
+      .screenshot({ path: `test-results/ticket-07/${label}.png` });
+  }
   try {
     for (const count of [2, 6]) {
       const host = await player();
@@ -231,6 +297,12 @@ test('06: both layouts make mouse and touch guesses, preserve personal cooldowns
           ),
       );
       expect(seekers).toHaveLength(count === 6 ? 2 : 1);
+      await moveHider(
+        pages.find((p) => !seekers.includes(p))!,
+        count === 6,
+        `hiding-${count}`,
+      );
+      expect(latest.get(seekers[0]!)?.hiders).toEqual([]);
       rooms.push({ count, pages, seekers });
     }
     for (const room of rooms) {
@@ -238,6 +310,11 @@ test('06: both layouts make mouse and touch guesses, preserve personal cooldowns
       await expect
         .poll(() => latest.get(seeker)?.room.phase, { timeout: 105_000 })
         .toBe('search');
+      await moveHider(
+        room.pages.find((p) => !room.seekers.includes(p))!,
+        room.count === 6,
+        `search-${room.count}`,
+      );
       const miss = room.seekers[1] ?? seeker;
       if (room.count === 6)
         await miss.setViewportSize({ width: 375, height: 812 });
@@ -246,7 +323,8 @@ test('06: both layouts make mouse and touch guesses, preserve personal cooldowns
       await canvas.scrollIntoViewIfNeeded();
       const box = (await canvas.boundingBox())!;
       if (room.count === 6) await miss.touchscreen.tap(box.x + 10, box.y + 10);
-      else await canvas.click({ position: { x: 1, y: 1 } });
+      else await canvas.click({ position: { x: 10, y: 10 } });
+      await expect.poll(() => guesses.get(miss)!.length).toBe(1);
       await expect(miss.getByTestId('guess-feedback')).toContainText('Miss');
       await miss
         .locator('#gameplay-panel')

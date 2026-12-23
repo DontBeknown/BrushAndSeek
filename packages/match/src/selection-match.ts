@@ -10,6 +10,15 @@ import { drawRoles, randomUnit } from './role-draw';
 import type { Assignment, RolePlayer } from './role-draw';
 import { RuleError } from './rule-error';
 import { findHit } from './guesses';
+import {
+  createMotion,
+  acceptInput,
+  recordMotion,
+  sampleMotion,
+  stepMotion,
+  restoreMotion,
+} from './movement';
+import type { Motion, HiderInput } from './movement';
 import type { Guess, GuessTiming, GuessResult } from './guesses';
 
 export type Preset = {
@@ -39,6 +48,7 @@ export type MatchPhase =
   | 'abandoned';
 export type MatchCheckpoint = {
   version: 4;
+  motion?: Motion | undefined;
   caughtIds: string[];
   seekerStates: Array<{
     playerId: string;
@@ -378,6 +388,8 @@ export class Match {
         hiders.some(
           (other) =>
             other.playerId !== hider.playerId &&
+            !caughtIds.includes(hider.playerId) &&
+            !caughtIds.includes(other.playerId) &&
             other.slot === hider.slot &&
             !hipsSeparated(hider, other, picture.width, picture.height),
         )
@@ -393,6 +405,8 @@ export class Match {
         endedAt,
         historyRecorded,
         hiders,
+        motion:
+          input.version === 4 ? restoreMotion(input.motion, hiders) : undefined,
         readyIds: [...readyIds] as string[],
         searchStartedAt,
         uvMapVersion: POSE_MAP_VERSION,
@@ -475,6 +489,7 @@ export class Match {
 
   setConnected(playerId: string, connected: boolean, at: number): void {
     this.advanceTo(at);
+    this.stopMovement(playerId);
     if (this.state.phase === 'abandoned') return;
     const player = this.member(playerId);
     if (player.connected === connected) return;
@@ -504,7 +519,13 @@ export class Match {
   advanceTo(at: number): void {
     while (true) {
       const dueAt = this.nextDeadline();
-      if (dueAt === null || dueAt > at) return;
+      if (dueAt === null || dueAt > at) {
+        this.advanceMovement(at);
+        return;
+      }
+      this.advanceMovement(dueAt);
+      if (dueAt < this.state.deadlineAt && this.state.pickerUntil === null)
+        continue;
       if (this.state.pickerUntil !== null && this.state.pickerUntil <= dueAt) {
         const replacement = this.seekers()[0];
         if (!replacement) this.abandon(dueAt);
@@ -553,6 +574,7 @@ export class Match {
           this.abandon(dueAt);
           break;
         case 'hiding':
+          this.stopMovement();
           if (this.allSeekersReady()) this.enterSearch(dueAt);
           else {
             this.state.phase = 'loading';
@@ -565,6 +587,7 @@ export class Match {
           else this.abandon(dueAt);
           break;
         case 'search':
+          this.stopMovement();
           this.state.phase = 'settling';
           this.state.deadlineAt = dueAt + 150;
           this.state.revision++;
@@ -597,7 +620,7 @@ export class Match {
     // Closing at the next millisecond preserves every receipt through D + 150.
     if (this.state.phase === 'settling') return this.state.deadlineAt + 1;
     return this.state.pickerUntil === null
-      ? this.state.deadlineAt
+      ? Math.min(this.state.deadlineAt, this.movementDeadline())
       : Math.min(this.state.deadlineAt, this.state.pickerUntil);
   }
 
@@ -622,6 +645,9 @@ export class Match {
           ? [...this.state.caughtIds]
           : [],
       self: {
+        nextSeq:
+          this.state.motion?.inputs.find((s) => s.playerId === playerId)
+            ?.nextSeq ?? (member.role === 'hider' ? 1 : null),
         viewedSlot:
           member.role === 'seeker' ? this.seeker(playerId).viewedSlot : null,
         cooldownUntil:
@@ -658,6 +684,9 @@ export class Match {
   checkpoint(): MatchCheckpoint {
     return {
       ...this.state,
+      motion: this.state.motion
+        ? (JSON.parse(JSON.stringify(this.state.motion)) as Motion)
+        : undefined,
       caughtIds: [...this.state.caughtIds],
       seekerStates: this.state.seekerStates.map((s) => ({ ...s })),
       hiders: this.state.hiders.map((hider) => ({ ...hider, strokes: [] })),
@@ -745,7 +774,7 @@ export class Match {
       throw new RuleError('COOLDOWN');
     const picture = this.picture(guess.slot);
     const hit = findHit(
-      this.state.hiders.filter(
+      sampleMotion(this.state.motion, this.state.hiders, timing.sceneAt).filter(
         (h) => !this.state.caughtIds.includes(h.playerId),
       ),
       guess,
@@ -762,6 +791,7 @@ export class Match {
       };
     }
     this.state.caughtIds.push(hit.playerId);
+    this.stopMovement(hit.playerId);
     this.state.revision++;
     if (this.state.caughtIds.length === this.state.hiders.length) {
       this.state.phase = 'complete';
@@ -770,6 +800,54 @@ export class Match {
       this.state.deadlineAt = receiptAt;
     }
     return { outcome: 'find', caughtId: hit.playerId, cooldownUntil: null };
+  }
+  private movementDeadline(): number {
+    const motion = this.state.motion;
+    return motion &&
+      ['hiding', 'search'].includes(this.state.phase) &&
+      motion.inputs.some(
+        (s) =>
+          s.input && (s.input.dragTarget || s.input.move.some((v) => v !== 0)),
+      )
+      ? motion.at + 50
+      : Infinity;
+  }
+  private advanceMovement(at: number): void {
+    const motion = this.state.motion;
+    if (!motion || at <= motion.at) return;
+    if (
+      stepMotion(
+        motion,
+        this.state.hiders,
+        this.state.caughtIds,
+        this.state.pictures.map((p) => this.picture(p.slot)),
+        this.state.phase,
+        at,
+      )
+    )
+      this.state.revision++;
+  }
+  stopMovement(playerId?: string): void {
+    for (const s of this.state.motion?.inputs ?? [])
+      if (!playerId || s.playerId === playerId) s.input = null;
+  }
+  updateHider(actor: string, input: HiderInput, at: number): boolean {
+    this.advanceTo(at);
+    if (!['hiding', 'search'].includes(this.state.phase))
+      throw new RuleError('WRONG_PHASE');
+    if (
+      !this.member(actor).connected ||
+      this.member(actor).role !== 'hider' ||
+      this.state.caughtIds.includes(actor)
+    )
+      throw new RuleError('FORBIDDEN');
+    this.state.motion ??= createMotion(at, this.state.hiders);
+    const changed = acceptInput(this.state.motion, actor, input, at);
+    if (changed) {
+      recordMotion(this.state.motion, this.state.hiders, at);
+      this.state.revision++;
+    }
+    return changed;
   }
   private member(playerId: string) {
     const player = this.state.players.find(
@@ -804,6 +882,8 @@ export class Match {
       this.state.pictures.map(({ slot }) => this.picture(slot)),
       this.random,
     );
+    this.state.motion = createMotion(at, this.state.hiders);
+    recordMotion(this.state.motion, this.state.hiders, at);
     this.state.phase = 'hiding';
     this.state.locked = true;
     this.state.deadlineAt = at + 90_000;

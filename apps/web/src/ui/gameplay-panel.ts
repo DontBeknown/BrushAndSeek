@@ -14,10 +14,15 @@ export class GameplayPanel {
     root.innerHTML = `<div class="gameplay-content"><div class="result-emblem" aria-hidden="true"><svg viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6l5 5 4-8 4 8 5-5-2 11H5ZM6 21h12"/></svg></div><h2 tabindex="-1">Hide in plain sight</h2><p data-result-copy hidden>Here’s where they hid.</p><p data-testid="gameplay-status" role="status"></p>
       <nav aria-label="View picture">${[1, 2, 3, 4].map((slot) => `<button type="button" data-slot="${slot}" aria-pressed="${slot === 1}">Picture ${slot}</button>`).join('')}</nav>
       <p class="guess-feedback" data-testid="guess-feedback" role="status"></p><div class="gameplay-canvas" data-testid="gameplay-canvas" role="img" aria-label="Picture and visible Hider silhouettes"></div>
+      <div class="movement-tools" data-movement hidden><button type="button" aria-pressed="true" data-move title="Move with WASD, arrows or drag your silhouette">✥ <span>Move</span></button><p>WASD or arrows · Drag your silhouette</p></div>
       <p class="gameplay-waiting" data-testid="seeker-waiting">Hiders are preparing. Your search starts when the timer ends and pictures are ready.</p>
       <button type="button" class="secondary" data-retry>Retry picture loading</button>
       <div data-results hidden><p>At least one Hider stayed hidden.</p><div data-host-results><button type="button" class="primary" data-rematch>Rematch</button><button type="button" class="secondary" data-return>Back to Lobby</button></div><p data-guest-results>Waiting for the Host to choose a rematch or return to the Lobby.</p><p data-rematch-hint></p></div></div>`;
     const canvas = root.querySelector<HTMLElement>('.gameplay-canvas')!;
+    canvas.tabIndex = 0;
+    root
+      .querySelector('[data-move]')!
+      .addEventListener('click', () => canvas.focus());
     const scene = createGameplay(canvas, client);
     root.querySelector('[data-rematch]')!.addEventListener('click', () => {
       void client.rematch();
@@ -89,6 +94,8 @@ export class GameplayPanel {
       ].includes(view.room.phase);
     if (!view) return;
     const phase = view.room.phase;
+    this.root.querySelector<HTMLElement>('[data-movement]')!.hidden =
+      !this.client.canMove();
     const finishing = ['settling', 'reveal', 'complete'].includes(phase);
     const complete = phase === 'complete';
     this.root.querySelector<HTMLElement>(

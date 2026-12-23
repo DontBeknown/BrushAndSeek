@@ -93,6 +93,116 @@ function hidingSnapshot(revision = 1) {
 const decodedImage = () =>
   ({ naturalWidth: 960, naturalHeight: 600 }) as HTMLImageElement;
 
+it('07: batches movement every 50 ms, flushes a final stop and stays silent', () => {
+  vi.useFakeTimers();
+  const transport = new TestTransport(),
+    client = new GameClient(transport, async () => decodedImage());
+  client.resume('TESTROOM');
+  const base = hidingSnapshot();
+  transport.deliver(0, {
+    ...base,
+    data: {
+      ...base.data,
+      assignments: [{ playerId: 'p1', role: 'hider' }],
+      self: { nextSeq: 1, viewedSlot: null, cooldownUntil: null },
+    },
+  });
+  client.move([1, 0]);
+  vi.advanceTimersByTime(49);
+  expect(
+    transport.actions.filter((a) => a.type === 'hider.update'),
+  ).toHaveLength(0);
+  vi.advanceTimersByTime(1);
+  client.move([0, 0]);
+  vi.advanceTimersByTime(50);
+  const sent = transport.actions.filter((a) => a.type === 'hider.update');
+  expect(sent).toMatchObject([
+    { data: { seq: 1, move: [1, 0], strokes: [] } },
+    { data: { seq: 2, move: [0, 0], strokes: [] } },
+  ]);
+  vi.advanceTimersByTime(500);
+  expect(
+    transport.actions.filter((a) => a.type === 'hider.update'),
+  ).toHaveLength(2);
+  client.disconnect();
+});
+
+it('07: a sequence gap syncs then flushes a fresh stop at the expected sequence', () => {
+  vi.useFakeTimers();
+  const transport = new TestTransport(),
+    client = new GameClient(transport, async () => decodedImage());
+  const base = hidingSnapshot();
+  const frame = {
+    ...base,
+    data: {
+      ...base.data,
+      assignments: [{ playerId: 'p1', role: 'hider' }],
+      self: { nextSeq: 1, viewedSlot: null, cooldownUntil: null },
+    },
+  };
+  client.resume('TESTROOM');
+  transport.deliver(0, frame);
+  client.move([1, 0]);
+  vi.advanceTimersByTime(50);
+  const input = transport.actions.find((a) => a.type === 'hider.update')!;
+  transport.deliver(0, {
+    type: 'error',
+    replyTo: input.id,
+    matchId: 'm1',
+    revision: 1,
+    serverAt: 1050,
+    data: { code: 'SEQ_GAP', expectedSeq: 1, message: 'Sync' },
+  });
+  expect(transport.actions.at(-1)?.type).toBe('state.sync');
+  transport.deliver(0, frame);
+  vi.advanceTimersByTime(50);
+  expect(
+    transport.actions.filter((a) => a.type === 'hider.update').at(-1),
+  ).toMatchObject({ data: { seq: 1, move: [0, 0] } });
+  client.resume('TESTROOM');
+  vi.advanceTimersByTime(500);
+  expect(
+    transport.actions.filter((a) => a.type === 'hider.update'),
+  ).toHaveLength(2);
+  client.disconnect();
+});
+
+it('U07: remote movement interpolates positions, keeps z discrete and holds the last sample', () => {
+  vi.useFakeTimers();
+  const transport = new TestTransport(),
+    client = new GameClient(transport, async () => decodedImage());
+  client.resume('TESTROOM');
+  const base = hidingSnapshot();
+  const body = {
+    playerId: 'p2',
+    slot: 1,
+    x: 0.5,
+    y: 0.5,
+    z: 0,
+    pose: 'standing',
+    facing: 'right',
+    spinAngle: 0,
+    strokes: [],
+    pendingSwitch: null,
+  };
+  transport.deliver(0, {
+    ...base,
+    serverAt: 1000,
+    data: { ...base.data, hiders: [body] },
+  });
+  transport.deliver(0, {
+    ...base,
+    revision: 2,
+    serverAt: 1050,
+    data: { ...base.data, hiders: [{ ...body, x: 0.52, z: 1 }] },
+  });
+  vi.advanceTimersByTime(25);
+  expect(client.renderedHiders()[0]).toMatchObject({ x: 0.51, z: 0 });
+  vi.advanceTimersByTime(1000);
+  expect(client.renderedHiders()[0]).toMatchObject({ x: 0.52, z: 1 });
+  client.disconnect();
+});
+
 it('06: sends a view change and guess immediately in socket order, confirms feedback once and discards reconnect input', () => {
   const transport = new TestTransport(),
     client = new GameClient(transport, async () => decodedImage());

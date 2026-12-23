@@ -2,6 +2,7 @@ import { Match } from './selection-match';
 import type { MatchCheckpoint, Preset, MatchPhase } from './selection-match';
 import { RuleError as LobbyError } from './rule-error';
 import type { Guess, GuessTiming } from './guesses';
+import type { HiderInput } from './movement';
 export { RuleError as LobbyError } from './rule-error';
 export type LobbySeat = { playerId: string; displayName: string };
 type RetainedSeat = LobbySeat & {
@@ -193,6 +194,7 @@ export class Lobby {
 
   connect(playerId: string, at: number): void {
     this.advanceTo(at);
+    this.currentMatch?.stopMovement(playerId);
     this.requireOpen();
     const seat = this.requireSeat(playerId);
     const readinessChanged =
@@ -520,6 +522,16 @@ export class Lobby {
     if (!this.currentMatch) throw new LobbyError('STALE_MATCH');
     if (this.currentMatch.ready(actor, at)) this.state.revision++;
   }
+  updateHider(actor: string, input: HiderInput, at: number): void {
+    this.advanceTo(at);
+    const match = this.requireMatch();
+    const revision = match.revision;
+    try {
+      match.updateHider(actor, input, at);
+    } finally {
+      if (match.revision !== revision) this.state.revision++;
+    }
+  }
   viewPicture(actor: string, slot: number, at: number): void {
     this.advanceTo(at);
     const match = this.requireMatch(),
@@ -563,7 +575,7 @@ export class Lobby {
       caughtIds: match?.caughtIds ?? [],
       hiders: match?.hiders ?? [],
       self: {
-        nextSeq: null,
+        nextSeq: match?.self.nextSeq ?? null,
         viewedSlot: match?.self.viewedSlot ?? null,
         cooldownUntil: match?.self.cooldownUntil ?? null,
       },

@@ -51,5 +51,6 @@ The [implementation plan](development/implementation.md) owns the roadmap. These
 4. [04 Private Hiding](implementation/04-private-hiding.md)
 5. [05 Timed finish and rematch](implementation/05-timed-finish-rematch.md)
 6. [06 Guesses and Seeker victory](implementation/06-guesses-seeker-victory.md)
+7. [07 Movement and ordered input](implementation/07-movement-ordered-input.md)
 
 The original UI prototypes have their own [guide](../mockup/README.md). Keep specifications in the topic folders above, accepted decision changes in `adr/`, and ticket evidence in `implementation/`. Use lowercase kebab-case filenames and update relative links whenever a document moves. Keep the root README focused on setup and current behavior.

@@ -128,7 +128,7 @@ export const viewSchema = z.object({
   caughtIds: z.array(idSchema).max(4),
   hiders: z.array(hiderSchema).max(4),
   self: z.object({
-    nextSeq: z.null(),
+    nextSeq: z.number().int().positive().nullable(),
     viewedSlot: slotSchema.nullable(),
     cooldownUntil: timestampSchema.nullable(),
   }),
@@ -154,11 +154,14 @@ export const errorSchema = z.object({
     'STALE_MATCH',
     'COOLDOWN',
     'TOO_LATE',
+    'SEQ_GAP',
+    'RATE_LIMITED',
     'UNAVAILABLE',
     'TOO_LARGE',
     'UNSUPPORTED_MEDIA',
   ]),
   message: z.string(),
+  expectedSeq: z.number().int().positive().optional(),
 });
 export type WireError = z.infer<typeof errorSchema>;
 export const httpErrorSchema = z.object({ error: errorSchema });
@@ -168,6 +171,19 @@ const actionFields = {
   data: z.strictObject({}),
 };
 export const lobbyActionSchema = z.discriminatedUnion('type', [
+  z.strictObject({
+    ...actionFields,
+    type: z.literal('hider.update'),
+    matchId: idSchema,
+    data: z.strictObject({
+      seq: z.number().int().positive(),
+      move: z.tuple([z.number().min(-1).max(1), z.number().min(-1).max(1)]),
+      dragTarget: z
+        .tuple([z.number().min(0).max(1), z.number().min(0).max(1)])
+        .optional(),
+      strokes: z.array(z.never()).max(0),
+    }),
+  }),
   z.strictObject({
     ...actionFields,
     type: z.literal('clock.observed'),

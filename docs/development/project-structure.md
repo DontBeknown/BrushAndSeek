@@ -18,6 +18,8 @@ Ticket 06 adds binary-mask distance tests in `geometry/src/hit-mask.ts`, hit res
 
 ## Proposed repository
 
+Ticket 07 adds swept Hip Anchor movement in `geometry/src/movement.ts`, server input/history in `match/src/movement.ts`, and captured keyboard/pointer controls in `web/src/gameplay/hider-controls.ts`. GameClient owns cadence and prediction; Match owns sequence acceptance, server integration and historical hits. Worker continues to publish recipient-specific replacement Views.
+
 ```text
 BrushAndSeek/
 ├── README.md                     Local setup and current implementation status

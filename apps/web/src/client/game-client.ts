@@ -11,6 +11,8 @@ import type {
   RoomConnection,
 } from '../transport/room-transport';
 import { GameStore } from './game-store';
+import { moveHip, spawnBounds } from '@brush-and-seek/geometry';
+import type { View as PlayerView } from '@brush-and-seek/protocol';
 
 export type ClientState = {
   room: RoomView | null;
@@ -57,6 +59,138 @@ const decodeBackground: BackgroundDecoder = async (url) => {
   return image;
 };
 export class GameClient {
+  private movement: {
+    move: [number, number];
+    dragTarget?: [number, number] | undefined;
+  } = { move: [0, 0] };
+  private movementTimer: ReturnType<typeof setTimeout> | undefined;
+  private nextSeq = 1;
+  private stopAfterSync = false;
+  private awaitingMovement = new Set<string>();
+  private predictionAtMs = 0;
+  private prediction: PlayerView['hiders'][number] | null = null;
+  private renderSamples: Array<{ at: number; bodies: PlayerView['hiders'] }> =
+    [];
+  predictionVersion = 0;
+  animatingMovement(): boolean {
+    return (
+      (this.canMove() &&
+        (!!this.movement.dragTarget ||
+          this.movement.move.some((v) => v !== 0))) ||
+      (['hiding', 'search'].includes(this.store.current.room?.phase ?? '') &&
+        this.serverNow() - (this.renderSamples.at(-1)?.at ?? 0) < 100)
+    );
+  }
+  renderedHiders(): PlayerView['hiders'] {
+    const view = this.store.current.view;
+    if (!view) return [];
+    if (!['hiding', 'search'].includes(view.room.phase)) return view.hiders;
+    const at = this.serverNow() - 50;
+    const a =
+      [...this.renderSamples].reverse().find((s) => s.at <= at) ??
+      this.renderSamples[0];
+    if (!a) return view.hiders;
+    const b = this.renderSamples.find((s) => s.at > at);
+    return view.hiders.map((current) => {
+      const from = a.bodies.find((h) => h.playerId === current.playerId);
+      const to = b?.bodies.find((h) => h.playerId === current.playerId);
+      if (!from) return current;
+      if (!to || from.slot !== to.slot) return from;
+      const u = Math.max(0, Math.min(1, (at - a.at) / (b!.at - a.at)));
+      return {
+        ...from,
+        x: from.x + (to.x - from.x) * u,
+        y: from.y + (to.y - from.y) * u,
+      };
+    });
+  }
+  canMove(): boolean {
+    const { room, view, connection } = this.store.current;
+    return (
+      connection === 'connected' &&
+      !!room &&
+      ['hiding', 'search'].includes(room.phase) &&
+      !!view?.assignments.some(
+        (a) => a.playerId === room.selfId && a.role === 'hider',
+      ) &&
+      !view.caughtIds.includes(room.selfId) &&
+      this.serverNow() < (view.deadlineAt ?? 0)
+    );
+  }
+  move(direction: [number, number], dragTarget?: [number, number]): void {
+    if (!this.canMove()) return;
+    this.prediction = this.predictedHider();
+    this.predictionAtMs = performance.now();
+    const length = Math.max(1, Math.hypot(...direction));
+    this.movement = {
+      move: [direction[0] / length, direction[1] / length],
+      dragTarget,
+    };
+    this.scheduleMovement();
+  }
+  private scheduleMovement(): void {
+    if (this.movementTimer !== undefined) return;
+    this.movementTimer = setTimeout(() => {
+      this.movementTimer = undefined;
+      if (!this.canMove()) {
+        this.clearMovement();
+        return;
+      }
+      const id = crypto.randomUUID();
+      this.awaitingMovement.add(id);
+      this.socket?.send({
+        type: 'hider.update',
+        id,
+        matchId: this.store.current.room!.matchId!,
+        data: { ...this.movement, seq: this.nextSeq++, strokes: [] },
+      });
+      if (this.movement.dragTarget || this.movement.move.some((v) => v !== 0))
+        this.scheduleMovement();
+    }, 50);
+  }
+  private clearMovement(): void {
+    clearTimeout(this.movementTimer);
+    this.movementTimer = undefined;
+    this.movement = { move: [0, 0] };
+    this.awaitingMovement.clear();
+    this.prediction = null;
+  }
+  predictedHider(): PlayerView['hiders'][number] | null {
+    const view = this.store.current.view;
+    const base =
+      this.prediction ??
+      view?.hiders.find((h) => h.playerId === view.room.selfId);
+    if (!base || !view || !this.canMove()) return base ?? null;
+    const picture = view.pictures.find((p) => p.slot === base.slot)!;
+    const { width, height } = picture;
+    const budget =
+      (Math.max(0, performance.now() - this.predictionAtMs) / 1000) *
+      0.15 *
+      Math.min(width, height) *
+      (view.room.phase === 'hiding' ? 3 : 1);
+    let dx = this.movement.move[0] * budget,
+      dy = this.movement.move[1] * budget;
+    if (this.movement.dragTarget) {
+      dx = (this.movement.dragTarget[0] - base.x) * width;
+      dy = (this.movement.dragTarget[1] - base.y) * height;
+      const ratio = Math.min(1, budget / (Math.hypot(dx, dy) || 1));
+      dx *= ratio;
+      dy *= ratio;
+    }
+    return {
+      ...base,
+      ...moveHip(
+        base,
+        { x: dx, y: dy },
+        spawnBounds(base.pose, base.facing, width, height),
+        view.hiders.filter(
+          (h) => h.playerId !== base.playerId && h.slot === base.slot,
+        ),
+        width,
+        height,
+      ),
+    };
+  }
   private readonly guesses = new Map<
     string,
     { slot: number; x: number; y: number }
@@ -351,11 +485,33 @@ export class GameClient {
               return;
             this.revision = event.revision;
             if (this.installedMatchId !== event.matchId) {
+              this.renderSamples = [];
+              this.clearMovement();
+              this.nextSeq = event.data.self.nextSeq ?? 1;
               this.guesses.clear();
               this.pendingView = null;
               this.store.update({ guessFeedback: null, catchFeedback: null });
             }
             this.installedMatchId = event.matchId;
+            this.renderSamples.push({
+              at: event.serverAt,
+              bodies: event.data.hiders,
+            });
+            this.renderSamples = this.renderSamples.slice(-12);
+            this.predictionVersion++;
+            this.nextSeq = this.stopAfterSync
+              ? (event.data.self.nextSeq ?? 1)
+              : Math.max(this.nextSeq, event.data.self.nextSeq ?? 1);
+            this.prediction =
+              event.data.hiders.find(
+                (h) => h.playerId === event.data.room.selfId,
+              ) ?? null;
+            this.predictionAtMs = performance.now();
+            if (
+              !['hiding', 'search'].includes(event.data.room.phase) ||
+              event.data.caughtIds.includes(event.data.room.selfId)
+            )
+              this.clearMovement();
             if (event.data.self.viewedSlot === this.pendingView)
               this.pendingView = null;
             this.attempt = 0;
@@ -370,6 +526,10 @@ export class GameClient {
               error: null,
             });
             this.loadBackgrounds();
+            if (this.stopAfterSync) {
+              this.stopAfterSync = false;
+              this.move([0, 0]);
+            }
             this.syncClock();
             break;
           case 'lobby.updated':
@@ -404,6 +564,7 @@ export class GameClient {
               });
             break;
           case 'action.ack':
+            if (event.replyTo) this.awaitingMovement.delete(event.replyTo);
             if (event.replyTo === this.readinessId) this.readinessId = null;
             if (event.replyTo) this.finishControl(event.replyTo, true);
             break;
@@ -444,6 +605,12 @@ export class GameClient {
               });
             break;
           case 'error':
+            if (event.replyTo && this.awaitingMovement.has(event.replyTo)) {
+              this.clearMovement();
+              this.stopAfterSync = true;
+              if (event.data.expectedSeq) this.nextSeq = event.data.expectedSeq;
+              this.syncView();
+            }
             if (event.replyTo) this.guesses.delete(event.replyTo);
             if (event.replyTo) this.finishControl(event.replyTo, false);
             if (event.replyTo === this.pendingConfirmation)
@@ -508,6 +675,8 @@ export class GameClient {
       },
       close: (code) => {
         if (generation !== this.generation) return;
+        this.clearMovement();
+        this.installedMatchId = null;
         this.guesses.clear();
         this.pendingView = null;
         this.store.update({ guessFeedback: null, catchFeedback: null });
@@ -545,6 +714,8 @@ export class GameClient {
   }
 
   disconnect(): void {
+    this.stopAfterSync = false;
+    this.clearMovement();
     this.installedMatchId = null;
     this.guesses.clear();
     this.pendingView = null;
