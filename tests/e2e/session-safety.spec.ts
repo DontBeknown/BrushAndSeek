@@ -5,10 +5,9 @@ test('02 / I01: a replaced tab waits for manual resume and returning home preser
   context,
 }) => {
   await page.goto('/');
+  await page.getByRole('button', { name: 'Create room', exact: true }).click();
   await page.getByLabel('Your name', { exact: true }).fill('Nok');
-  await page
-    .getByRole('button', { name: 'Create a Lobby', exact: true })
-    .click();
+  await page.getByRole('button', { name: 'Create room', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Your Lobby' })).toBeVisible();
   const address = page.url();
   const second = await context.newPage();

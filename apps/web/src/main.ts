@@ -1,8 +1,11 @@
+import { entryMarkup, mountEntry } from './ui/entry-view';
 import { GameplayPanel } from './ui/gameplay-panel';
 import { GameClient } from './client/game-client';
 import { HttpRoomTransport } from './transport/room-transport';
 import { roomIdSchema } from '@brush-and-seek/protocol';
 import './style.css';
+import './entry.css';
+
 import { SelectionPanel } from './ui/selection-panel';
 
 function element<T extends HTMLElement>(selector: string): T {
@@ -12,20 +15,7 @@ function element<T extends HTMLElement>(selector: string): T {
 }
 
 element('#app').innerHTML = `
-  <header><a class="wordmark" href="/" aria-label="Brush and Seek home"><span class="mark" aria-hidden="true">b<span>&</span>s</span>Brush & Seek</a><span class="edition">A little game of hiding in plain sight</span></header>
-  <section id="welcome" class="welcome">
-    <div class="intro"><p class="eyebrow">A sketchbook for friends</p><h1>A brush of color.<br>A place to hide.</h1><p class="lede">Blend into a picture. Look a little closer.<br>Gather your people for Brush & Seek.</p><div class="art" aria-hidden="true"><div class="frame"><span class="sun"></span><span class="hill back"></span><span class="hill front"></span><span class="figure"></span></div><p>Can you see me?</p></div></div>
-    <div class="paper"><p class="eyebrow">It starts with your people</p><h2 id="form-title">Make yourself at home</h2><p class="muted">Create a Lobby or join a friend with their room code.</p>
-      <form id="guest-form" method="post" action="/api/v1/rooms" aria-labelledby="form-title" novalidate>
-        <div class="field"><label for="display-name">Your name</label><input id="display-name" name="displayName" autocomplete="nickname" maxlength="24" required aria-describedby="name-help" /><small id="name-help">Required. 1–24 characters. Thai names are welcome.</small></div>
-        <button id="create" type="submit" class="primary">Create a Lobby <span aria-hidden="true">↗</span></button>
-        <div class="divider"><span>or meet your friends</span></div>
-        <div class="field"><label for="room-code">Room code</label><input id="room-code" name="roomId" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" minlength="4" maxlength="32" pattern="[A-Z0-9]{4,32}" aria-describedby="code-help" /><small id="code-help">Ask your friend for their room code.</small></div>
-        <button id="join" type="submit" class="secondary">Join a Lobby</button>
-      </form>
-      <p class="footnote">No account needed. Your browser keeps your seat.</p>
-    </div>
-  </section>
+${entryMarkup}
   <section id="lobby" class="lobby paper" hidden aria-labelledby="lobby-title">
     <p class="eyebrow">Everyone starts here</p><div class="lobby-heading"><h1 id="lobby-title" tabindex="-1">Your Lobby</h1><span id="connection" role="status"></span></div>
     <div class="invite"><div><span class="muted">Room code</span><strong data-testid="room-code" id="lobby-code"></strong></div><button id="copy" type="button" class="secondary">Copy room code</button></div>
@@ -42,6 +32,7 @@ element('#app').innerHTML = `
   <div class="feedback"><p id="error" role="alert" hidden></p><p id="status" role="status"></p><button id="resume" type="button" class="secondary" hidden>Resume here</button><a id="return-home" href="/" hidden>Return to home</a></div>
   <footer>A little camouflage. A lot of imagination.</footer>`;
 
+const entry = mountEntry(element('#app'));
 const client = new GameClient(new HttpRoomTransport());
 new GameplayPanel(element('#gameplay-panel'), client);
 const form = element<HTMLFormElement>('#guest-form');
@@ -140,6 +131,7 @@ client.subscribe((state) => {
   element('#return-home').hidden =
     state.connection !== 'replaced' && state.connection !== 'expired';
   welcome.hidden = room !== null || state.connection === 'replaced';
+  entry.render(!welcome.hidden);
   lobbyPanel.hidden = room === null;
   document.title = room ? 'Your Lobby · Brush & Seek' : 'Brush & Seek';
   leave.hidden = room !== null && room.phase !== 'lobby';

@@ -62,9 +62,12 @@ test('03: two players select presets and restore the same locked set on reload',
     const host = observeHiding(await hostContext.newPage()),
       guest = observeHiding(await guestContext.newPage());
     await host.goto('/');
+    await host
+      .getByRole('button', { name: 'Create room', exact: true })
+      .click();
     await host.getByLabel('Your name', { exact: true }).fill('Nok');
     await host
-      .getByRole('button', { name: 'Create a Lobby', exact: true })
+      .getByRole('button', { name: 'Create room', exact: true })
       .click();
     await expect(
       host.getByRole('heading', { name: 'Your Lobby' }),
@@ -72,11 +75,10 @@ test('03: two players select presets and restore the same locked set on reload',
     const code = await host.getByTestId('room-code').textContent();
     if (!code) throw new Error('Missing room code');
     await guest.goto('/');
+    await guest.getByRole('button', { name: 'Join room', exact: true }).click();
     await guest.getByLabel('Your name', { exact: true }).fill('Mali');
     await guest.getByLabel('Room code').fill(code);
-    await guest
-      .getByRole('button', { name: 'Join a Lobby', exact: true })
-      .click();
+    await guest.getByRole('button', { name: 'Join room', exact: true }).click();
     await expect(host.getByTestId('roster').getByRole('listitem')).toHaveCount(
       2,
     );
@@ -136,9 +138,12 @@ test('03: six players use the 2-Seeker 4-Hider layout and the Host appoints one 
     contexts.push(hostContext);
     const host = observeHiding(await hostContext.newPage());
     await host.goto('/');
+    await host
+      .getByRole('button', { name: 'Create room', exact: true })
+      .click();
     await host.getByLabel('Your name', { exact: true }).fill('Nok');
     await host
-      .getByRole('button', { name: 'Create a Lobby', exact: true })
+      .getByRole('button', { name: 'Create room', exact: true })
       .click();
     await expect(
       host.getByRole('heading', { name: 'Your Lobby' }),
