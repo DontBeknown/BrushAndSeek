@@ -1,3 +1,4 @@
+import type { PaintFragment, ConfirmedPaint } from '@brush-and-seek/geometry';
 import { serverEventSchema } from '@brush-and-seek/protocol';
 import type {
   RoomView,
@@ -59,6 +60,34 @@ const decodeBackground: BackgroundDecoder = async (url) => {
   return image;
 };
 export class GameClient {
+  private pendingPaint: Array<{
+    seq: number | null;
+    fragment: ConfirmedPaint;
+  }> = [];
+  paint(fragment: PaintFragment): void {
+    const own = this.store.current.view?.hiders.find(
+      (h) => h.playerId === this.store.current.room?.selfId,
+    );
+    if (!this.canMove() || !own) return;
+    this.pendingPaint.push({
+      seq: null,
+      fragment: {
+        ...fragment,
+        points: fragment.points.map((p) => [...p]),
+        drawingPose: own.pose,
+      },
+    });
+    this.scheduleMovement();
+    this.store.update({});
+  }
+  paintHistory(playerId: string): ConfirmedPaint[] {
+    const confirmed =
+      this.store.current.view?.hiders.find((h) => h.playerId === playerId)
+        ?.strokes ?? [];
+    return playerId === this.store.current.room?.selfId
+      ? [...confirmed, ...this.pendingPaint.map((p) => p.fragment)]
+      : confirmed;
+  }
   private movement: {
     move: [number, number];
     dragTarget?: [number, number] | undefined;
@@ -108,6 +137,7 @@ export class GameClient {
     const { room, view, connection } = this.store.current;
     return (
       connection === 'connected' &&
+      !this.stopAfterSync &&
       !!room &&
       ['hiding', 'search'].includes(room.phase) &&
       !!view?.assignments.some(
@@ -138,13 +168,28 @@ export class GameClient {
       }
       const id = crypto.randomUUID();
       this.awaitingMovement.add(id);
+      const seq = this.nextSeq++;
+      const pending = this.pendingPaint
+        .filter((p) => p.seq === null)
+        .slice(0, 16);
+      for (const p of pending) p.seq = seq;
       this.socket?.send({
         type: 'hider.update',
         id,
         matchId: this.store.current.room!.matchId!,
-        data: { ...this.movement, seq: this.nextSeq++, strokes: [] },
+        data: {
+          ...this.movement,
+          seq,
+          strokes: pending.map(
+            ({ fragment: { drawingPose: _pose, ...f } }) => f,
+          ),
+        },
       });
-      if (this.movement.dragTarget || this.movement.move.some((v) => v !== 0))
+      if (
+        this.pendingPaint.some((p) => p.seq === null) ||
+        this.movement.dragTarget ||
+        this.movement.move.some((v) => v !== 0)
+      )
         this.scheduleMovement();
     }, 50);
   }
@@ -152,6 +197,7 @@ export class GameClient {
     clearTimeout(this.movementTimer);
     this.movementTimer = undefined;
     this.movement = { move: [0, 0] };
+    this.pendingPaint = [];
     this.awaitingMovement.clear();
     this.prediction = null;
   }
@@ -498,6 +544,9 @@ export class GameClient {
               bodies: event.data.hiders,
             });
             this.renderSamples = this.renderSamples.slice(-12);
+            this.pendingPaint = this.pendingPaint.filter(
+              (p) => p.seq === null || p.seq >= (event.data.self.nextSeq ?? 1),
+            );
             this.predictionVersion++;
             this.nextSeq = this.stopAfterSync
               ? (event.data.self.nextSeq ?? 1)

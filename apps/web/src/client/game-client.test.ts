@@ -93,6 +93,74 @@ function hidingSnapshot(revision = 1) {
 const decodedImage = () =>
   ({ naturalWidth: 960, naturalHeight: 600 }) as HTMLImageElement;
 
+it('08: predicts paint, combines it with movement, removes echoed marks and discards reconnect input', () => {
+  vi.useFakeTimers();
+  const transport = new TestTransport(),
+    client = new GameClient(transport, async () => decodedImage());
+  client.resume('TESTROOM');
+  const base = hidingSnapshot();
+  const body = {
+    playerId: 'p1',
+    slot: 1,
+    x: 0.5,
+    y: 0.5,
+    z: 0,
+    pose: 'standing',
+    facing: 'right',
+    spinAngle: 0,
+    strokes: [],
+    pendingSwitch: null,
+  };
+  const frame = {
+    ...base,
+    data: {
+      ...base.data,
+      assignments: [{ playerId: 'p1', role: 'hider' }],
+      hiders: [body],
+      self: { nextSeq: 1, viewedSlot: null, cooldownUntil: null },
+    },
+  };
+  transport.deliver(0, frame);
+  const stroke = {
+    strokeId: 's',
+    begin: true,
+    end: true,
+    color: '#123456',
+    opacity: 0.5,
+    size: 0.1,
+    points: [[0.5, 0.5]] as [number, number][],
+  };
+  client.move([1, 0]);
+  client.paint(stroke);
+  expect(client.paintHistory('p1')).toHaveLength(1);
+  vi.advanceTimersByTime(50);
+  expect(
+    transport.actions.filter((a) => a.type === 'hider.update'),
+  ).toMatchObject([{ data: { seq: 1, move: [1, 0], strokes: [stroke] } }]);
+  transport.deliver(0, {
+    ...frame,
+    revision: 2,
+    data: {
+      ...frame.data,
+      hiders: [{ ...body, strokes: [{ ...stroke, drawingPose: 'standing' }] }],
+      self: { ...frame.data.self, nextSeq: 2 },
+    },
+  });
+  expect(client.paintHistory('p1')).toHaveLength(1);
+  client.move([0, 0]);
+  vi.advanceTimersByTime(500);
+  expect(
+    transport.actions.filter((a) => a.type === 'hider.update'),
+  ).toHaveLength(2);
+  client.paint({ ...stroke, strokeId: 'discard' });
+  client.resume('TESTROOM');
+  vi.advanceTimersByTime(500);
+  expect(
+    transport.actions.filter((a) => a.type === 'hider.update'),
+  ).toHaveLength(2);
+  client.disconnect();
+});
+
 it('07: batches movement every 50 ms, flushes a final stop and stays silent', () => {
   vi.useFakeTimers();
   const transport = new TestTransport(),
@@ -154,6 +222,7 @@ it('07: a sequence gap syncs then flushes a fresh stop at the expected sequence'
     data: { code: 'SEQ_GAP', expectedSeq: 1, message: 'Sync' },
   });
   expect(transport.actions.at(-1)?.type).toBe('state.sync');
+  expect(client.canMove()).toBe(false);
   transport.deliver(0, frame);
   vi.advanceTimersByTime(50);
   expect(

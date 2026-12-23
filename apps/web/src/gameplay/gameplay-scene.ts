@@ -1,16 +1,17 @@
+import { PaintTexture, posePixels } from '@brush-and-seek/geometry';
+import { PaintPanel } from './paint-panel';
 import Phaser from 'phaser';
 import { PRESETS } from '@brush-and-seek/protocol';
-import {
-  HIP,
-  MASK_SIZE,
-  POSES,
-  maskContains,
-  bodyScale,
-} from '@brush-and-seek/geometry';
+import { HIP, MASK_SIZE, bodyScale } from '@brush-and-seek/geometry';
 import type { GameClient, ClientState } from '../client/game-client';
 import { installHiderControls } from './hider-controls';
 
 export class GameplayScene extends Phaser.Scene {
+  private paintPanel: PaintPanel | undefined;
+  private paintCache = new Map<
+    string,
+    { signature: string; key: string; atlas: PaintTexture; fragments: string[] }
+  >();
   private unsubscribe: (() => void) | undefined;
   private state: ClientState | null = null;
   private slot = 1;
@@ -23,10 +24,17 @@ export class GameplayScene extends Phaser.Scene {
   private displayedHip: { x: number; y: number } | null = null;
   private correction = { x: 0, y: 0, atMs: 0, durationMs: 0 };
 
-  constructor(private readonly client: GameClient) {
+  constructor(
+    private readonly client: GameClient,
+    private readonly panelCanvas?: HTMLCanvasElement,
+  ) {
     super('gameplay');
   }
   create(): void {
+    if (this.panelCanvas) {
+      this.textures.addCanvas('painting-panel', this.panelCanvas);
+      this.paintPanel = new PaintPanel(this.panelCanvas, this.client);
+    }
     const removeControls = installHiderControls(
       this.game.canvas,
       this.client,
@@ -54,20 +62,6 @@ export class GameplayScene extends Phaser.Scene {
         );
       },
     );
-    for (const pose of POSES) {
-      const texture = this.textures.createCanvas(
-        `pose:${pose}`,
-        MASK_SIZE,
-        MASK_SIZE,
-      );
-      if (!texture) throw new Error('Could not create silhouette');
-      const context = texture.context;
-      context.fillStyle = '#ffffff';
-      for (let y = 0; y < MASK_SIZE; y++)
-        for (let x = 0; x < MASK_SIZE; x++)
-          if (maskContains(pose, x, y)) context.fillRect(x, y, 1, 1);
-      texture.refresh();
-    }
     this.unsubscribe = this.client.subscribe((state) => {
       this.state = state;
       this.dirty = true;
@@ -75,6 +69,7 @@ export class GameplayScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.unsubscribe?.();
       removeControls();
+      this.paintPanel?.destroy();
       this.clearPictures();
     });
     // The authorized snapshot may reveal the parent before Phaser finishes
@@ -83,14 +78,49 @@ export class GameplayScene extends Phaser.Scene {
     this.scale.refresh();
   }
   showSlot(slot: number): void {
+    if (this.slot !== slot) this.paintPanel?.stop();
     if (this.slot !== slot) this.client.move([0, 0]);
     this.slot = slot;
     this.dirty = true;
+  }
+  private paintedBody(
+    hider: NonNullable<ClientState['view']>['hiders'][number],
+  ): string {
+    const history = this.client.paintHistory(hider.playerId);
+    const signature = JSON.stringify([hider.pose, history]);
+    const old = this.paintCache.get(hider.playerId);
+    if (old?.signature === signature) return old.key;
+    const key = old?.key ?? 'paint:' + hider.playerId;
+    const fragments = history.map((f) => JSON.stringify(f));
+    const extendsPrevious =
+      !!old &&
+      old.fragments.length <= fragments.length &&
+      old.fragments.every((f, i) => fragments[i] === f);
+    const atlas = extendsPrevious ? old.atlas : new PaintTexture();
+    atlas.append(history.slice(extendsPrevious ? old.fragments.length : 0));
+    const texture = old
+      ? (this.textures.get(key) as Phaser.Textures.CanvasTexture)
+      : this.textures.createCanvas(key, 512, 512)!;
+    texture.context.putImageData(
+      new ImageData(
+        new Uint8ClampedArray(posePixels(atlas, hider.pose)),
+        512,
+        512,
+      ),
+      0,
+      0,
+    );
+    texture.refresh();
+    this.paintCache.set(hider.playerId, { signature, key, atlas, fragments });
+    return key;
   }
   private clearPictures(): void {
     this.children.removeAll(true);
     for (const key of this.backgroundKeys) this.textures.remove(key);
     this.backgroundKeys.clear();
+    for (const cache of this.paintCache.values())
+      this.textures.remove(cache.key);
+    this.paintCache.clear();
   }
   update(): void {
     if (
@@ -199,11 +229,12 @@ export class GameplayScene extends Phaser.Scene {
           .image(
             offsetX + hider.x * 960 * scale,
             offsetY + hider.y * 600 * scale,
-            `pose:${hider.pose}`,
+            this.paintedBody(hider),
           )
           .setOrigin(HIP.x / MASK_SIZE, HIP.y / MASK_SIZE)
           .setScale(
             (bodyScale(picture.width, picture.height) * 960 * scale) /
+              2 /
               picture.width,
           )
           .setFlipX(hider.facing === 'left')
@@ -217,6 +248,24 @@ export class GameplayScene extends Phaser.Scene {
               48 * scale,
             )
             .setStrokeStyle(3, 0x964129);
+      }
+      const own =
+        predicted?.slot === slot
+          ? predicted
+          : (view.hiders.find(
+              (h) => h.playerId === view.room.selfId && h.slot === slot,
+            ) ?? null);
+      if (own && this.paintPanel) {
+        const texture = this.textures.get(
+          this.paintedBody(own),
+        ) as Phaser.Textures.CanvasTexture;
+        this.paintPanel.draw(
+          own,
+          texture.canvas,
+          image,
+          picture.width,
+          picture.height,
+        );
       }
       if (view.room.phase === 'reveal') {
         this.add
@@ -289,8 +338,9 @@ export class GameplayScene extends Phaser.Scene {
 export function createGameplay(
   parent: HTMLElement,
   client: GameClient,
+  panelCanvas?: HTMLCanvasElement,
 ): GameplayScene {
-  const scene = new GameplayScene(client);
+  const scene = new GameplayScene(client, panelCanvas);
   const game = new Phaser.Game({
     type: Phaser.AUTO,
     parent,

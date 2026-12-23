@@ -642,6 +642,140 @@ footer {
 .movement-tools p {
   font-size: 14px;
 }
+.paint-tools {
+  background: #faf5e7;
+  color: #193e46;
+  padding: 16px;
+  border-radius: 4px 8px 5px 3px;
+  box-shadow: 0 6px 22px #102b3530;
+  max-width: 320px;
+  margin: 16px auto;
+}
+.paint-tools h3 {
+  font:
+    28px Caveat,
+    cursive;
+  margin: 0 0 12px;
+}
+.paint-actions {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.paint-actions button {
+  font:
+    24px Caveat,
+    cursive;
+  min-height: 44px;
+  background: transparent;
+}
+.paint-actions [aria-pressed='true'] {
+  background: #aed9c7;
+}
+.paint-tools label {
+  display: block;
+  margin: 8px 0;
+}
+.paint-tools input[type='range'] {
+  width: 100%;
+  accent-color: #193e46;
+}
+.paint-tools input[type='color'] {
+  float: right;
+  height: 28px;
+  width: 64%;
+  padding: 0;
+}
+.paint-tools output {
+  float: right;
+  font-weight: 700;
+}
+.paint-swatches {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.paint-swatches button {
+  min-height: 36px;
+  width: 36px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid #fff8;
+  justify-self: center;
+}
+.paint-tools canvas {
+  width: 100%;
+  aspect-ratio: 1;
+  touch-action: none;
+  display: block;
+  border-radius: 4px;
+}
+.paint-tools p {
+  font-size: 12px;
+  margin-bottom: 0;
+}
+.brush-preview {
+  height: 44px;
+  display: grid;
+  place-items: center;
+}
+.brush-preview span {
+  border-radius: 50%;
+  outline: 1px solid #193e46;
+}
+@media (max-width: 1099px) {
+  .paint-tools {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0 12px;
+    max-width: 640px;
+    padding: 12px;
+  }
+  .paint-tools h3 {
+    grid-column: 1 / -1;
+  }
+  .paint-tools > :not(h3):not(canvas) {
+    grid-column: 1;
+  }
+  .paint-tools canvas {
+    grid-column: 2;
+    grid-row: 2 / span 6;
+    align-self: center;
+  }
+  .paint-tools .paint-actions {
+    gap: 4px;
+  }
+  .paint-actions button {
+    font-size: 20px;
+    padding: 4px;
+  }
+  .paint-swatches {
+    gap: 2px;
+  }
+  .paint-swatches button {
+    width: 28px;
+    min-height: 28px;
+  }
+  .paint-tools p {
+    grid-column: 1 / -1;
+  }
+}
+@media (min-width: 1100px) {
+  .lobby:has(.painting-enabled) {
+    max-width: none;
+  }
+  .painting-enabled .gameplay-content {
+    padding-right: 276px;
+    min-height: 650px;
+  }
+  .painting-enabled .paint-tools {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 252px;
+    margin: 0;
+  }
+}
 @media (min-width: 900px) {
   .gameplay-content {
     position: relative;

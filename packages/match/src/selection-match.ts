@@ -1,3 +1,4 @@
+import { appendPaint, restorePaint } from './paint';
 import {
   POSES,
   POSE_MAP_VERSION,
@@ -663,7 +664,10 @@ export class Match {
               .filter((h) => !this.state.caughtIds.includes(h.playerId))
               .map((hider) => ({
                 ...hider,
-                strokes: [] as never[],
+                strokes: hider.strokes.map((s) => ({
+                  ...s,
+                  points: s.points.map((p) => [...p] as [number, number]),
+                })),
               }))
           : [],
       assignments: this.state.players.map(({ playerId: id, role }) => ({
@@ -689,7 +693,13 @@ export class Match {
         : undefined,
       caughtIds: [...this.state.caughtIds],
       seekerStates: this.state.seekerStates.map((s) => ({ ...s })),
-      hiders: this.state.hiders.map((hider) => ({ ...hider, strokes: [] })),
+      hiders: this.state.hiders.map((hider) => ({
+        ...hider,
+        strokes: hider.strokes.map((s) => ({
+          ...s,
+          points: s.points.map((p) => [...p] as [number, number]),
+        })),
+      })),
       readyIds: [...this.state.readyIds],
       players: this.state.players.map((player) => ({ ...player })),
       pictures: this.state.pictures.map((picture) => ({ ...picture })),
@@ -842,8 +852,15 @@ export class Match {
     )
       throw new RuleError('FORBIDDEN');
     this.state.motion ??= createMotion(at, this.state.hiders);
+    const hider = this.state.hiders.find((h) => h.playerId === actor)!;
+    const stream = this.state.motion.inputs.find((s) => s.playerId === actor)!;
+    const strokes =
+      input.seq === stream.nextSeq
+        ? appendPaint(hider.strokes, input.strokes, hider.pose)
+        : hider.strokes;
     const changed = acceptInput(this.state.motion, actor, input, at);
     if (changed) {
+      hider.strokes = strokes;
       recordMotion(this.state.motion, this.state.hiders, at);
       this.state.revision++;
     }
@@ -986,7 +1003,6 @@ function parseHiders(input: unknown): Hider[] {
       (h.facing !== 'left' && h.facing !== 'right') ||
       h.spinAngle !== 0 ||
       !Array.isArray(h.strokes) ||
-      h.strokes.length !== 0 ||
       h.pendingSwitch !== null
     )
       throw new Error('Invalid Hider checkpoint');
@@ -999,7 +1015,7 @@ function parseHiders(input: unknown): Hider[] {
       pose: h.pose as Hider['pose'],
       facing: h.facing,
       spinAngle: 0,
-      strokes: [],
+      strokes: restorePaint(h.strokes),
       pendingSwitch: null,
     };
   });

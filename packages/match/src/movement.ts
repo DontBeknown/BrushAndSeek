@@ -1,11 +1,12 @@
 import { moveHip, spawnBounds } from '@brush-and-seek/geometry';
+import type { PaintFragment } from '@brush-and-seek/geometry';
 import type { Hider } from './hiding-placement';
 import { RuleError } from './rule-error';
 export type HiderInput = {
   seq: number;
   move: [number, number];
   dragTarget?: [number, number] | undefined;
-  strokes: never[];
+  strokes: PaintFragment[];
 };
 type Sample = { at: number; bodies: Hider[] };
 export type Motion = {
@@ -42,7 +43,6 @@ export function acceptInput(
   if (
     !Number.isSafeInteger(input.seq) ||
     input.seq < 1 ||
-    input.strokes.length ||
     !input.move.every(Number.isFinite) ||
     Math.hypot(...input.move) > 1 + 1e-12 ||
     (input.dragTarget &&

@@ -100,6 +100,36 @@ export const roomViewSchema = z.object({
   revision: z.number().int().nonnegative(),
 });
 export type RoomView = z.infer<typeof roomViewSchema>;
+const percentageSchema = z
+  .number()
+  .min(0.01)
+  .max(1)
+  .refine((v) => Math.abs(v * 100 - Math.round(v * 100)) < 1e-10);
+const paintFields = {
+  strokeId: idSchema,
+  begin: z.boolean(),
+  end: z.boolean(),
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+  opacity: percentageSchema,
+  size: percentageSchema,
+  points: z
+    .array(z.tuple([z.number().min(0).max(1), z.number().min(0).max(1)]))
+    .max(64),
+};
+export const paintFragmentSchema = z
+  .strictObject(paintFields)
+  .refine((s) => s.points.length > 0 || (!s.begin && s.end));
+export type PaintFragment = z.infer<typeof paintFragmentSchema>;
+export const confirmedPaintSchema = z.object({
+  ...paintFields,
+  drawingPose: z.enum([
+    'standing',
+    'crouching',
+    'lying',
+    'arms-raised',
+    'sitting',
+  ]),
+});
 export const hiderSchema = z.object({
   playerId: idSchema,
   slot: slotSchema,
@@ -109,7 +139,7 @@ export const hiderSchema = z.object({
   pose: z.enum(['standing', 'crouching', 'lying', 'arms-raised', 'sitting']),
   facing: z.enum(['left', 'right']),
   spinAngle: z.number().min(0).lt(360),
-  strokes: z.array(z.never()),
+  strokes: z.array(confirmedPaintSchema),
   pendingSwitch: z.null(),
 });
 export const viewSchema = z.object({
@@ -181,7 +211,7 @@ export const lobbyActionSchema = z.discriminatedUnion('type', [
       dragTarget: z
         .tuple([z.number().min(0).max(1), z.number().min(0).max(1)])
         .optional(),
-      strokes: z.array(z.never()).max(0),
+      strokes: z.array(paintFragmentSchema).max(16),
     }),
   }),
   z.strictObject({

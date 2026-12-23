@@ -40,6 +40,7 @@ ADRs preserve accepted decisions and superseded alternatives. Keep historical re
 | [0004 Phaser game client](adr/0004-phaser-game-client.md) | Accepted |
 | [0005 Per-part paint](adr/0005-body-part-paint.md) | Superseded by 0006 |
 | [0006 Predefined UV mapping](adr/0006-predefined-uv-mapping.md) | Accepted |
+| [0007 Enlarged painting panel](adr/0007-enlarged-painting-panel.md) | Accepted |
 
 ## Implementation records
 
@@ -52,5 +53,6 @@ The [implementation plan](development/implementation.md) owns the roadmap. These
 5. [05 Timed finish and rematch](implementation/05-timed-finish-rematch.md)
 6. [06 Guesses and Seeker victory](implementation/06-guesses-seeker-victory.md)
 7. [07 Movement and ordered input](implementation/07-movement-ordered-input.md)
+8. [08 Camouflage while moving](implementation/08-camouflage-while-moving.md)
 
 The original UI prototypes have their own [guide](../mockup/README.md). Keep specifications in the topic folders above, accepted decision changes in `adr/`, and ticket evidence in `implementation/`. Use lowercase kebab-case filenames and update relative links whenever a document moves. Keep the root README focused on setup and current behavior.

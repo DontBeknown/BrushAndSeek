@@ -12,9 +12,11 @@
 | Tooling | npm workspaces, strict TypeScript, ESLint, Wrangler | Use one lockfile and pin the Node LTS release and npm version in the root toolchain. Generate Worker binding types from configuration. |
 | Verification | Vitest, Cloudflare Workers Vitest integration, Playwright and a scripted WebSocket driver | Exercise deterministic rules, real storage behavior, browser interaction and concurrent rooms separately. |
 
-Phaser and the [versioned pose maps](../adr/0006-predefined-uv-mapping.md) are accepted decisions. Ticket 01 pins npm, Vite, Zod and the testing tools in the workspace manifests and lockfile. Ticket 04 adds the geometry workspace, Phaser 3.90.0 and the gameplay directory. Geometry owns five versioned prototype masks and placement bounds; UV paint maps and later-ticket directories remain deferred.
+Phaser and the [versioned pose maps](../adr/0006-predefined-uv-mapping.md) are accepted decisions. Ticket 01 pins npm, Vite, Zod and the testing tools in the workspace manifests and lockfile. Ticket 04 adds the geometry workspace, Phaser 3.90.0 and the gameplay directory. Geometry owns five versioned prototype masks and placement bounds; Ticket 08 adds v1 prototype UV paint maps and deterministic dab replay in `geometry/src/paint.ts`. Later-ticket directories remain deferred.
 
 Ticket 06 adds binary-mask distance tests in `geometry/src/hit-mask.ts`, hit resolution in `match/src/guesses.ts`, and socket-generation timing observations in `worker/src/room/guess-timing.ts`. Geometry remains independent of rendering assets and Worker APIs; Match owns target eligibility and priority.
+
+Ticket 08 adds fragment validation and ordered history in `match/src/paint.ts`, runtime wire schemas in protocol, and `web/src/gameplay/paint-gesture.ts` and `paint-panel.ts`. GameplayScene owns one atlas and a cached display surface per visible Hider, shared by the main picture and the enlarged panel. GameClient combines predicted paint with movement in its existing sequence and discards pending paint on sync or reconnect.
 
 ## Proposed repository
 

@@ -32,6 +32,8 @@ Because phase changes no longer tear down input handlers, recheck allowed action
 
 On reconnect, apply the latest authorized snapshot directly. The scene must work even if the browser missed earlier transitions.
 
+Ticket 08 retains the separate enlarged panel for desktop and touch ([ADR 0007](../adr/0007-enlarged-painting-panel.md)). GameplayScene owns its canvas texture, rendering and captured paint pointer; the main picture keeps its independent movement pointer. Both display the same cached body texture. Brush controls retain the Sketchbook artwork direction.
+
 ## In-game HUD
 
 Place an HTML/CSS overlay above the Phaser canvas. Use HTML for the timer, remaining Hider count, connection status, brush settings, pose controls, rotation dial, flip button, picture selector and cooldowns. Phaser draws the enlarged painting panel and handles strokes inside it. CSS can adapt the controls to screen size, while the browser client must coordinate input across both layers.

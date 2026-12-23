@@ -1,5 +1,5 @@
 import { POSES, spawnBounds, hipsSeparated } from '@brush-and-seek/geometry';
-import type { Facing, Pose } from '@brush-and-seek/geometry';
+import type { Facing, Pose, ConfirmedPaint } from '@brush-and-seek/geometry';
 import { randomUnit } from './role-draw';
 import type { Picture } from './selection-match';
 
@@ -12,7 +12,7 @@ export type Hider = {
   pose: Pose;
   facing: Facing;
   spinAngle: number;
-  strokes: never[];
+  strokes: ConfirmedPaint[];
   pendingSwitch: null;
 };
 export function placeHiders(

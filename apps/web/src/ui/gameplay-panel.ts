@@ -14,6 +14,11 @@ export class GameplayPanel {
     root.innerHTML = `<div class="gameplay-content"><div class="result-emblem" aria-hidden="true"><svg viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6l5 5 4-8 4 8 5-5-2 11H5ZM6 21h12"/></svg></div><h2 tabindex="-1">Hide in plain sight</h2><p data-result-copy hidden>Here’s where they hid.</p><p data-testid="gameplay-status" role="status"></p>
       <nav aria-label="View picture">${[1, 2, 3, 4].map((slot) => `<button type="button" data-slot="${slot}" aria-pressed="${slot === 1}">Picture ${slot}</button>`).join('')}</nav>
       <p class="guess-feedback" data-testid="guess-feedback" role="status"></p><div class="gameplay-canvas" data-testid="gameplay-canvas" role="img" aria-label="Picture and visible Hider silhouettes"></div>
+      <aside class="paint-tools" data-paint-tools data-testid="paint-tools" hidden><h3>Brush settings</h3><div class="paint-actions"><button type="button" data-brush aria-pressed="true">Brush</button><button type="button" data-eraser aria-pressed="false">Eraser</button></div>
+      <label>Color <input type="color" aria-label="Brush color" data-paint-color value="#afc55f"></label><div class="paint-swatches"><button type="button" data-color="#afc55f" style="background:#afc55f" aria-label="Use color #afc55f"></button><button type="button" data-color="#66884a" style="background:#66884a" aria-label="Use color #66884a"></button><button type="button" data-color="#f0d694" style="background:#f0d694" aria-label="Use color #f0d694"></button><button type="button" data-color="#b66b45" style="background:#b66b45" aria-label="Use color #b66b45"></button><button type="button" data-color="#62a3b9" style="background:#62a3b9" aria-label="Use color #62a3b9"></button><button type="button" data-color="#445d72" style="background:#445d72" aria-label="Use color #445d72"></button><button type="button" data-color="#eeedcf" style="background:#eeedcf" aria-label="Use color #eeedcf"></button><button type="button" data-color="#193e46" style="background:#193e46" aria-label="Use color #193e46"></button></div>
+      <label>Size <output data-size-value>10%</output><input type="range" aria-label="Brush size" data-paint-size min="1" max="100" step="1" value="10"></label>
+      <label>Opacity <output data-opacity-value>100%</output><input type="range" aria-label="Brush opacity" data-paint-opacity min="1" max="100" step="1" value="100"></label><div class="brush-preview"><span data-brush-preview></span></div>
+      <canvas width="512" height="512" aria-label="Enlarged painting panel" data-paint-panel></canvas><p>Paint here · Move in the picture<br>WASD / arrows while painting · R eraser</p></aside>
       <div class="movement-tools" data-movement hidden><button type="button" aria-pressed="true" data-move title="Move with WASD, arrows or drag your silhouette">✥ <span>Move</span></button><p>WASD or arrows · Drag your silhouette</p></div>
       <p class="gameplay-waiting" data-testid="seeker-waiting">Hiders are preparing. Your search starts when the timer ends and pictures are ready.</p>
       <button type="button" class="secondary" data-retry>Retry picture loading</button>
@@ -23,7 +28,11 @@ export class GameplayPanel {
     root
       .querySelector('[data-move]')!
       .addEventListener('click', () => canvas.focus());
-    const scene = createGameplay(canvas, client);
+    const scene = createGameplay(
+      canvas,
+      client,
+      root.querySelector<HTMLCanvasElement>('[data-paint-panel]')!,
+    );
     root.querySelector('[data-rematch]')!.addEventListener('click', () => {
       void client.rematch();
     });
@@ -94,6 +103,9 @@ export class GameplayPanel {
       ].includes(view.room.phase);
     if (!view) return;
     const phase = view.room.phase;
+    this.root.querySelector<HTMLElement>('[data-paint-tools]')!.hidden =
+      !this.client.canMove();
+    this.root.classList.toggle('painting-enabled', this.client.canMove());
     this.root.querySelector<HTMLElement>('[data-movement]')!.hidden =
       !this.client.canMove();
     const finishing = ['settling', 'reveal', 'complete'].includes(phase);
