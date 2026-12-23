@@ -52,7 +52,7 @@ export class PaintPanel {
           e.target instanceof HTMLTextAreaElement ||
           (e.target instanceof HTMLElement && e.target.isContentEditable) ||
           e.repeat ||
-          !client.canMove()
+          !client.canPaint()
         )
           return;
         if (e.key.toLowerCase() === 'r') {
@@ -96,7 +96,7 @@ export class PaintPanel {
       'pointerdown',
       (e) => {
         if (
-          !client.canMove() ||
+          !client.canPaint() ||
           !this.transform ||
           this.pointerId !== null ||
           e.button !== 0
@@ -155,8 +155,17 @@ export class PaintPanel {
       },
       options,
     );
-    this.unsubscribe = client.subscribe(() => {
-      if (!client.canMove()) this.stop();
+    let poseKey = '';
+    this.unsubscribe = client.subscribe((state) => {
+      const own = state.view?.hiders.find(
+        (h) => h.playerId === state.room?.selfId,
+      );
+      const nextKey = own
+        ? state.room?.matchId + ':' + (own.poseRevision ?? 0)
+        : '';
+      if (poseKey !== nextKey) this.stop(false);
+      poseKey = nextKey;
+      if (!client.canPaint()) this.stop(false);
     });
     this.resize = new ResizeObserver(preview);
     this.resize.observe(canvas);
@@ -195,12 +204,12 @@ export class PaintPanel {
       dx * Math.sin(angle) + dy * Math.cos(angle) + HIP.y,
     );
   }
-  stop(): void {
+  stop(flush = true): void {
     const gesture = this.gesture;
     this.gesture = null;
     const pointerId = this.pointerId;
     this.pointerId = null;
-    gesture?.end();
+    if (flush) gesture?.end();
     if (pointerId !== null && this.canvas.hasPointerCapture(pointerId))
       this.canvas.releasePointerCapture(pointerId);
   }

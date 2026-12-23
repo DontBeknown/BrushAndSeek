@@ -58,6 +58,8 @@ Subscribe to just the fields a view needs. For example, a confirmed catch update
 
 On reconnect, discard pending gameplay input and replace confirmed state from the authorized snapshot before enabling controls. Rebuild paint from confirmed strokes and apply newer updates once. Never resend old input or guesses. Rebuilding a view must not replay one-time effects such as sounds.
 
+Ticket 09 separates `canPaint` from `canMove`: a pending Search Pose keeps painting available while movement is locked. Confirmed `poseRevision` changes discard pending paint and movement, release captured gestures and require fresh input. Match ends the old confirmed stroke. The client never predicts a new silhouette before server confirmation.
+
 ## Adaptive movement correction
 
 When GameClient reconciles local movement, update the simulated Hip Anchor immediately. In Phaser, measure the offset from that corrected prediction to the currently displayed Hip Anchor in picture coordinates. For small and moderate errors, reduce the visual offset to zero over about 50 ms and 100 ms respectively. Apply new movement immediately throughout the correction. On another correction, recalculate the offset from the current display instead of queuing animations.

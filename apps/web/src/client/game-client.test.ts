@@ -93,6 +93,84 @@ function hidingSnapshot(revision = 1) {
 const decodedImage = () =>
   ({ naturalWidth: 960, naturalHeight: 600 }) as HTMLImageElement;
 
+it('09: paints the pending source Pose, discards stale gestures at completion and waits for fresh movement', () => {
+  vi.useFakeTimers();
+  const transport = new TestTransport(),
+    client = new GameClient(transport, async () => decodedImage());
+  const base = hidingSnapshot();
+  const body = {
+    playerId: 'p1',
+    slot: 1,
+    x: 0.5,
+    y: 0.5,
+    z: 0,
+    pose: 'standing',
+    poseRevision: 0,
+    pendingPose: null,
+    facing: 'right',
+    spinAngle: 0,
+    strokes: [],
+    pendingSwitch: null,
+  };
+  const frame = {
+    ...base,
+    data: {
+      ...base.data,
+      assignments: [{ playerId: 'p1', role: 'hider' }],
+      hiders: [body],
+      self: { nextSeq: 1, viewedSlot: null, cooldownUntil: null },
+    },
+  };
+  client.resume('TESTROOM');
+  transport.deliver(0, frame);
+  client.move([1, 0]);
+  transport.deliver(0, {
+    ...frame,
+    revision: 2,
+    data: {
+      ...frame.data,
+      hiders: [
+        { ...body, pendingPose: { toPose: 'crouching', completesAt: 3000 } },
+      ],
+    },
+  });
+  expect(client.canMove()).toBe(false);
+  expect(client.canPaint()).toBe(true);
+  const stroke = {
+    strokeId: 's',
+    begin: true,
+    end: false,
+    color: '#123456',
+    opacity: 1,
+    size: 0.1,
+    points: [[0.5, 0.5]] as [number, number][],
+  };
+  client.paint(stroke);
+  vi.advanceTimersByTime(50);
+  expect(
+    transport.actions.filter((a) => a.type === 'hider.update').at(-1),
+  ).toMatchObject({
+    data: { move: [0, 0], poseRevision: 0, strokes: [stroke] },
+  });
+  client.paint({ ...stroke, begin: false });
+  transport.deliver(0, {
+    ...frame,
+    revision: 3,
+    data: {
+      ...frame.data,
+      hiders: [{ ...body, pose: 'crouching', poseRevision: 1 }],
+      self: { ...frame.data.self, nextSeq: 2 },
+    },
+  });
+  expect(client.paintHistory('p1')).toEqual([]);
+  vi.advanceTimersByTime(500);
+  expect(
+    transport.actions.filter((a) => a.type === 'hider.update'),
+  ).toHaveLength(1);
+  expect(client.canMove()).toBe(true);
+  client.disconnect();
+});
+
 it('08: predicts paint, combines it with movement, removes echoed marks and discards reconnect input', () => {
   vi.useFakeTimers();
   const transport = new TestTransport(),

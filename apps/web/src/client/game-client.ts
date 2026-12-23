@@ -1,3 +1,4 @@
+import type { Pose } from '@brush-and-seek/geometry';
 import type { PaintFragment, ConfirmedPaint } from '@brush-and-seek/geometry';
 import { serverEventSchema } from '@brush-and-seek/protocol';
 import type {
@@ -68,7 +69,7 @@ export class GameClient {
     const own = this.store.current.view?.hiders.find(
       (h) => h.playerId === this.store.current.room?.selfId,
     );
-    if (!this.canMove() || !own) return;
+    if (!this.canPaint() || !own) return;
     this.pendingPaint.push({
       seq: null,
       fragment: {
@@ -133,7 +134,14 @@ export class GameClient {
       };
     });
   }
+  movementEpoch = 0;
   canMove(): boolean {
+    const own = this.store.current.view?.hiders.find(
+      (h) => h.playerId === this.store.current.room?.selfId,
+    );
+    return this.canPaint() && !own?.pendingPose;
+  }
+  canPaint(): boolean {
     const { room, view, connection } = this.store.current;
     return (
       connection === 'connected' &&
@@ -162,7 +170,7 @@ export class GameClient {
     if (this.movementTimer !== undefined) return;
     this.movementTimer = setTimeout(() => {
       this.movementTimer = undefined;
-      if (!this.canMove()) {
+      if (!this.canPaint()) {
         this.clearMovement();
         return;
       }
@@ -180,6 +188,10 @@ export class GameClient {
         data: {
           ...this.movement,
           seq,
+          poseRevision:
+            this.store.current.view?.hiders.find(
+              (h) => h.playerId === this.store.current.room?.selfId,
+            )?.poseRevision ?? 0,
           strokes: pending.map(
             ({ fragment: { drawingPose: _pose, ...f } }) => f,
           ),
@@ -354,6 +366,26 @@ export class GameClient {
     this.backgrounds.clear();
     this.readinessId = null;
   }
+  changePose(pose: Pose): Promise<boolean> {
+    const room = this.store.current.room;
+    const own = this.store.current.view?.hiders.find(
+      (h) => h.playerId === room?.selfId,
+    );
+    if (
+      !this.canPaint() ||
+      !room?.matchId ||
+      !own ||
+      own.pendingPose ||
+      own.pose === pose
+    )
+      return Promise.resolve(false);
+    return this.sendControl({
+      type: 'hider.pose',
+      id: crypto.randomUUID(),
+      matchId: room.matchId,
+      data: { pose, expectedPoseRevision: own.poseRevision ?? 0 },
+    });
+  }
   configureTeams(seekers: number, hiders: number): Promise<boolean> {
     return this.sendControl({
       type: 'lobby.configure',
@@ -523,12 +555,30 @@ export class GameClient {
           case 'state.snapshot':
           case 'match.started':
           case 'match.ended':
-          case 'phase.changed':
+          case 'phase.changed': {
             if (
               event.data.room.roomId !== roomId ||
               event.revision < this.revision
             )
               return;
+            const oldOwn = this.store.current.view?.hiders.find(
+              (h) => h.playerId === event.data.room.selfId,
+            );
+            const newOwn = event.data.hiders.find(
+              (h) => h.playerId === event.data.room.selfId,
+            );
+            if (
+              oldOwn &&
+              newOwn &&
+              (oldOwn.poseRevision ?? 0) !== (newOwn.poseRevision ?? 0)
+            ) {
+              this.clearMovement();
+              this.movementEpoch++;
+              this.nextSeq = event.data.self.nextSeq ?? 1;
+            } else if (newOwn?.pendingPose) {
+              this.movement = { move: [0, 0] };
+              this.prediction = null;
+            }
             this.revision = event.revision;
             if (this.installedMatchId !== event.matchId) {
               this.renderSamples = [];
@@ -581,6 +631,7 @@ export class GameClient {
             }
             this.syncClock();
             break;
+          }
           case 'lobby.updated':
             if (
               !this.store.current.room ||

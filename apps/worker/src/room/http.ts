@@ -33,6 +33,25 @@ export function errorResponse(error: unknown): Response {
       error.status,
     );
   if (error instanceof LobbyError) {
+    if (
+      error.code === 'STALE_POSE' ||
+      error.code === 'TRANSITION_PENDING' ||
+      error.code === 'OUT_OF_BOUNDS'
+    )
+      return json(
+        {
+          error: {
+            code: error.code,
+            message:
+              error.code === 'STALE_POSE'
+                ? 'Your Pose changed. Start a fresh gesture.'
+                : error.code === 'TRANSITION_PENDING'
+                  ? 'Wait for the current Pose change to finish.'
+                  : 'Move farther from the picture edge before changing Pose.',
+          },
+        },
+        409,
+      );
     if (error.code === 'SEQ_GAP' || error.code === 'RATE_LIMITED')
       return json(
         {

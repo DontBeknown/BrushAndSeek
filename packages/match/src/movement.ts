@@ -1,9 +1,10 @@
-import { moveHip, spawnBounds } from '@brush-and-seek/geometry';
+import { moveHip, spawnBounds, POSES } from '@brush-and-seek/geometry';
 import type { PaintFragment } from '@brush-and-seek/geometry';
 import type { Hider } from './hiding-placement';
 import { RuleError } from './rule-error';
 export type HiderInput = {
   seq: number;
+  poseRevision?: number | undefined;
   move: [number, number];
   dragTarget?: [number, number] | undefined;
   strokes: PaintFragment[];
@@ -77,7 +78,7 @@ export function recordMotion(
 ): void {
   motion.history.push({
     at,
-    bodies: bodies.map((h) => ({ ...h, strokes: [] })),
+    bodies: bodies.map((h) => ({ ...h, strokes: [], pendingPose: null })),
   });
   while (motion.history.length > 2 && motion.history[1]!.at < at - 200)
     motion.history.shift();
@@ -120,6 +121,7 @@ export function stepMotion(
     if (
       !input ||
       caught.includes(h.playerId) ||
+      !!h.pendingPose ||
       !['hiding', 'search'].includes(phase)
     )
       continue;
@@ -321,7 +323,7 @@ export function restoreMotion(
           !bodies.some(
             (b) =>
               b.playerId === h.playerId &&
-              b.pose === h.pose &&
+              POSES.includes(h.pose as Hider['pose']) &&
               b.slot === h.slot &&
               b.facing === h.facing,
           ) ||

@@ -56,3 +56,37 @@ it('I03: pose maps preserve the same wrist and keep overlapping surfaces separat
   expect(uvAt('standing', 128, 110)).not.toBe(uvAt('standing', 162, 137));
   expect(uvAt('standing', 0, 0)).toBe(-1);
 });
+
+it('U04: painted wrists follow their surfaces after Pose changes and replay', () => {
+  const history: ConfirmedPaint[] = [
+    {
+      ...dot,
+      strokeId: 'left',
+      color: '#FF0000',
+      opacity: 1,
+      size: 0.3,
+      points: [paintPoint(94, 137)],
+    },
+    {
+      ...dot,
+      strokeId: 'right',
+      color: '#0000FF',
+      opacity: 1,
+      size: 0.3,
+      points: [paintPoint(162, 137)],
+    },
+  ];
+  const texture = new PaintTexture();
+  texture.append(history);
+  for (const pose of POSES) posePixels(texture, pose);
+  const pixels = posePixels(texture, 'arms-raised');
+  const left = (66 * 512 + 152) * 4,
+    right = (66 * 512 + 360) * 4;
+  expect([...pixels.slice(left, left + 4)]).toEqual([255, 0, 0, 255]);
+  expect([...pixels.slice(right, right + 4)]).toEqual([0, 0, 255, 255]);
+  const restored = new PaintTexture();
+  restored.append(history);
+  expect(posePixels(restored, 'standing')).toEqual(
+    posePixels(texture, 'standing'),
+  );
+});

@@ -723,6 +723,38 @@ footer {
   border-radius: 50%;
   outline: 1px solid #193e46;
 }
+.paint-tools .pose-tools {
+  grid-column: 1 / -1;
+  margin-top: 12px;
+  border-top: 1px solid #193e4633;
+  padding-top: 8px;
+}
+.pose-tools summary {
+  cursor: pointer;
+  font:
+    24px Caveat,
+    cursive;
+  min-height: 44px;
+}
+.pose-tools svg {
+  vertical-align: middle;
+}
+.pose-tools select {
+  width: 100%;
+  min-height: 44px;
+  background: #faf5e7;
+  color: #193e46;
+  border: 1px solid #193e4655;
+  border-radius: 4px;
+  font:
+    20px Caveat,
+    cursive;
+}
+.paint-tools [data-testid='pose-status'] {
+  grid-column: 1 / -1;
+  color: #193e46;
+  min-height: 1.5em;
+}
 @media (max-width: 1099px) {
   .paint-tools {
     display: grid;

@@ -18,6 +18,8 @@ Ticket 06 adds binary-mask distance tests in `geometry/src/hit-mask.ts`, hit res
 
 Ticket 08 adds fragment validation and ordered history in `match/src/paint.ts`, runtime wire schemas in protocol, and `web/src/gameplay/paint-gesture.ts` and `paint-panel.ts`. GameplayScene owns one atlas and a cached display surface per visible Hider, shared by the main picture and the enlarged panel. GameClient combines predicted paint with movement in its existing sequence and discards pending paint on sync or reconnect.
 
+Ticket 09 adds `match/src/poses.ts`, pending Pose deadlines, discrete historical masks and the `hider.pose` contract. The browser exposes the five-Pose selector in the existing tool sheet. Painting uses inverse UV footprints so another Pose can read every covered texel without white sampling gaps.
+
 ## Proposed repository
 
 Ticket 07 adds swept Hip Anchor movement in `geometry/src/movement.ts`, server input/history in `match/src/movement.ts`, and captured keyboard/pointer controls in `web/src/gameplay/hider-controls.ts`. GameClient owns cadence and prediction; Match owns sequence acceptance, server integration and historical hits. Worker continues to publish recipient-specific replacement Views.

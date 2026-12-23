@@ -1,3 +1,5 @@
+import { applyPose, requirePoseFits, restorePendingPose } from './poses';
+import type { Pose } from '@brush-and-seek/geometry';
 import { appendPaint, restorePaint } from './paint';
 import {
   POSES,
@@ -315,6 +317,16 @@ export class Match {
     )
       throw new Error('Invalid outcome checkpoint');
     const caughtIds = input.caughtIds ?? [];
+    if (
+      hiders.some(
+        (h) =>
+          h.pendingPose &&
+          (phase !== 'search' ||
+            h.pendingPose.toPose === h.pose ||
+            (Array.isArray(caughtIds) && caughtIds.includes(h.playerId))),
+      )
+    )
+      throw new Error('Invalid pending Pose checkpoint');
     const seekerStates =
       input.seekerStates ??
       players
@@ -525,6 +537,8 @@ export class Match {
         return;
       }
       this.advanceMovement(dueAt);
+      if (this.state.phase === 'search' && dueAt < this.state.deadlineAt)
+        this.completePoses(dueAt);
       if (dueAt < this.state.deadlineAt && this.state.pickerUntil === null)
         continue;
       if (this.state.pickerUntil !== null && this.state.pickerUntil <= dueAt) {
@@ -588,6 +602,7 @@ export class Match {
           else this.abandon(dueAt);
           break;
         case 'search':
+          for (const h of this.state.hiders) h.pendingPose = null;
           this.stopMovement();
           this.state.phase = 'settling';
           this.state.deadlineAt = dueAt + 150;
@@ -621,7 +636,13 @@ export class Match {
     // Closing at the next millisecond preserves every receipt through D + 150.
     if (this.state.phase === 'settling') return this.state.deadlineAt + 1;
     return this.state.pickerUntil === null
-      ? Math.min(this.state.deadlineAt, this.movementDeadline())
+      ? Math.min(
+          this.state.deadlineAt,
+          this.movementDeadline(),
+          ...this.state.hiders.flatMap((h) =>
+            h.pendingPose ? [h.pendingPose.completesAt] : [],
+          ),
+        )
       : Math.min(this.state.deadlineAt, this.state.pickerUntil);
   }
 
@@ -664,6 +685,9 @@ export class Match {
               .filter((h) => !this.state.caughtIds.includes(h.playerId))
               .map((hider) => ({
                 ...hider,
+                pendingPose: hider.pendingPose
+                  ? { ...hider.pendingPose }
+                  : null,
                 strokes: hider.strokes.map((s) => ({
                   ...s,
                   points: s.points.map((p) => [...p] as [number, number]),
@@ -695,6 +719,7 @@ export class Match {
       seekerStates: this.state.seekerStates.map((s) => ({ ...s })),
       hiders: this.state.hiders.map((hider) => ({
         ...hider,
+        pendingPose: hider.pendingPose ? { ...hider.pendingPose } : null,
         strokes: hider.strokes.map((s) => ({
           ...s,
           points: s.points.map((p) => [...p] as [number, number]),
@@ -801,6 +826,8 @@ export class Match {
       };
     }
     this.state.caughtIds.push(hit.playerId);
+    this.state.hiders.find((h) => h.playerId === hit.playerId)!.pendingPose =
+      null;
     this.stopMovement(hit.playerId);
     this.state.revision++;
     if (this.state.caughtIds.length === this.state.hiders.length) {
@@ -841,6 +868,62 @@ export class Match {
     for (const s of this.state.motion?.inputs ?? [])
       if (!playerId || s.playerId === playerId) s.input = null;
   }
+  changePose(
+    actor: string,
+    pose: Pose,
+    expectedPoseRevision: number,
+    at: number,
+  ): void {
+    this.advanceTo(at);
+    if (!['hiding', 'search'].includes(this.state.phase))
+      throw new RuleError('WRONG_PHASE');
+    const member = this.member(actor);
+    if (
+      !member.connected ||
+      member.role !== 'hider' ||
+      this.state.caughtIds.includes(actor)
+    )
+      throw new RuleError('FORBIDDEN');
+    const h = this.state.hiders.find((h) => h.playerId === actor)!;
+    if (h.pendingPose || h.pendingSwitch)
+      throw new RuleError('TRANSITION_PENDING');
+    if (!Number.isSafeInteger(expectedPoseRevision) || expectedPoseRevision < 0)
+      throw new RuleError('INVALID_INPUT');
+    if ((h.poseRevision ?? 0) !== expectedPoseRevision)
+      throw new RuleError('STALE_POSE');
+    if (pose === h.pose) throw new RuleError('INVALID_INPUT');
+    const picture = this.picture(h.slot);
+    requirePoseFits(h, pose, picture.width, picture.height);
+    this.stopMovement(actor);
+    if (this.state.phase === 'hiding') {
+      if (this.state.motion)
+        recordMotion(this.state.motion, this.state.hiders, at);
+      applyPose(h, pose, Math.max(...this.state.hiders.map((h) => h.z)) + 1);
+    } else h.pendingPose = { toPose: pose, completesAt: at + 2000 };
+    if (this.state.motion)
+      recordMotion(this.state.motion, this.state.hiders, at);
+    this.state.revision++;
+  }
+  private completePoses(at: number): void {
+    for (const h of this.state.hiders)
+      if (
+        h.pendingPose &&
+        h.pendingPose.completesAt <= at &&
+        !this.state.caughtIds.includes(h.playerId)
+      ) {
+        if (this.state.motion)
+          recordMotion(this.state.motion, this.state.hiders, at);
+        applyPose(
+          h,
+          h.pendingPose.toPose,
+          Math.max(...this.state.hiders.map((h) => h.z)) + 1,
+        );
+        this.stopMovement(h.playerId);
+        if (this.state.motion)
+          recordMotion(this.state.motion, this.state.hiders, at);
+        this.state.revision++;
+      }
+  }
   updateHider(actor: string, input: HiderInput, at: number): boolean {
     this.advanceTo(at);
     if (!['hiding', 'search'].includes(this.state.phase))
@@ -854,6 +937,11 @@ export class Match {
     this.state.motion ??= createMotion(at, this.state.hiders);
     const hider = this.state.hiders.find((h) => h.playerId === actor)!;
     const stream = this.state.motion.inputs.find((s) => s.playerId === actor)!;
+    if (
+      input.seq === stream.nextSeq &&
+      (input.poseRevision ?? 0) !== (hider.poseRevision ?? 0)
+    )
+      throw new RuleError('STALE_POSE');
     const strokes =
       input.seq === stream.nextSeq
         ? appendPaint(hider.strokes, input.strokes, hider.pose)
@@ -861,6 +949,7 @@ export class Match {
     const changed = acceptInput(this.state.motion, actor, input, at);
     if (changed) {
       hider.strokes = strokes;
+      if (hider.pendingPose) stream.input = null;
       recordMotion(this.state.motion, this.state.hiders, at);
       this.state.revision++;
     }
@@ -1003,6 +1092,7 @@ function parseHiders(input: unknown): Hider[] {
       (h.facing !== 'left' && h.facing !== 'right') ||
       h.spinAngle !== 0 ||
       !Array.isArray(h.strokes) ||
+      (h.poseRevision !== undefined && !integer(h.poseRevision)) ||
       h.pendingSwitch !== null
     )
       throw new Error('Invalid Hider checkpoint');
@@ -1016,6 +1106,8 @@ function parseHiders(input: unknown): Hider[] {
       facing: h.facing,
       spinAngle: 0,
       strokes: restorePaint(h.strokes),
+      poseRevision: Number(h.poseRevision ?? 0),
+      pendingPose: restorePendingPose(h.pendingPose),
       pendingSwitch: null,
     };
   });

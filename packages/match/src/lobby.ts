@@ -1,3 +1,4 @@
+import type { Pose } from '@brush-and-seek/geometry';
 import { Match } from './selection-match';
 import type { MatchCheckpoint, Preset, MatchPhase } from './selection-match';
 import { RuleError as LobbyError } from './rule-error';
@@ -521,6 +522,21 @@ export class Lobby {
     this.advanceTo(at);
     if (!this.currentMatch) throw new LobbyError('STALE_MATCH');
     if (this.currentMatch.ready(actor, at)) this.state.revision++;
+  }
+  changePose(
+    actor: string,
+    pose: Pose,
+    expectedPoseRevision: number,
+    at: number,
+  ): void {
+    this.advanceTo(at);
+    const match = this.requireMatch(),
+      revision = match.revision;
+    try {
+      match.changePose(actor, pose, expectedPoseRevision, at);
+    } finally {
+      if (match.revision !== revision) this.state.revision++;
+    }
   }
   updateHider(actor: string, input: HiderInput, at: number): void {
     this.advanceTo(at);

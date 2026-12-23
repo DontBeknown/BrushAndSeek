@@ -14,10 +14,13 @@ export function paintBodyPoint([x, y]: [number, number]): [number, number] {
   return [x * extent() - PAINT_PADDING, y * extent() - PAINT_PADDING];
 }
 type Segment = readonly [number, number, number, number, number];
+const surfaceCache = new Map<Pose, readonly Segment[]>();
 function surfaces(pose: Pose): readonly Segment[] {
+  const cached = surfaceCache.get(pose);
+  if (cached) return cached;
   const s = poseSegments[pose];
   if (s.length === 8) return s;
-  return [
+  const result: Segment[] = [
     ...s.slice(0, 4),
     ...s.slice(4).flatMap(([ax, ay, bx, by, r]) => {
       const mx = (ax + bx) / 2,
@@ -28,6 +31,8 @@ function surfaces(pose: Pose): readonly Segment[] {
       ] as Segment[];
     }),
   ];
+  surfaceCache.set(pose, result);
+  return result;
 }
 // Coordinates are authored once for v1, with a common density on canonical
 // surfaces. Hidden surfaces never share atlas islands with foreground limbs.
@@ -72,6 +77,35 @@ export function uvAt(pose: Pose, x: number, y: number): number {
   return -1;
 }
 const maps = new Map<Pose, Int32Array>();
+const inverseMaps = new Map<Pose, Float32Array>();
+function inversePose(pose: Pose): Float32Array {
+  const cached = inverseMaps.get(pose);
+  if (cached) return cached;
+  const entries: number[] = [],
+    parts = surfaces(pose);
+  for (const [i, part] of parts.entries()) {
+    const [ax, ay, bx, by, r] = part,
+      length = Math.hypot(bx - ax, by - ay);
+    const dx = length ? (bx - ax) / length : 0,
+      dy = length ? (by - ay) / length : 1;
+    const [left, top, width, height] = islands[i]!;
+    for (let row = 0; row < height; row++)
+      for (let col = 0; col < width; col++) {
+        const across = (col / (width - 1)) * 2 * r - r;
+        const along = length
+          ? ((row / (height - 1)) * 1.3 - 0.15) * length
+          : (row / (height - 1)) * 2 * r - r;
+        const x = ax + along * dx + across * dy,
+          y = ay + along * dy - across * dx;
+        const uv = uvAt(pose, x, y);
+        const index = (top + row) * 512 + left + col;
+        if (uv === index) entries.push(index, x, y);
+      }
+  }
+  const result = new Float32Array(entries);
+  inverseMaps.set(pose, result);
+  return result;
+}
 function poseMap(pose: Pose): Int32Array {
   let map = maps.get(pose);
   if (!map) {
@@ -122,32 +156,20 @@ export class PaintTexture {
     diameter: number,
   ): void {
     const radius = diameter / 2,
-      map = poseMap(s.drawingPose);
+      inverse = inversePose(s.drawingPose);
     const color = [1, 3, 5].map((i) => parseInt(s.color.slice(i, i + 2), 16));
-    const covered = new Set<number>();
-    for (
-      let row = Math.max(0, Math.floor((y - radius) * 2));
-      row < Math.min(512, Math.ceil((y + radius) * 2));
-      row++
-    )
-      for (
-        let col = Math.max(0, Math.floor((x - radius) * 2));
-        col < Math.min(512, Math.ceil((x + radius) * 2));
-        col++
-      ) {
-        if (
-          ((col + 0.5) / 2 - x) ** 2 + ((row + 0.5) / 2 - y) ** 2 >
-          radius ** 2
-        )
-          continue;
-        const uv = map[row * 512 + col]!;
-        if (uv < 0 || covered.has(uv)) continue;
-        covered.add(uv);
-        for (let c = 0; c < 3; c++)
-          this.pixels[uv * 4 + c] = Math.round(
-            this.pixels[uv * 4 + c]! * (1 - s.opacity) + color[c]! * s.opacity,
-          );
-      }
+    // Visit each covered atlas texel through the drawing Pose's inverse map.
+    // Forward point samples leave unpainted holes when another Pose reads
+    // between them; an inverse footprint covers those texels exactly once.
+    for (let i = 0; i < inverse.length; i += 3) {
+      const uv = inverse[i]!;
+      if ((inverse[i + 1]! - x) ** 2 + (inverse[i + 2]! - y) ** 2 > radius ** 2)
+        continue;
+      for (let c = 0; c < 3; c++)
+        this.pixels[uv * 4 + c] = Math.round(
+          this.pixels[uv * 4 + c]! * (1 - s.opacity) + color[c]! * s.opacity,
+        );
+    }
   }
 }
 export function posePixels(

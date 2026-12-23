@@ -5,6 +5,13 @@ export const MAX_FRAME_BYTES = 16 * 1024;
 const idSchema = z.string().min(1).max(128);
 export const roomIdSchema = z.string().regex(/^[A-Z0-9]{4,32}$/);
 const timestampSchema = z.number().int().nonnegative();
+export const poseSchema = z.enum([
+  'standing',
+  'crouching',
+  'lying',
+  'arms-raised',
+  'sitting',
+]);
 const slotSchema = z.number().int().min(1).max(4);
 export const presetIdSchema = z.enum(['meadow', 'harbor', 'shrine', 'maples']);
 export type PresetId = z.infer<typeof presetIdSchema>;
@@ -141,6 +148,11 @@ export const hiderSchema = z.object({
   spinAngle: z.number().min(0).lt(360),
   strokes: z.array(confirmedPaintSchema),
   pendingSwitch: z.null(),
+  poseRevision: z.number().int().nonnegative().optional(),
+  pendingPose: z
+    .object({ toPose: poseSchema, completesAt: timestampSchema })
+    .nullable()
+    .optional(),
 });
 export const viewSchema = z.object({
   room: roomViewSchema,
@@ -184,6 +196,9 @@ export const errorSchema = z.object({
     'STALE_MATCH',
     'COOLDOWN',
     'TOO_LATE',
+    'STALE_POSE',
+    'TRANSITION_PENDING',
+    'OUT_OF_BOUNDS',
     'SEQ_GAP',
     'RATE_LIMITED',
     'UNAVAILABLE',
@@ -203,10 +218,20 @@ const actionFields = {
 export const lobbyActionSchema = z.discriminatedUnion('type', [
   z.strictObject({
     ...actionFields,
+    type: z.literal('hider.pose'),
+    matchId: idSchema,
+    data: z.strictObject({
+      pose: poseSchema,
+      expectedPoseRevision: z.number().int().nonnegative(),
+    }),
+  }),
+  z.strictObject({
+    ...actionFields,
     type: z.literal('hider.update'),
     matchId: idSchema,
     data: z.strictObject({
       seq: z.number().int().positive(),
+      poseRevision: z.number().int().nonnegative().optional(),
       move: z.tuple([z.number().min(-1).max(1), z.number().min(-1).max(1)]),
       dragTarget: z
         .tuple([z.number().min(0).max(1), z.number().min(0).max(1)])

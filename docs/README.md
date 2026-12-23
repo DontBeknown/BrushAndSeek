@@ -54,5 +54,6 @@ The [implementation plan](development/implementation.md) owns the roadmap. These
 6. [06 Guesses and Seeker victory](implementation/06-guesses-seeker-victory.md)
 7. [07 Movement and ordered input](implementation/07-movement-ordered-input.md)
 8. [08 Camouflage while moving](implementation/08-camouflage-while-moving.md)
+9. [09 Pose changes](implementation/09-pose-changes.md)
 
 The original UI prototypes have their own [guide](../mockup/README.md). Keep specifications in the topic folders above, accepted decision changes in `adr/`, and ticket evidence in `implementation/`. Use lowercase kebab-case filenames and update relative links whenever a document moves. Keep the root README focused on setup and current behavior.

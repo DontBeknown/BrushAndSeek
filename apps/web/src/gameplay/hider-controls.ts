@@ -143,10 +143,17 @@ export function installHiderControls(
     },
     options,
   );
+  let movementEpoch = client.movementEpoch;
   const unsubscribe = client.subscribe(() => {
-    if (!client.canMove() || client.predictedHider()?.slot !== viewedSlot()) {
+    if (
+      movementEpoch !== client.movementEpoch ||
+      !client.canMove() ||
+      client.predictedHider()?.slot !== viewedSlot()
+    ) {
+      const changed = movementEpoch !== client.movementEpoch;
+      movementEpoch = client.movementEpoch;
       held.clear();
-      if (pointerId !== null) stop();
+      if (pointerId !== null || changed) stop();
     }
   });
   return () => {

@@ -101,6 +101,10 @@ For an otherwise valid `hider.update` during the switch, ignore the movement vec
 
 If the Hider reconnects before arrival, restore the remaining lock and allow painting while still unfound. On successful arrival, carry the latest accepted camouflage to the same relative position or nearest open spot and restore movement immediately. A catch cancels the switch and ends both controls. Search expiry freezes both controls even if the switch was pending.
 
+### Search expiry and pending Poses
+
+Ticket 09 applies a Pose completion only strictly before Search expiry. Resolve an earlier completion at its scheduled time, end the old stroke and require fresh input. Cancel a completion tied with or after Search expiry and retain the source Pose in settlement and Reveal. A catch cancels the pending change; a disconnect keeps the original completion deadline.
+
 ### Search expiry and pending switches
 
 A switch must finish strictly before Search expires. At Search deadline D, apply any overdue switch with `completesAt < D` for an unfound Hider. Cancel switches with `completesAt >= D` and freeze those Hiders in their source pictures. Never publish a destination arrival for a canceled switch. Use scheduled times even if callbacks run late or in reverse order.

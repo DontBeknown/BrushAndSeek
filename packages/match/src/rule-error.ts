@@ -11,6 +11,9 @@ export type RuleCode =
   | 'STALE_MATCH'
   | 'COOLDOWN'
   | 'TOO_LATE'
+  | 'STALE_POSE'
+  | 'TRANSITION_PENDING'
+  | 'OUT_OF_BOUNDS'
   | 'SEQ_GAP'
   | 'RATE_LIMITED';
 export class RuleError extends Error {

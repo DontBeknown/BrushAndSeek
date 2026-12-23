@@ -1,3 +1,12 @@
+import { POSES } from '@brush-and-seek/geometry';
+import type { Pose } from '@brush-and-seek/geometry';
+const POSE_LABELS: Record<Pose, string> = {
+  standing: 'Standing',
+  crouching: 'Crouching',
+  lying: 'Lying down',
+  'arms-raised': 'Arms raised',
+  sitting: 'Sitting',
+};
 import type { GameClient, ClientState } from '../client/game-client';
 import { createGameplay } from '../gameplay/gameplay-scene';
 
@@ -18,7 +27,7 @@ export class GameplayPanel {
       <label>Color <input type="color" aria-label="Brush color" data-paint-color value="#afc55f"></label><div class="paint-swatches"><button type="button" data-color="#afc55f" style="background:#afc55f" aria-label="Use color #afc55f"></button><button type="button" data-color="#66884a" style="background:#66884a" aria-label="Use color #66884a"></button><button type="button" data-color="#f0d694" style="background:#f0d694" aria-label="Use color #f0d694"></button><button type="button" data-color="#b66b45" style="background:#b66b45" aria-label="Use color #b66b45"></button><button type="button" data-color="#62a3b9" style="background:#62a3b9" aria-label="Use color #62a3b9"></button><button type="button" data-color="#445d72" style="background:#445d72" aria-label="Use color #445d72"></button><button type="button" data-color="#eeedcf" style="background:#eeedcf" aria-label="Use color #eeedcf"></button><button type="button" data-color="#193e46" style="background:#193e46" aria-label="Use color #193e46"></button></div>
       <label>Size <output data-size-value>10%</output><input type="range" aria-label="Brush size" data-paint-size min="1" max="100" step="1" value="10"></label>
       <label>Opacity <output data-opacity-value>100%</output><input type="range" aria-label="Brush opacity" data-paint-opacity min="1" max="100" step="1" value="100"></label><div class="brush-preview"><span data-brush-preview></span></div>
-      <canvas width="512" height="512" aria-label="Enlarged painting panel" data-paint-panel></canvas><p>Paint here · Move in the picture<br>WASD / arrows while painting · R eraser</p></aside>
+      <canvas width="512" height="512" aria-label="Enlarged painting panel" data-paint-panel></canvas><p>Paint here · Move in the picture<br>WASD / arrows while painting · R eraser</p><details class="pose-tools"><summary><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="4" r="2"/><path d="M5 9l7 2 7-2M12 8v7m0 0-5 7m5-7 5 7"/></svg> Pose</summary><label>Silhouette<select aria-label="Pose" data-pose><option value="standing">Standing</option><option value="crouching">Crouching</option><option value="lying">Lying down</option><option value="arms-raised">Arms raised</option><option value="sitting">Sitting</option></select></label></details><p data-testid="pose-status" role="status"></p></aside>
       <div class="movement-tools" data-movement hidden><button type="button" aria-pressed="true" data-move title="Move with WASD, arrows or drag your silhouette">✥ <span>Move</span></button><p>WASD or arrows · Drag your silhouette</p></div>
       <p class="gameplay-waiting" data-testid="seeker-waiting">Hiders are preparing. Your search starts when the timer ends and pictures are ready.</p>
       <button type="button" class="secondary" data-retry>Retry picture loading</button>
@@ -28,6 +37,12 @@ export class GameplayPanel {
     root
       .querySelector('[data-move]')!
       .addEventListener('click', () => canvas.focus());
+    root
+      .querySelector<HTMLSelectElement>('[data-pose]')!
+      .addEventListener('change', (event) => {
+        const pose = (event.target as HTMLSelectElement).value;
+        if (POSES.includes(pose as Pose)) void client.changePose(pose as Pose);
+      });
     const scene = createGameplay(
       canvas,
       client,
@@ -102,10 +117,31 @@ export class GameplayPanel {
         'complete',
       ].includes(view.room.phase);
     if (!view) return;
+    const own = view.hiders.find((h) => h.playerId === view.room.selfId);
+    const select = this.root.querySelector<HTMLSelectElement>('[data-pose]')!;
+    if (own) select.value = own.pose;
+    select.disabled =
+      !this.client.canPaint() || !!own?.pendingPose || !!state?.controlPending;
+    this.root.querySelector<HTMLElement>(
+      '[data-testid="pose-status"]',
+    )!.textContent = own?.pendingPose
+      ? 'Changing to ' +
+        POSE_LABELS[own.pendingPose.toPose] +
+        ' · ' +
+        Math.max(
+          0,
+          Math.ceil(
+            (own.pendingPose.completesAt - this.client.serverNow()) / 1000,
+          ),
+        ) +
+        's · Keep painting'
+      : own
+        ? POSE_LABELS[own.pose]
+        : '';
     const phase = view.room.phase;
     this.root.querySelector<HTMLElement>('[data-paint-tools]')!.hidden =
-      !this.client.canMove();
-    this.root.classList.toggle('painting-enabled', this.client.canMove());
+      !this.client.canPaint();
+    this.root.classList.toggle('painting-enabled', this.client.canPaint());
     this.root.querySelector<HTMLElement>('[data-movement]')!.hidden =
       !this.client.canMove();
     const finishing = ['settling', 'reveal', 'complete'].includes(phase);
