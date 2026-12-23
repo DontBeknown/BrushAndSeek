@@ -21,24 +21,37 @@ export class GameplayScene extends Phaser.Scene {
   private feedbackKey = '';
   private catchKey = '';
   private predictionVersion = -1;
+  private zoomed = false;
   private displayedHip: { x: number; y: number } | null = null;
   private correction = { x: 0, y: 0, atMs: 0, durationMs: 0 };
 
   constructor(
     private readonly client: GameClient,
-    private readonly panelCanvas?: HTMLCanvasElement,
+    private readonly tools?: HTMLElement,
   ) {
     super('gameplay');
   }
   create(): void {
-    if (this.panelCanvas) {
-      this.textures.addCanvas('painting-panel', this.panelCanvas);
-      this.paintPanel = new PaintPanel(this.panelCanvas, this.client);
-    }
+    const point = (e: PointerEvent) => {
+      const rect = this.game.canvas.getBoundingClientRect();
+      const world = this.cameras.main.getWorldPoint(
+        ((e.clientX - rect.left) / rect.width) * 960,
+        ((e.clientY - rect.top) / rect.height) * 540,
+      );
+      return { x: world.x / 960, y: world.y / 540 };
+    };
+    if (this.tools)
+      this.paintPanel = new PaintPanel(
+        this.game.canvas,
+        this.client,
+        this.tools,
+        point,
+      );
     const removeControls = installHiderControls(
       this.game.canvas,
       this.client,
       () => this.slot,
+      point,
     );
     this.input.on(
       Phaser.Input.Events.POINTER_DOWN,
@@ -76,6 +89,14 @@ export class GameplayScene extends Phaser.Scene {
     // booting, after ResizeObserver's initial notification has already run.
     this.scale.getParentBounds();
     this.scale.refresh();
+  }
+  toggleZoom(): void {
+    this.paintPanel?.stop();
+    this.zoomed = !this.zoomed;
+    this.dirty = true;
+    this.tools
+      ?.querySelector('[data-zoom]')
+      ?.setAttribute('aria-pressed', String(this.zoomed));
   }
   showSlot(slot: number): void {
     if (this.slot !== slot) this.paintPanel?.stop();
@@ -158,6 +179,19 @@ export class GameplayScene extends Phaser.Scene {
       )
     )
       return;
+    const camera = this.cameras.main;
+    const zoomOwn = this.client.predictedHider();
+    const zoom =
+      this.zoomed &&
+      selfRole === 'hider' &&
+      this.client.canPaint() &&
+      zoomOwn?.slot === this.slot
+        ? 3
+        : 1;
+    camera.setZoom(zoom);
+    if (zoom === 3 && zoomOwn)
+      camera.centerOn(zoomOwn.x * 960, zoomOwn.y * 540);
+    else camera.setScroll(0, 0);
     const slots =
       view.room.phase === 'reveal'
         ? [...new Set(view.hiders.map((h) => h.slot))].sort()
@@ -258,9 +292,9 @@ export class GameplayScene extends Phaser.Scene {
           : (view.hiders.find(
               (h) => h.playerId === view.room.selfId && h.slot === slot,
             ) ?? null);
-      if (own && this.paintPanel) {
+      if (this.paintPanel) {
         const texture = this.textures.get(
-          this.paintedBody(own),
+          own ? this.paintedBody(own) : '__DEFAULT',
         ) as Phaser.Textures.CanvasTexture;
         this.paintPanel.draw(
           own,
@@ -341,9 +375,9 @@ export class GameplayScene extends Phaser.Scene {
 export function createGameplay(
   parent: HTMLElement,
   client: GameClient,
-  panelCanvas?: HTMLCanvasElement,
+  tools?: HTMLElement,
 ): GameplayScene {
-  const scene = new GameplayScene(client, panelCanvas);
+  const scene = new GameplayScene(client, tools);
   const game = new Phaser.Game({
     type: Phaser.AUTO,
     parent,

@@ -195,7 +195,7 @@ On an image switch, compute the destination scale before checking placement. Sca
 
 **Benefits.** The shorter side gives portrait and landscape pictures the same reference scale when their dimensions are reversed. Players can change Pose without stretching their paint.
 
-**Costs.** A narrow picture displayed on a phone can make limbs difficult to tap. The enlarged painting panel helps Hiders but does not enlarge the Seeker’s target.
+**Costs.** A narrow picture displayed on a phone can make limbs difficult to tap. The zoomed painting view helps Hiders but does not enlarge the Seeker’s target.
 
 **Playtest check.** A standing Hider measures 162 picture pixels on both 1920 × 1080 and 1080 × 1920 pictures, and 150 on a 1000 × 1000 picture. Crouch and stand again to verify the original height returns.
 
@@ -459,7 +459,7 @@ The server selects once at arrival. Keep only the closest legal solutions from D
 
 Use one circular brush with a hard edge. The selected opacity applies uniformly across the brush footprint with no fade toward the edge. Blend the chosen color over the existing paint or unpainted body color. The Hider stays opaque and fully clickable, even with faint paint.
 
-Capture color, opacity and diameter at stroke start. Changes apply to the next stroke. Save opacity with the stroke so the main view, enlarged panel and reconnect replay use the same value.
+Capture color, opacity and diameter at stroke start. Changes apply to the next stroke. Save opacity with the stroke so the main view, zoomed view and reconnect replay use the same value.
 
 **Benefits.** A player can tint an existing color or cover it completely with one tool. Hard edges help trace sharp features in the picture.
 
@@ -497,7 +497,7 @@ Measure the unrotated standing silhouette from its leftmost to rightmost body ed
 
 **Benefits.** Players can quickly lay down a base color during Hiding and then switch to fine details. The same setting produces consistent marks across poses.
 
-**Costs.** A large dab can cover earlier details. At the smallest setting, a mark can be narrower than one display pixel and difficult to see outside the enlarged panel.
+**Costs.** A large dab can cover earlier details. At the smallest setting, a mark can be narrower than one display pixel and difficult to see outside the zoomed view.
 
 **Playtest check.** For a standing width of 60 picture pixels, verify diameters of 0.6, 15 and 60 pixels at 1%, 25% and 100%. Repeat while lying down and after a 90° spin. Even at 100%, paint stays clipped to visible body parts.
 
@@ -540,7 +540,7 @@ Once a stroke begins, keep tracking the pointer across gaps and outside the silh
 
 ### Decision 42 — Start anywhere in the painting area
 
-Accept pointer-down anywhere in the desktop painting area or the dedicated mobile painting panel, including empty background. Capture brush settings immediately. Controls and the mobile movement view keep their own input. Only visible parts of the painting Hider receive color.
+With Brush/Eraser selected, accept pointer-down anywhere in the picture, including empty background. Capture brush settings immediately. A captured Move contact keeps its movement intent until release; keyboard movement can run while painting. Only visible parts of the painting Hider receive color.
 
 Track the path from pointer-down. Clip each segment to the padded rectangle before generating dabs, including segments with both endpoints outside that cross the body. Until the first dab touches the silhouette, retain only the previous sample needed to reconstruct the next segment. If a segment first makes contact, send its start and end so replay includes the same intermediate dabs. A first tap that overlaps the body needs only its single point. Discard gestures with no contact without sending or saving a stroke.
 
@@ -568,7 +568,7 @@ The server stores ordered strokes. Phaser caches one paint texture per Hider usi
 
 ### Decision 44 — One whole-body painting canvas
 
-Present the entire visible Hider Silhouette as one canvas. A single drag can start in empty space, cross an arm, the chest and the other arm, and finish outside the silhouette. Keep the same brush and stroke across every joint. Show no selectable limbs, part outlines or separate painting modes. The enlarged mobile panel shows the same canvas.
+Present the entire visible Hider Silhouette as one canvas. A single drag can start in empty space, cross an arm, the chest and the other arm, and finish outside the silhouette. Keep the same brush and stroke across every joint. Show no selectable limbs, part outlines or separate painting modes. The zoomed painting view shows the same canvas.
 
 **Benefits.** A player can line up a stripe with the background in one gesture. The brush works the same wherever it crosses the body.
 
@@ -655,7 +655,7 @@ At match or rematch start, require every configured slot to be filled and every 
 
 Share one 512 × 512 texture budget across the whole body. Allocate space to each paintable region in proportion to its surface area at a consistent pixel density. Reuse the same painted surfaces across all five Poses and both views. Players draw on one continuous canvas. The 256 × 256 silhouette masks from Decision 21 remain independent.
 
-**Benefits.** The enlarged painting panel can show finer marks than a 256 × 256 canvas. Sharing the budget keeps the cost independent of the number of poses.
+**Benefits.** The zoomed painting view can show finer marks than a 256 × 256 canvas. Sharing the budget keeps the cost independent of the number of poses.
 
 **Costs.** One uncompressed RGBA8 copy uses 1 MiB per Hider, or 4 MiB for four Hiders. Temporary buffers, additional copies and other rendering resources increase actual memory use. Thin strokes can still lose detail when scaled down.
 
@@ -669,10 +669,12 @@ Author one UV map for each of the five Poses. A UV map links each visible point 
 
 1. Undo the spin and flip around the Hip Anchor. Reconstruct the brush path and circular dabs in the drawing Pose before mapping to the texture. A straight line between UV coordinates could cross unrelated surfaces.
 2. Map only the visible portion of each dab to the texture. Gaps have no mapping. Where limbs overlap, only the front surface receives paint. Blend a covered texture pixel at most once per dab, even when several samples of its footprint map there. Separate dabs still accumulate opacity.
-3. To display a different Pose, read the same texture through that Pose’s map. Leave hidden paint intact. Apply flip and spin to the resulting silhouette. Use the same mapping in the main view and enlarged panel. Keep the 256 × 256 hit masks independent.
+3. To display a different Pose, read the same texture through that Pose’s map. Leave hidden paint intact. Apply flip and spin to the resulting silhouette. Use the same mapping in the main view and zoomed view. Keep the 256 × 256 hit masks independent.
 
 **Benefits.** Pose changes preserve paint without moving or copying painted pixels. A single gesture can cross several limbs without the player selecting them.
 
 **Costs.** All five maps need careful alignment and versioning. Distortion, seams and color bleeding can appear where separate surfaces meet.
 
 **Playtest check.** Paint the two wrists different colors and draw a translucent stripe across an elbow. Cycle through all five Poses, flip and spin, then reconnect. Verify that left and right retain their own colors, the elbow has no dark seam, and returning to the drawing Pose restores the original stripe.
+
+UI04 follows [ADR 0008](../adr/0008-direct-paint-and-zoom.md): paint directly in the picture, select Move to drag, and toggle 3× zoom with Z or the zoom tool. Camera zoom does not alter brush spacing or authority.

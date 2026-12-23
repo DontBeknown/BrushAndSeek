@@ -1,18 +1,12 @@
-import {
-  HIP,
-  MASK_SIZE,
-  STANDING_WIDTH,
-  bodyScale,
-  paintPoint,
-} from '@brush-and-seek/geometry';
+import { STANDING_WIDTH } from '@brush-and-seek/geometry';
 import type { GameClient } from '../client/game-client';
+import { picturePaintPoint } from './paint-input';
 import type { View } from '@brush-and-seek/protocol';
 import { PaintGesture } from './paint-gesture';
 import type { Brush } from './paint-gesture';
 
-export const PANEL_SCALE = 1.5;
 export type PanelBody = View['hiders'][number];
-/** The GameplayScene owns the panel canvas texture, its drawing and its input. */
+/** Owns a captured brush contact on the shared GameplayScene canvas. */
 export class PaintPanel {
   private gesture: PaintGesture | null = null;
   private pointerId: number | null = null;
@@ -24,11 +18,14 @@ export class PaintPanel {
   private paintSize = 10;
   private eraserSize = 10;
   private readonly resize: ResizeObserver;
+  private picture = { width: 960, height: 540 };
   constructor(
     private readonly canvas: HTMLCanvasElement,
     private readonly client: GameClient,
+    private readonly tools: HTMLElement,
+    private readonly worldPoint: (e: PointerEvent) => { x: number; y: number },
   ) {
-    const tools = canvas.closest<HTMLElement>('[data-paint-tools]')!;
+    canvas.dataset.tool = 'brush';
     const brush = tools.querySelector<HTMLButtonElement>('[data-brush]')!,
       eraser = tools.querySelector<HTMLButtonElement>('[data-eraser]')!;
     const select = (erase: boolean) => {
@@ -36,12 +33,27 @@ export class PaintPanel {
       if (this.erasing) this.eraserSize = Number(size.value);
       else this.paintSize = Number(size.value);
       this.erasing = erase;
+      canvas.dataset.tool = erase ? 'eraser' : 'brush';
+      tools.querySelector('[data-move]')?.setAttribute('aria-pressed', 'false');
       size.value = String(erase ? this.eraserSize : this.paintSize);
       brush.setAttribute('aria-pressed', String(!erase));
       eraser.setAttribute('aria-pressed', String(erase));
       preview();
     };
     const options = { signal: this.abort.signal };
+    tools.querySelector('[data-move]')!.addEventListener(
+      'click',
+      () => {
+        this.stop();
+        canvas.dataset.tool = 'move';
+        brush.setAttribute('aria-pressed', 'false');
+        eraser.setAttribute('aria-pressed', 'false');
+        tools
+          .querySelector('[data-move]')!
+          .setAttribute('aria-pressed', 'true');
+      },
+      options,
+    );
     brush.addEventListener('click', () => select(false), options);
     eraser.addEventListener('click', () => select(!this.erasing), options);
     window.addEventListener(
@@ -50,6 +62,7 @@ export class PaintPanel {
         if (
           e.target instanceof HTMLInputElement ||
           e.target instanceof HTMLTextAreaElement ||
+          e.target instanceof HTMLSelectElement ||
           (e.target instanceof HTMLElement && e.target.isContentEditable) ||
           e.repeat ||
           !client.canPaint()
@@ -58,6 +71,10 @@ export class PaintPanel {
         if (e.key.toLowerCase() === 'r') {
           e.preventDefault();
           select(!this.erasing);
+        }
+        if (e.key.toLowerCase() === 'v') {
+          e.preventDefault();
+          (tools.querySelector('[data-move]') as HTMLButtonElement).click();
         }
         if (e.key.toLowerCase() === 'b') {
           e.preventDefault();
@@ -74,8 +91,10 @@ export class PaintPanel {
         `${Math.round(this.settings().opacity * 100)}%`;
       const dot = tools.querySelector<HTMLElement>('[data-brush-preview]')!;
       dot.style.width =
-        dot.style.height = `${((STANDING_WIDTH * size * PANEL_SCALE) / 512) * canvas.getBoundingClientRect().width}px`;
+        dot.style.height = `${((STANDING_WIDTH * size * 0.32) / 512) * canvas.getBoundingClientRect().width}px`;
       dot.style.background = this.settings().color;
+      tools.querySelector<HTMLElement>('.current-color')!.style.background =
+        tools.querySelector<HTMLInputElement>('[data-paint-color]')!.value;
       dot.style.opacity = String(this.settings().opacity);
     };
     for (const input of tools.querySelectorAll('input'))
@@ -97,6 +116,7 @@ export class PaintPanel {
       (e) => {
         if (
           !client.canPaint() ||
+          canvas.dataset.tool === 'move' ||
           !this.transform ||
           this.pointerId !== null ||
           e.button !== 0
@@ -172,7 +192,7 @@ export class PaintPanel {
     preview();
   }
   private settings(): Brush {
-    const tools = this.canvas.closest('[data-paint-tools]')!;
+    const tools = this.tools;
     return {
       color: this.erasing
         ? '#FFFFFF'
@@ -190,20 +210,9 @@ export class PaintPanel {
     };
   }
   private point(e: PointerEvent): [number, number] {
-    const rect = this.canvas.getBoundingClientRect(),
-      h = this.transform!;
-    const dx =
-      (((e.clientX - rect.left) / rect.width) * 512 - 256) / PANEL_SCALE;
-    const dy =
-      (((e.clientY - rect.top) / rect.height) * 512 - 256) / PANEL_SCALE;
-    const angle = (-h.spinAngle * Math.PI) / 180;
-    return paintPoint(
-      (dx * Math.cos(angle) - dy * Math.sin(angle)) *
-        (h.facing === 'left' ? -1 : 1) +
-        HIP.x,
-      dx * Math.sin(angle) + dy * Math.cos(angle) + HIP.y,
-    );
+    return picturePaintPoint(this.worldPoint(e), this.transform!, this.picture);
   }
+
   stop(flush = true): void {
     const gesture = this.gesture;
     this.gesture = null;
@@ -215,31 +224,13 @@ export class PaintPanel {
   }
   draw(
     h: PanelBody | null,
-    body: HTMLCanvasElement | null,
-    background: HTMLImageElement | undefined,
+    _body: HTMLCanvasElement | null,
+    _background: HTMLImageElement | undefined,
     width: number,
     height: number,
   ): void {
     this.transform = h;
-    const ctx = this.canvas.getContext('2d')!;
-    ctx.clearRect(0, 0, 512, 512);
-    if (!h || !body) return;
-    if (background) {
-      const scale = PANEL_SCALE / bodyScale(width, height);
-      ctx.drawImage(
-        background,
-        256 - h.x * width * scale,
-        256 - h.y * height * scale,
-        width * scale,
-        height * scale,
-      );
-    }
-    ctx.save();
-    ctx.translate(256, 256);
-    ctx.rotate((h.spinAngle * Math.PI) / 180);
-    ctx.scale(h.facing === 'left' ? -PANEL_SCALE : PANEL_SCALE, PANEL_SCALE);
-    ctx.drawImage(body, -HIP.x, -HIP.y, MASK_SIZE, MASK_SIZE);
-    ctx.restore();
+    this.picture = { width, height };
   }
   destroy(): void {
     this.stop();

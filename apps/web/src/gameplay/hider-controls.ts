@@ -6,6 +6,7 @@ export function installHiderControls(
   canvas: HTMLCanvasElement,
   client: GameClient,
   viewedSlot: () => number,
+  mapPoint?: (e: PointerEvent) => { x: number; y: number },
 ): () => void {
   const held = new Set<string>();
   let pointerId: number | null = null;
@@ -74,6 +75,7 @@ export function installHiderControls(
     options,
   );
   const point = (e: PointerEvent) => {
+    if (mapPoint) return mapPoint(e);
     const rect = canvas.getBoundingClientRect();
     return {
       x: (e.clientX - rect.left) / rect.width,
@@ -86,6 +88,7 @@ export function installHiderControls(
       const h = client.predictedHider();
       if (
         !client.canMove() ||
+        canvas.dataset.tool !== 'move' ||
         !h ||
         h.slot !== viewedSlot() ||
         pointerId !== null ||

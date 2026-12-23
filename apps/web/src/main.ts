@@ -7,6 +7,7 @@ import './style.css';
 import './entry.css';
 import './lobby.css';
 import './selection.css';
+import './gameplay.css';
 
 import { SelectionPanel } from './ui/selection-panel';
 
@@ -130,6 +131,10 @@ client.subscribe((state) => {
           !state.view?.readyIds.includes(room.selfId)))) ||
       (role === 'hider' && room.phase === 'loading'));
   document.body.classList.toggle('waiting-screen', waiting);
+  document.body.classList.toggle(
+    'game-screen',
+    !!room && role === 'hider' && ['hiding', 'search'].includes(room.phase),
+  );
   document.body.classList.toggle(
     'sheet-screen',
     !!room &&

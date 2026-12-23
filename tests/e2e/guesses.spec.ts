@@ -133,6 +133,7 @@ test('06/07: both layouts move by keyboard and touch, stop and win on the last f
     await surface.scrollIntoViewIfNeeded();
     const direction = body.x < 0.5 ? 1 : -1;
     if (touch) {
+      await page.getByRole('button', { name: 'Move', exact: true }).click();
       await page.setViewportSize({ width: 375, height: 812 });
       await surface.scrollIntoViewIfNeeded();
       const box = (await surface.boundingBox())!;

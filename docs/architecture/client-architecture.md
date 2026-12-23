@@ -9,7 +9,7 @@ Use native HTML and CSS for menus, forms and results. Use [Phaser](../adr/0004-p
 | Surface | Responsibility |
 | --- | --- |
 | HTML and CSS | Lobby, image selection and uploads, waiting screens, results and rematch controls |
-| Phaser | Main picture, Hider silhouettes and camouflage, enlarged painting panel, dragging, brush strokes and Seeker taps |
+| Phaser | Main picture, Hider silhouettes and camouflage, zoomed painting view, dragging, brush strokes and Seeker taps |
 | GameClient | Connection, confirmed player view, outgoing actions and reconciliation of predicted input |
 
 Following the [client boundary](architecture.md), both views use the same confirmed role and phase from GameClient. The [match state machine](../game/state-machine.md) determines which controls are available. A local countdown reaching zero cannot start Search.
@@ -32,11 +32,11 @@ Because phase changes no longer tear down input handlers, recheck allowed action
 
 On reconnect, apply the latest authorized snapshot directly. The scene must work even if the browser missed earlier transitions.
 
-Ticket 08 retains the separate enlarged panel for desktop and touch ([ADR 0007](../adr/0007-enlarged-painting-panel.md)). GameplayScene owns its canvas texture, rendering and captured paint pointer; the main picture keeps its independent movement pointer. Both display the same cached body texture. Brush controls retain the Sketchbook artwork direction.
+UI04 adopts direct painting with Move and 3× zoom ([ADR 0008](../adr/0008-direct-paint-and-zoom.md)). GameplayScene owns the shared canvas and independent captured Move/Brush contacts. Keyboard movement can run concurrently. Brush/Pose settings use closed HTML flyouts.
 
 ## In-game HUD
 
-Place an HTML/CSS overlay above the Phaser canvas. Use HTML for the timer, remaining Hider count, connection status, brush settings, pose controls, rotation dial, flip button, picture selector and cooldowns. Phaser draws the enlarged painting panel and handles strokes inside it. CSS can adapt the controls to screen size, while the browser client must coordinate input across both layers.
+Place an HTML/CSS overlay above the Phaser canvas. Use HTML for the timer, remaining Hider count, connection status, brush settings, pose controls, rotation dial, flip button, picture selector and cooldowns. Phaser draws the picture and handles strokes directly on the Hider. CSS can adapt the controls to screen size, while the browser client must coordinate input across both layers.
 
 Keep the rotation dial and flip button outside both drawing surfaces. Let pointer events pass through empty overlay space and read-only labels. Enable pointer events on interactive controls. Follow the [mobile input rules](system-design.md#mobile-web) independently for each pointer.
 
@@ -66,7 +66,7 @@ When GameClient reconciles local movement, update the simulated Hip Anchor immed
 
 Snap immediately for large errors, invalid positions, picture changes and reconnects. Clear any remaining offset when gameplay freezes. Use the displayed transform for brush input in both views so that a mark stays under the pointer. Never feed the visual offset back into movement simulation.
 
-Measure the straight-line distance between the two Hip Anchors in picture coordinates. Divide by [standing height](../game/game-mechanics.md#decision-17--standing-height-is-15-of-the-shorter-picture-dimension), which is 15% of the shorter picture dimension regardless of Pose, Facing or rotation. Use the same correction in the main picture and enlarged painting panel.
+Measure the straight-line distance between the two Hip Anchors in picture coordinates. Divide by [standing height](../game/game-mechanics.md#decision-17--standing-height-is-15-of-the-shorter-picture-dimension), which is 15% of the shorter picture dimension regardless of Pose, Facing or rotation. Use the same correction in the main picture and zoomed painting view.
 
 | Error as a percentage of standing height | Visual correction |
 | --- | --- |
@@ -99,7 +99,7 @@ Use an accessible HTML banner with the [private server deadlines](api-design.md#
 Use Phaser's automatic renderer selection with WebGL preferred. Keep a Canvas path for devices without WebGL. Verify identical paint coverage before enabling either path for play. Use a fixed picture coordinate system and fit the picture inside the available area without stretching. Recompute the display rectangle, panel transform and input mapping together on resize. Ignore taps in the margins.
 
 1. Decode match backgrounds once per slot. Key resources by match and slot and invalidate replacements. Use the server-accepted picture even for the picker. Discard late loads from previous matches.
-2. Draw the background, then visible Hiders in increasing confirmed z order, then effects. Rotate and flip around the Hip Anchor. The enlarged panel uses the same pose and paint at a different scale.
+2. Draw the background, then visible Hiders in increasing confirmed z order, then effects. Rotate and flip around the Hip Anchor. The zoomed view uses the same pose and paint at a different scale.
 3. Keep one cached paint texture per visible Hider. Start white. Interpolate dabs in drawing space, clip to the silhouette and map them through the drawing Pose's versioned UV map. Blend each affected texture pixel once per dab. Display using the current Pose. Follow [paint replay rules](../game/game-mechanics.md) for gaps, erasing and joint crossings.
 4. On a rejected prediction or lost texture, rebuild affected paint from confirmed samples before adding still-valid predictions once. Keep the ordered stroke history independent of GPU resources.
 
@@ -109,15 +109,16 @@ Target 60 FPS. If sustained frame times exceed the 16.7 ms budget, reduce option
 
 | Intent | Desktop | Touch |
 | --- | --- | --- |
-| Move | Normalize WASD or arrows, including diagonals | Drag the Hider in the picture, preserving initial finger offset and limiting follow speed |
-| Paint | Hold the left button in the painting area | Draw in the enlarged panel |
+| Move | Normalize WASD or arrows, including diagonals | Select Move, then drag the Hider in the picture, preserving initial finger offset and limiting follow speed |
+| Paint | Brush/B or Eraser/R, then hold the left button in the picture | Select Brush/Eraser, then draw in the picture |
+| Zoom | Z or zoom tool, 3× around own Hip Anchor | Zoom tool |
 | Spin and flip | Hold Q/E or use dial, press F once or click flip | Dial and flip button |
 | Erase | R or eraser button | Eraser button |
 | Guess | Click inside the picture | Tap inside the picture and include its displayed shorter side in CSS pixels |
 
 Ignore gameplay shortcuts while editing a field and key repeats for toggles. Allow one movement pointer and one paint pointer concurrently. Reject a second pointer for an occupied control. On focus loss or pointer cancellation, clear held inputs, end the stroke and send a stop in the next allowed batch if still connected. During a pending picture switch, lock movement, spin and flip while permitting valid paint.
 
-For a picture rectangle with origin (left, top), map a pointer to `((clientX - left) / width, (clientY - top) / height)`. Use CSS pixels throughout this step. Convert to picture pixels before rotating. For the panel, invert its camera transform first. Undo spin and Facing about the displayed Hip Anchor and convert to body coordinates. Keep tracking across silhouette gaps. Clip paint per dab.
+For a picture rectangle with origin (left, top), map a pointer to `((clientX - left) / width, (clientY - top) / height)`. Use CSS pixels throughout this step. Convert to picture pixels before rotating. Invert the camera transform first, including zoom. Undo spin and Facing about the displayed Hip Anchor and convert to body coordinates. Keep tracking across silhouette gaps. Clip paint per dab.
 
 ## Network timing and recovery
 

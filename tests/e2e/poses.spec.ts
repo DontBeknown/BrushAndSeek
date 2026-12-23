@@ -116,7 +116,7 @@ for (const count of [2, 6])
       });
       try {
         await page.goto('/?room=TESTROOM');
-        await page.getByText('Pose', { exact: true }).click();
+        await page.getByRole('button', { name: 'Pose', exact: true }).click();
         const crouch = page.getByRole('combobox', {
           name: 'Pose',
           exact: true,
@@ -133,11 +133,12 @@ for (const count of [2, 6])
           'Changing to Arms raised',
         );
         await expect(crouch).toBeDisabled();
-        const panel = page.getByLabel('Enlarged painting panel');
+        const panel = page.getByTestId('gameplay-canvas').locator('canvas');
         await expect(panel).toBeVisible();
         await page.getByTestId('paint-tools').screenshot({
           path: `test-results/ticket-09/pending-${count}-${width}.png`,
         });
+        await page.getByRole('button', { name: 'Pose', exact: true }).click();
         await panel.click({
           position: {
             x: (await panel.boundingBox())!.width / 2,
@@ -159,6 +160,7 @@ for (const count of [2, 6])
         own.poseRevision = 2;
         own.pendingPose = null;
         emit!();
+        await page.getByRole('button', { name: 'Pose', exact: true }).click();
         await expect(crouch).toHaveValue('arms-raised');
         await page.getByTestId('paint-tools').screenshot({
           path: `test-results/ticket-09/changed-${count}-${width}.png`,

@@ -33,21 +33,147 @@ export class GameplayPanel {
       <button type="button" class="secondary" data-retry>Retry picture loading</button>
       <div data-results hidden><p>At least one Hider stayed hidden.</p><div data-host-results><button type="button" class="primary" data-rematch>Rematch</button><button type="button" class="secondary" data-return>Back to Lobby</button></div><p data-guest-results>Waiting for the Host to choose a rematch or return to the Lobby.</p><p data-rematch-hint></p></div></div>`;
     const canvas = root.querySelector<HTMLElement>('.gameplay-canvas')!;
+    const content = root.querySelector('.gameplay-content')!;
+    const studio = document.createElement('div');
+    studio.className = 'studio';
+    content.insertBefore(studio, canvas);
+    studio.append(canvas);
+    const tools = root.querySelector<HTMLElement>('[data-paint-tools]')!;
+    studio.prepend(tools);
+    const palette = document.createElement('section');
+    palette.className = 'flyout palette';
+    palette.id = 'brush-palette';
+    palette.hidden = true;
+    const brush = tools.querySelector<HTMLButtonElement>('[data-brush]')!,
+      eraser = tools.querySelector<HTMLButtonElement>('[data-eraser]')!;
+    const move = root.querySelector<HTMLButtonElement>('[data-move]')!;
+    const details = tools.querySelector('details')!;
+    const pose = document.createElement('section');
+    pose.className = 'flyout transform';
+    pose.id = 'pose-palette';
+    pose.hidden = true;
+    pose.innerHTML = '<strong>Silhouette</strong>';
+    pose.append(
+      details.querySelector('label')!,
+      tools.querySelector('[data-testid="pose-status"]')!,
+    );
+    tools.querySelector('canvas')!.remove();
+    tools.querySelector('p')!.remove();
+    details.remove();
+    const actions = tools.querySelector('.paint-actions')!;
+    brush.remove();
+    eraser.remove();
+    actions.remove();
+    palette.append(...Array.from(tools.childNodes));
+    tools.replaceChildren();
+    const rail = document.createElement('div');
+    rail.className = 'rail';
+    rail.setAttribute('role', 'group');
+    rail.setAttribute('aria-label', 'Hider tools');
+    const icon = (path: string) =>
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="' +
+      path +
+      '"/></svg>';
+    brush.innerHTML = icon(
+      'M14 4 5 15l4 4L20 8q3-4 0-5t-6 1M5 15q-5 0-4 7 6 1 8-3',
+    );
+    brush.setAttribute('aria-label', 'Brush');
+    brush.title = 'Brush (B)';
+    eraser.innerHTML = icon('m14 3 8 8-11 11H7L1 16ZM6 11l8 8M7 22h15');
+    eraser.setAttribute('aria-label', 'Eraser');
+    eraser.title = 'Eraser (R)';
+    move.innerHTML = icon(
+      'M12 2v20M2 12h20M8 6l4-4 4 4M8 18l4 4 4-4M6 8l-4 4 4 4M18 8l4 4-4 4',
+    );
+    move.setAttribute('aria-label', 'Move');
+    move.setAttribute('aria-pressed', 'false');
+    const flyButton = (label: string, id: string, html: string) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.setAttribute('aria-label', label);
+      b.title = label;
+      b.setAttribute('aria-controls', id);
+      b.setAttribute('aria-expanded', 'false');
+      b.innerHTML = html;
+      return b;
+    };
+    const color = flyButton(
+      'Color and brush settings',
+      'brush-palette',
+      '<i class="current-color"></i>',
+    );
+    const poseButton = flyButton(
+      'Pose',
+      'pose-palette',
+      icon(
+        'M12 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4M5 9l7 2 7-2M12 8v7m0 0-5 7m5-7 5 7',
+      ),
+    );
+    const zoom = document.createElement('button');
+    zoom.type = 'button';
+    zoom.dataset.zoom = '';
+    zoom.setAttribute('aria-label', 'Zoom around Hider');
+    zoom.title = 'Zoom around Hider (Z)';
+    zoom.setAttribute('aria-pressed', 'false');
+    zoom.innerHTML = icon(
+      'M17 17l5 5M19 11a8 8 0 1 1-16 0 8 8 0 0 1 16 0M7 11h8M11 7v8',
+    );
+    rail.append(brush, eraser, color, move, poseButton, zoom);
+    tools.append(rail, palette, pose);
+    for (const [button, flyout] of [
+      [color, palette],
+      [poseButton, pose],
+    ] as const)
+      button.addEventListener('click', () => {
+        const open = flyout.hidden;
+        palette.hidden = pose.hidden = true;
+        color.setAttribute('aria-expanded', 'false');
+        poseButton.setAttribute('aria-expanded', 'false');
+        flyout.hidden = !open;
+        button.setAttribute('aria-expanded', String(open));
+      });
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        palette.hidden = pose.hidden = true;
+        color.setAttribute('aria-expanded', 'false');
+        poseButton.setAttribute('aria-expanded', 'false');
+      }
+    });
+    canvas.addEventListener('pointerdown', () => {
+      palette.hidden = pose.hidden = true;
+      color.setAttribute('aria-expanded', 'false');
+      poseButton.setAttribute('aria-expanded', 'false');
+    });
+    root.querySelector('[data-movement]')!.remove();
+    const film = document.createElement('div');
+    film.className = 'film';
+    content.append(film);
+    film.append(
+      root.querySelector('nav')!,
+      root.querySelector('.guess-feedback')!,
+    );
+
     canvas.tabIndex = 0;
-    root
-      .querySelector('[data-move]')!
-      .addEventListener('click', () => canvas.focus());
+
     root
       .querySelector<HTMLSelectElement>('[data-pose]')!
       .addEventListener('change', (event) => {
         const pose = (event.target as HTMLSelectElement).value;
         if (POSES.includes(pose as Pose)) void client.changePose(pose as Pose);
       });
-    const scene = createGameplay(
-      canvas,
-      client,
-      root.querySelector<HTMLCanvasElement>('[data-paint-panel]')!,
-    );
+    const scene = createGameplay(canvas, client, tools);
+    zoom.addEventListener('click', () => scene.toggleZoom());
+    window.addEventListener('keydown', (e) => {
+      if (
+        e.key.toLowerCase() === 'z' &&
+        client.canPaint() &&
+        !(e.target instanceof HTMLInputElement) &&
+        !(e.target instanceof HTMLSelectElement)
+      ) {
+        e.preventDefault();
+        scene.toggleZoom();
+      }
+    });
     root.querySelector('[data-rematch]')!.addEventListener('click', () => {
       void client.rematch();
     });
@@ -142,8 +268,7 @@ export class GameplayPanel {
     this.root.querySelector<HTMLElement>('[data-paint-tools]')!.hidden =
       !this.client.canPaint();
     this.root.classList.toggle('painting-enabled', this.client.canPaint());
-    this.root.querySelector<HTMLElement>('[data-movement]')!.hidden =
-      !this.client.canMove();
+
     const finishing = ['settling', 'reveal', 'complete'].includes(phase);
     const complete = phase === 'complete';
     this.root.querySelector<HTMLElement>(
@@ -215,8 +340,22 @@ export class GameplayPanel {
                 : '× Miss · Try another spot.'
               : phase === 'search' && view.self.viewedSlot !== null
                 ? 'Tap to guess.'
-                : '';
+                : this.client.canPaint()
+                  ? 'Paint on your silhouette'
+                  : '';
     this.root.querySelector<HTMLElement>('nav')!.hidden = finishing;
+    for (const button of this.root.querySelectorAll<HTMLButtonElement>(
+      '[data-slot]',
+    )) {
+      const slot = Number(button.dataset.slot);
+      const picture = view.pictures.find((p) => p.slot === slot);
+      if (picture && button.dataset.image !== picture.url) {
+        button.dataset.image = picture.url;
+        button.innerHTML =
+          '<img alt="" src="' + picture.url + '"><span>' + slot + '</span>';
+        button.setAttribute('aria-label', 'Picture ' + slot);
+      }
+    }
     this.root.querySelector<HTMLElement>('[data-retry]')!.hidden =
       complete || !state?.error?.includes('Retry picture loading');
     const host = view.room.selfId === view.room.hostPlayerId;
@@ -262,7 +401,7 @@ export class GameplayPanel {
     status.textContent =
       phase === 'settling'
         ? 'Play is frozen while final guesses settle.'
-        : `${phase === 'hiding' ? 'Hiding' : phase === 'loading' ? 'Loading — Hiders frozen' : phase === 'reveal' ? 'Reveal' : 'Search'} · ${seconds}s remaining`;
+        : `${phase === 'hiding' ? 'Hiding' : phase === 'loading' ? 'Loading — Hiders frozen' : phase === 'reveal' ? 'Reveal' : 'Search'} · ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
     for (const button of this.root.querySelectorAll<HTMLButtonElement>(
       '[data-slot]',
     )) {

@@ -1,0 +1,407 @@
+body.game-screen {
+  color: #eeedcf;
+  background: #112d3b url('/sketchbook/stillwater.png') center/cover fixed;
+  background-blend-mode: multiply;
+  min-height: 100svh;
+}
+body.game-screen #app {
+  max-width: none;
+  padding: 0;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+}
+body.game-screen .app-header {
+  height: 64px;
+  padding: 8px 24px;
+  border: 0;
+  display: flex;
+  justify-content: space-between;
+}
+body.game-screen .app-header .round {
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  background: #16364277;
+  color: #eeedcf;
+  border: 0;
+  border-radius: 50%;
+  padding: 12px;
+}
+body.game-screen .app-header svg {
+  width: 24px;
+  height: 24px;
+}
+body.game-screen
+  :is(footer, .lobby-only, #leave, .home-link, .gameplay-content > h2) {
+  display: none;
+}
+body.game-screen
+  .feedback:has(#error[hidden]):has(#status:empty):has(#resume[hidden]) {
+  display: none;
+}
+body.game-screen #lobby {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 0 8px 8px;
+  margin: auto 0;
+  max-width: none;
+  width: 100%;
+  display: block;
+}
+body.game-screen #gameplay-panel {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+body.game-screen .gameplay-content {
+  position: static;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+}
+body.game-screen [data-testid='gameplay-status'] {
+  position: absolute;
+  top: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  color: #b7dccd;
+  font:
+    700 26px/1.1 Caveat,
+    cursive;
+}
+body.game-screen .studio {
+  position: relative;
+  width: min(calc(100% - 128px), calc((100svh - 155px) * 16 / 9));
+}
+body.game-screen .gameplay-canvas {
+  width: 100%;
+  margin: 0;
+  max-width: none;
+  border: 0;
+  border-radius: 5px;
+  overflow: hidden;
+  box-shadow: 0 8px 32px #07172444;
+}
+.gameplay-canvas canvas {
+  touch-action: none;
+}
+body.game-screen .paint-tools {
+  position: absolute;
+  right: 100%;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 3;
+  padding: 0 10px 0 0;
+  margin: 0;
+  width: auto;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  color: #eeedcf;
+}
+body.game-screen .rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 5px;
+  border-radius: 12px;
+  background: #163642ad;
+}
+body.game-screen .rail button {
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+  padding: 9px;
+  background: none;
+  border: 0;
+  border-radius: 50%;
+  color: #eeedcf;
+}
+body.game-screen .rail svg {
+  width: 24px;
+  height: 24px;
+}
+body.game-screen .rail :is([aria-pressed='true'], [aria-expanded='true']) {
+  background: #b7dccd;
+  color: #193e46;
+}
+body.game-screen .rail button:hover {
+  background: #365969;
+}
+body.game-screen .current-color {
+  width: 24px;
+  height: 24px;
+  border: 2px solid #eeedcf;
+  border-radius: 50%;
+  background: #afc55f;
+}
+body.game-screen .flyout {
+  position: absolute;
+  left: calc(100% - 4px);
+  top: 50%;
+  translate: 0 -50%;
+  width: 220px;
+  padding: 16px;
+  background: #faf5e7;
+  color: #193e46;
+  box-shadow: 2px 5px 16px #102a3544;
+  border-radius: 2px 6px 3px 5px;
+  text-align: left;
+  font-size: 15px;
+}
+body.game-screen .flyout :is(h3, strong) {
+  font:
+    700 27px/1 Caveat,
+    cursive;
+  margin: 0 0 10px;
+  color: #193e46;
+}
+body.game-screen .flyout label {
+  display: block;
+  margin: 10px 0 0;
+}
+body.game-screen .flyout output {
+  float: right;
+  font-weight: 800;
+}
+body.game-screen .flyout input {
+  width: 100%;
+  min-height: 32px;
+  padding: 0;
+  accent-color: #28746b;
+}
+body.game-screen .flyout input[type='color'] {
+  width: 65%;
+  height: 28px;
+  min-height: 28px;
+  float: right;
+  border: 0;
+}
+body.game-screen .paint-swatches {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0;
+  margin-top: 8px;
+}
+body.game-screen .paint-swatches button {
+  width: 29px;
+  height: 29px;
+  min-height: 29px;
+  padding: 0;
+  border: 1px solid #b7c8b3;
+  border-radius: 50%;
+  margin: 7px auto;
+}
+body.game-screen .brush-preview {
+  height: 20px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin: 0;
+}
+body.game-screen .brush-preview span {
+  max-width: 20px;
+  max-height: 20px;
+}
+body.game-screen .flyout select {
+  font: inherit;
+  width: 100%;
+  margin-top: 8px;
+  background: transparent;
+  color: #193e46;
+  border: 0;
+  border-bottom: 1px solid #779797;
+  padding: 8px 0;
+}
+body.game-screen .film {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+body.game-screen .film nav {
+  display: flex;
+  gap: 9px;
+  width: min(358px, 95vw);
+  margin: 0;
+  padding: 0;
+}
+body.game-screen .film nav button {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  aspect-ratio: 16/9;
+  min-height: 44px;
+  background: none;
+  border: 0;
+  border-radius: 2px;
+  padding: 0;
+  overflow: hidden;
+}
+body.game-screen .film nav img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+body.game-screen .film nav span {
+  position: absolute;
+  left: 2px;
+  bottom: 2px;
+  color: #eeedcf;
+  background: #193e46bb;
+  padding: 0 4px;
+  font-size: 12px;
+}
+body.game-screen .film nav [aria-pressed='true'] {
+  outline: 2px solid #eeedcf;
+  outline-offset: 3px;
+}
+body.game-screen .guess-feedback {
+  max-width: 220px;
+  margin: 0;
+  padding: 0;
+  color: #c7dbd9;
+  background: none;
+  font-size: 14px;
+  min-height: 0;
+}
+body.game-screen :focus-visible {
+  outline: 2px solid #eeedcf;
+  outline-offset: 3px;
+}
+body.game-screen .flyout :focus-visible {
+  outline-color: #964129;
+}
+@media (max-width: 760px), (max-height: 550px) {
+  body.game-screen .app-header {
+    height: 56px;
+    padding: 6px 8px;
+  }
+  body.game-screen .app-header .round {
+    width: 44px;
+    height: 44px;
+  }
+  body.game-screen .studio {
+    width: 100%;
+    display: flex;
+    flex-direction: column-reverse;
+    gap: 10px;
+  }
+  body.game-screen .paint-tools {
+    position: relative;
+    inset: auto;
+    transform: none;
+    padding: 0;
+    align-self: center;
+  }
+  body.game-screen .rail {
+    flex-direction: row;
+    gap: 0;
+    padding: 3px;
+  }
+  body.game-screen .flyout {
+    top: auto;
+    bottom: 100%;
+    left: 0;
+    translate: 0;
+    max-height: 49svh;
+    overflow: auto;
+  }
+  body.game-screen .gameplay-content {
+    gap: 14px;
+  }
+  body.game-screen .film {
+    flex-direction: column;
+    gap: 8px;
+  }
+  body.game-screen .film nav {
+    width: min(90vw, 350px);
+  }
+  body.game-screen .flyout {
+    width: min(300px, 84vw);
+    padding: 12px 16px;
+  }
+  body.game-screen .paint-swatches {
+    grid-template-columns: repeat(8, 1fr);
+  }
+  body.game-screen .paint-swatches button {
+    width: 24px;
+    height: 24px;
+    min-height: 24px;
+  }
+}
+@media (orientation: landscape) and (max-height: 550px) {
+  body.game-screen .studio {
+    width: min(74vw, calc((100svh - 128px) * 16 / 9));
+    margin-left: 48px;
+  }
+  body.game-screen .paint-tools {
+    position: absolute;
+    right: 100%;
+    top: 50%;
+    transform: translateY(-50%);
+    padding-right: 6px;
+  }
+  body.game-screen .rail {
+    width: 94px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  body.game-screen .flyout {
+    left: 100%;
+    top: 50%;
+    bottom: auto;
+    translate: 0 -50%;
+    max-height: 85svh;
+  }
+  body.game-screen .film {
+    flex-direction: row;
+  }
+  body.game-screen .guess-feedback {
+    display: none;
+  }
+}
+
+body.game-screen .gameplay-content {
+  padding: 0;
+  min-height: 0;
+}
+body.game-screen .paint-tools {
+  display: block;
+}
+body.game-screen {
+  background: #122d3a url('/sketchbook/stillwater.png') center/cover fixed;
+  background-blend-mode: soft-light;
+  font-weight: 600;
+}
+body.game-screen::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background: #102d3aeb;
+  pointer-events: none;
+  z-index: -1;
+}
+body.game-screen {
+  isolation: isolate;
+}
+
+body.game-screen #gameplay-panel nav {
+  margin: 0;
+  flex-wrap: nowrap;
+}
+body.game-screen #gameplay-panel .rail [aria-pressed='true'] {
+  outline: none;
+}
+body.game-screen [data-testid='gameplay-status'] {
+  white-space: nowrap;
+}

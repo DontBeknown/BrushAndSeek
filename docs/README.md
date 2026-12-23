@@ -40,7 +40,8 @@ ADRs preserve accepted decisions and superseded alternatives. Keep historical re
 | [0004 Phaser game client](adr/0004-phaser-game-client.md) | Accepted |
 | [0005 Per-part paint](adr/0005-body-part-paint.md) | Superseded by 0006 |
 | [0006 Predefined UV mapping](adr/0006-predefined-uv-mapping.md) | Accepted |
-| [0007 Enlarged painting panel](adr/0007-enlarged-painting-panel.md) | Accepted |
+| [0007 Enlarged painting panel](adr/0007-enlarged-painting-panel.md) | Superseded by 0008 |
+| [0008 Direct paint and zoom](adr/0008-direct-paint-and-zoom.md) | Accepted |
 
 ## Implementation records
 

@@ -3,14 +3,24 @@ import { PRESETS } from '@brush-and-seek/protocol';
 import type { LobbyAction, View } from '@brush-and-seek/protocol';
 
 for (const count of [2, 6])
-  for (const width of [1366, 375]) {
+  for (const width of [1366, 375, 812, 768]) {
     test(`08: ${count} seats paint and move at ${width}px`, async ({
       browser,
     }) => {
       const context = await browser.newContext({
         ignoreHTTPSErrors: true,
         hasTouch: true,
-        viewport: { width, height: width === 375 ? 812 : 768 },
+        viewport: {
+          width,
+          height:
+            width === 375
+              ? 812
+              : width === 812
+                ? 375
+                : width === 768
+                  ? 1024
+                  : 768,
+        },
       });
       const page = await context.newPage(),
         sent: LobbyAction[] = [];
@@ -99,11 +109,23 @@ for (const count of [2, 6])
       });
       try {
         await page.goto('/?room=TESTROOM');
-        const panel = page.getByLabel('Enlarged painting panel');
+        const panel = page.getByTestId('gameplay-canvas').locator('canvas');
         await expect(panel).toBeVisible();
+        await page
+          .getByRole('button', {
+            name: 'Color and brush settings',
+            exact: true,
+          })
+          .click();
         await page.getByLabel('Brush size').fill('25');
         await page.getByLabel('Brush opacity').fill('50');
         await page.getByLabel('Brush color').fill('#547a39');
+        await page
+          .getByRole('button', {
+            name: 'Color and brush settings',
+            exact: true,
+          })
+          .click();
         await panel.scrollIntoViewIfNeeded();
         const box = (await panel.boundingBox())!;
         await page
@@ -112,7 +134,7 @@ for (const count of [2, 6])
         await page.keyboard.down('ArrowRight');
         await page.mouse.move(
           box.x + box.width / 2,
-          box.y + box.height / 2 - 40,
+          box.y + box.height / 2 - 3,
         );
         await page.mouse.down();
         await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, {
@@ -144,16 +166,6 @@ for (const count of [2, 6])
               a.data.strokes.length,
           ),
         ).toBe(true);
-        await expect
-          .poll(() =>
-            panel.evaluate((el) => {
-              const pixel = (el as HTMLCanvasElement)
-                .getContext('2d')!
-                .getImageData(256, 205, 1, 1).data;
-              return pixel[0];
-            }),
-          )
-          .toBeLessThan(150);
         await page.getByRole('button', { name: 'Eraser', exact: true }).click();
         await panel.click({
           position: { x: box.width / 2, y: box.height / 2 },
@@ -169,14 +181,25 @@ for (const count of [2, 6])
             ),
           )
           .toBe(true);
+        await page
+          .getByRole('button', { name: 'Zoom around Hider', exact: true })
+          .click();
+        await expect(
+          page.getByRole('button', { name: 'Zoom around Hider', exact: true }),
+        ).toHaveAttribute('aria-pressed', 'true');
+        await page.keyboard.press('z');
+        expect(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth,
+          ),
+        ).toBe(true);
         await page.getByTestId('gameplay-canvas').screenshot({
           path: `test-results/ticket-08/main-${count}-${width}.png`,
         });
-        await page.getByTestId('paint-tools').screenshot({
+        await page.screenshot({
           path: `test-results/ticket-08/tools-${count}-${width}.png`,
         });
-        // Use real touch contacts. On a tall desktop both surfaces are visible,
-        // allowing independent movement and paint pointers in one input batch.
+        // Keep the first Move contact captured while a second contact paints.
         if (width === 1366) {
           await page.setViewportSize({ width, height: 1100 });
           await page.getByTestId('gameplay-canvas').scrollIntoViewIfNeeded();
@@ -184,22 +207,21 @@ for (const count of [2, 6])
             .getByTestId('gameplay-canvas')
             .locator('canvas')
             .boundingBox())!;
-          const paint = (await panel.boundingBox())!;
+          await page.getByRole('button', { name: 'Move', exact: true }).click();
           const cdp = await context.newCDPSession(page);
+          const contact = {
+            id: 1,
+            x: main.x + main.width / 2,
+            y: main.y + main.height / 2,
+          };
           await cdp.send('Input.dispatchTouchEvent', {
             type: 'touchStart',
-            touchPoints: [
-              {
-                id: 1,
-                x: main.x + main.width / 2,
-                y: main.y + main.height / 2,
-              },
-              {
-                id: 2,
-                x: paint.x + paint.width / 2,
-                y: paint.y + paint.height / 2 - 10,
-              },
-            ],
+            touchPoints: [contact],
+          });
+          await page.keyboard.press('b');
+          await cdp.send('Input.dispatchTouchEvent', {
+            type: 'touchStart',
+            touchPoints: [contact, { id: 2, x: contact.x, y: contact.y - 5 }],
           });
           await expect
             .poll(() =>
