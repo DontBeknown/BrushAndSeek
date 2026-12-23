@@ -4,7 +4,7 @@
 
 **Blocked by:** 03 Picture selection and waiting screens.
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Send guesses immediately in correct picture coordinates; preserve readiness and privacy.
-- [ ] Verify both team layouts and desktop/touch Search screenshots.
+- [x] Send guesses immediately in correct picture coordinates; preserve readiness and privacy.
+- [x] Verify both team layouts and desktop/touch Search screenshots.

@@ -405,3 +405,18 @@ body.game-screen #gameplay-panel .rail [aria-pressed='true'] {
 body.game-screen [data-testid='gameplay-status'] {
   white-space: nowrap;
 }
+
+body.game-screen.seeker-screen .studio {
+  width: min(100%, calc((100svh - 155px) * 16 / 9));
+}
+@media (orientation: landscape) and (max-height: 550px) {
+  body.game-screen.seeker-screen .studio {
+    width: min(74vw, calc((100svh - 128px) * 16 / 9));
+    margin-left: 0;
+  }
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  body.game-screen.seeker-screen .studio {
+    width: 100%;
+  }
+}

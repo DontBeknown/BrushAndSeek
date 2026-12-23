@@ -131,9 +131,13 @@ client.subscribe((state) => {
           !state.view?.readyIds.includes(room.selfId)))) ||
       (role === 'hider' && room.phase === 'loading'));
   document.body.classList.toggle('waiting-screen', waiting);
+  document.body.classList.toggle('seeker-screen', role === 'seeker');
   document.body.classList.toggle(
     'game-screen',
-    !!room && role === 'hider' && ['hiding', 'search'].includes(room.phase),
+    !!room &&
+      !waiting &&
+      ((role === 'hider' && ['hiding', 'search'].includes(room.phase)) ||
+        (role === 'seeker' && room.phase === 'search')),
   );
   document.body.classList.toggle(
     'sheet-screen',

@@ -401,7 +401,7 @@ export class GameplayPanel {
     status.textContent =
       phase === 'settling'
         ? 'Play is frozen while final guesses settle.'
-        : `${phase === 'hiding' ? 'Hiding' : phase === 'loading' ? 'Loading — Hiders frozen' : phase === 'reveal' ? 'Reveal' : 'Search'} · ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+        : `${phase === 'hiding' ? 'Hiding' : phase === 'loading' ? 'Loading — Hiders frozen' : phase === 'reveal' ? 'Reveal' : role === 'seeker' ? 'Search · ' + Math.max(0, view.room.hiderSlots - view.caughtIds.length) + ' hidden' : 'Search'} · ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
     for (const button of this.root.querySelectorAll<HTMLButtonElement>(
       '[data-slot]',
     )) {
