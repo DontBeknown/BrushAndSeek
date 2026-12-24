@@ -139,7 +139,7 @@ export function hipsSeparated(
 ): boolean {
   return (
     ((a.x - b.x) * width) ** 2 + ((a.y - b.y) * height) ** 2 >=
-    (0.015 * Math.min(width, height)) ** 2
+    (0.015 * Math.min(width, height)) ** 2 - 1e-8
   );
 }
 
@@ -163,3 +163,5 @@ export {
   wrapAngle,
   angleDelta,
 } from './transforms';
+
+export { nearestOpenHip } from './arrival';

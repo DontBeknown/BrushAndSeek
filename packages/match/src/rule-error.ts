@@ -12,6 +12,7 @@ export type RuleCode =
   | 'COOLDOWN'
   | 'TOO_LATE'
   | 'STALE_POSE'
+  | 'STALE_SWITCH'
   | 'TRANSITION_PENDING'
   | 'OUT_OF_BOUNDS'
   | 'SEQ_GAP'

@@ -148,7 +148,10 @@ export const hiderSchema = z.object({
   spinAngle: z.number().min(0).lt(360),
   flipUntil: timestampSchema.nullable().optional(),
   strokes: z.array(confirmedPaintSchema),
-  pendingSwitch: z.null(),
+  pendingSwitch: z
+    .object({ toSlot: slotSchema, completesAt: timestampSchema })
+    .nullable(),
+  switchRevision: z.number().int().nonnegative().optional(),
   poseRevision: z.number().int().nonnegative().optional(),
   pendingPose: z
     .object({ toPose: poseSchema, completesAt: timestampSchema })
@@ -198,6 +201,7 @@ export const errorSchema = z.object({
     'COOLDOWN',
     'TOO_LATE',
     'STALE_POSE',
+    'STALE_SWITCH',
     'TRANSITION_PENDING',
     'OUT_OF_BOUNDS',
     'SEQ_GAP',
@@ -217,6 +221,12 @@ const actionFields = {
   data: z.strictObject({}),
 };
 export const lobbyActionSchema = z.discriminatedUnion('type', [
+  z.strictObject({
+    ...actionFields,
+    type: z.literal('hider.switch'),
+    matchId: idSchema,
+    data: z.strictObject({ slot: slotSchema }),
+  }),
   z.strictObject({
     ...actionFields,
     type: z.literal('hider.flip'),
@@ -240,6 +250,7 @@ export const lobbyActionSchema = z.discriminatedUnion('type', [
       turn: z.number().min(-360).max(360).optional(),
       turnDegrees: z.number().min(0).max(180).optional(),
       poseRevision: z.number().int().nonnegative().optional(),
+      switchRevision: z.number().int().nonnegative().optional(),
       move: z.tuple([z.number().min(-1).max(1), z.number().min(-1).max(1)]),
       dragTarget: z
         .tuple([z.number().min(0).max(1), z.number().min(0).max(1)])

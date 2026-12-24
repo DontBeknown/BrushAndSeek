@@ -274,15 +274,48 @@ export class GameplayPanel {
     root
       .querySelector('[data-retry]')!
       .addEventListener('click', () => client.retryBackgrounds());
+    const choosePicture = (slot: number) => {
+      const view = this.state?.view;
+      if (
+        view?.assignments.some(
+          (a) => a.playerId === view.room.selfId && a.role === 'hider',
+        )
+      ) {
+        void client.switchPicture(slot);
+        return;
+      }
+      this.slot = slot;
+      client.viewPicture(slot);
+      scene.showSlot(slot);
+      this.render();
+    };
     for (const button of root.querySelectorAll<HTMLButtonElement>(
       '[data-slot]',
     ))
-      button.addEventListener('click', () => {
-        this.slot = Number(button.dataset.slot);
-        client.viewPicture(this.slot);
-        scene.showSlot(this.slot);
-        this.render();
-      });
+      button.addEventListener('click', () =>
+        choosePicture(Number(button.dataset.slot)),
+      );
+    window.addEventListener('keydown', (e) => {
+      if (
+        !/^[1-4]$/.test(e.key) ||
+        e.repeat ||
+        e.ctrlKey ||
+        e.altKey ||
+        e.metaKey ||
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLTextAreaElement ||
+        e.target instanceof HTMLSelectElement ||
+        (e.target instanceof HTMLElement && e.target.isContentEditable)
+      )
+        return;
+      if (
+        !this.state?.view ||
+        !['hiding', 'search'].includes(this.state.view.room.phase)
+      )
+        return;
+      e.preventDefault();
+      choosePicture(Number(e.key));
+    });
     client.subscribe((state) => {
       this.state = state;
       if (
@@ -307,7 +340,9 @@ export class GameplayPanel {
       const own = state.view?.hiders.find(
         (h) => h.playerId === state.room?.selfId,
       );
-      const spotKey = own ? `${state.room?.matchId}:${own.playerId}` : '';
+      const spotKey = own
+        ? `${state.room?.matchId}:${own.playerId}:${own.slot}:${own.switchRevision ?? 0}`
+        : '';
       // The roster envelope can arrive before its authorized phase snapshot.
       if (own && spotKey !== this.initialSpotKey) {
         this.initialSpotKey = spotKey;
@@ -365,7 +400,10 @@ export class GameplayPanel {
     this.root.querySelector<HTMLOutputElement>('[data-spin-value]')!.value =
       Math.round(own?.spinAngle ?? 0) + '°';
     select.disabled =
-      !this.client.canPaint() || !!own?.pendingPose || !!state?.controlPending;
+      !this.client.canPaint() ||
+      !!own?.pendingPose ||
+      !!own?.pendingSwitch ||
+      !!state?.controlPending;
     this.root.querySelector<HTMLElement>(
       '[data-testid="pose-status"]',
     )!.textContent = own?.pendingPose
@@ -454,17 +492,28 @@ export class GameplayPanel {
         ? ''
         : caught
           ? 'You were found. Your teammates can still win.'
-          : cooldownMs > 0
-            ? `× Miss · Try again in ${(cooldownMs / 1000).toFixed(1)}s`
-            : feedback && this.client.serverNow() - feedback.at < 1500
-              ? feedback.outcome === 'find'
-                ? '✓ Found a Hider!'
-                : '× Miss · Try another spot.'
-              : phase === 'search' && view.self.viewedSlot !== null
-                ? 'Tap to guess.'
-                : this.client.canPaint()
-                  ? 'Paint on your silhouette'
-                  : '';
+          : own?.pendingSwitch
+            ? 'Picture ' +
+              own.pendingSwitch.toSlot +
+              ' · Still visible · ' +
+              (
+                Math.max(
+                  0,
+                  own.pendingSwitch.completesAt - this.client.serverNow(),
+                ) / 1000
+              ).toFixed(1) +
+              's · Keep painting'
+            : cooldownMs > 0
+              ? `× Miss · Try again in ${(cooldownMs / 1000).toFixed(1)}s`
+              : feedback && this.client.serverNow() - feedback.at < 1500
+                ? feedback.outcome === 'find'
+                  ? '✓ Found a Hider!'
+                  : '× Miss · Try another spot.'
+                : phase === 'search' && view.self.viewedSlot !== null
+                  ? 'Tap to guess.'
+                  : this.client.canPaint()
+                    ? 'Paint on your silhouette'
+                    : '';
     this.root.querySelector<HTMLElement>('nav')!.hidden = finishing;
     for (const button of this.root.querySelectorAll<HTMLButtonElement>(
       '[data-slot]',
@@ -558,7 +607,28 @@ export class GameplayPanel {
         'aria-pressed',
         String(Number(button.dataset.slot) === this.slot),
       );
+      const pending = own?.pendingSwitch;
+      button.classList.toggle(
+        'switching',
+        pending?.toSlot === Number(button.dataset.slot),
+      );
+      button.style.setProperty(
+        '--switch-progress',
+        pending
+          ? Math.max(
+              0,
+              Math.min(
+                100,
+                (2000 - pending.completesAt + this.client.serverNow()) / 20,
+              ),
+            ) + '%'
+          : '0%',
+      );
       button.disabled =
+        (role === 'hider' &&
+          (!this.client.canMove() ||
+            !!state?.controlPending ||
+            Number(button.dataset.slot) === own?.slot)) ||
         waiting ||
         state?.connection !== 'connected' ||
         (phase === 'search' && seconds === 0);

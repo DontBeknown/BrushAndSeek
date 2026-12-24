@@ -137,3 +137,5 @@ Install replacement views atomically, queue later updates during installation an
 - Interrupt a drag with a catch or switch. Verify the next contact starts cleanly. Tap a HUD control over a Hider and verify no guess.
 - Run repeated rematches and check listener counts, texture memory and one action per tap. Test a late Seeker and two tabs exchanging control.
 - Measure local brush delay, remote movement delay and guess confirmation separately against the [system targets](system-design.md). Record median and 95th percentile on Android and iOS.
+
+Ticket 11 routes Hider thumbnail taps and 1–4 shortcuts to hider.switch; Seekers retain seeker.view. Keep the source picture selected during transit and mark the destination with the mockup progress stroke. Painting remains enabled. On a confirmed slot/switchRevision change, discard queued gameplay input, release old captures without flushing into the new picture and select the confirmed destination. End the server stroke at arrival; require fresh input without resetting nextSeq. Reconnect restores the original pending deadline.

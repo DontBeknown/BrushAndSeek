@@ -217,7 +217,13 @@ export class PaintPanel {
         (h) => h.playerId === state.room?.selfId,
       );
       const nextKey = own
-        ? state.room?.matchId + ':' + (own.poseRevision ?? 0)
+        ? state.room?.matchId +
+          ':' +
+          (own.poseRevision ?? 0) +
+          ':' +
+          own.slot +
+          ':' +
+          (own.switchRevision ?? 0)
         : '';
       if (poseKey !== nextKey) this.stop(false);
       poseKey = nextKey;

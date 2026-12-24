@@ -100,7 +100,7 @@ export class GameplayScene extends Phaser.Scene {
       ?.setAttribute('aria-pressed', String(this.zoomed));
   }
   showSlot(slot: number): void {
-    if (this.slot !== slot) this.paintPanel?.stop();
+    if (this.slot !== slot) this.paintPanel?.stop(false);
     if (this.slot !== slot) this.client.move([0, 0]);
     this.slot = slot;
     this.dirty = true;

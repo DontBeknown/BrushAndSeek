@@ -14,6 +14,7 @@ export type HiderInput = {
   turn?: number | undefined;
   turnDegrees?: number | undefined;
   poseRevision?: number | undefined;
+  switchRevision?: number | undefined;
   move: [number, number];
   dragTarget?: [number, number] | undefined;
   strokes: PaintFragment[];
@@ -93,7 +94,12 @@ export function recordMotion(
 ): void {
   motion.history.push({
     at,
-    bodies: bodies.map((h) => ({ ...h, strokes: [], pendingPose: null })),
+    bodies: bodies.map((h) => ({
+      ...h,
+      strokes: [],
+      pendingPose: null,
+      pendingSwitch: null,
+    })),
   });
   while (motion.history.length > 2 && motion.history[1]!.at < at - 200)
     motion.history.shift();
@@ -145,6 +151,7 @@ export function stepMotion(
       !input ||
       caught.includes(h.playerId) ||
       !!h.pendingPose ||
+      !!h.pendingSwitch ||
       !['hiding', 'search'].includes(phase)
     )
       continue;
@@ -408,7 +415,10 @@ export function restoreMotion(
             (b) =>
               b.playerId === h.playerId &&
               POSES.includes(h.pose as Hider['pose']) &&
-              b.slot === h.slot &&
+              typeof h.slot === 'number' &&
+              Number.isInteger(h.slot) &&
+              h.slot >= 1 &&
+              h.slot <= 4 &&
               (h.facing === 'left' || h.facing === 'right'),
           ) ||
           typeof h.x !== 'number' ||

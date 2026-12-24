@@ -626,6 +626,7 @@ export class RoomObject extends DurableObject<Env> {
             'hider.update',
             'hider.pose',
             'hider.flip',
+            'hider.switch',
           ].includes(String(input.type));
         this.reject(
           socket,
@@ -789,6 +790,7 @@ export class RoomObject extends DurableObject<Env> {
         case 'seeker.guess':
         case 'hider.update':
         case 'hider.flip':
+        case 'hider.switch':
         case 'hider.pose':
         case 'seeker.view':
           await this.applyCommand(socket, lobby, seat, action, at);
@@ -821,7 +823,8 @@ export class RoomObject extends DurableObject<Env> {
           | 'seeker.view'
           | 'hider.update'
           | 'hider.pose'
-          | 'hider.flip';
+          | 'hider.flip'
+          | 'hider.switch';
       }
     >,
     at: number,
@@ -895,6 +898,9 @@ export class RoomObject extends DurableObject<Env> {
           break;
         case 'pictures.ready':
           lobby.ready(seat.player_id, at);
+          break;
+        case 'hider.switch':
+          lobby.switchPicture(seat.player_id, action.data.slot, at);
           break;
         case 'hider.flip':
           lobby.flip(seat.player_id, at);

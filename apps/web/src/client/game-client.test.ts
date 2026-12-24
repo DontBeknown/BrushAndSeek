@@ -803,3 +803,84 @@ it('10: combines turn and movement in one stream and flushes a final stop then s
   ).toHaveLength(count);
   client.disconnect();
 });
+
+it('11: requests a switch, paints the source during transit and discards stale input at arrival', async () => {
+  vi.useFakeTimers();
+  const transport = new TestTransport(),
+    client = new GameClient(transport, async () => decodedImage());
+  client.resume('TESTROOM');
+  const base = hidingSnapshot(),
+    body = {
+      playerId: 'p1',
+      slot: 1,
+      x: 0.5,
+      y: 0.5,
+      z: 0,
+      pose: 'standing',
+      facing: 'right',
+      spinAngle: 0,
+      strokes: [],
+      pendingSwitch: null,
+      switchRevision: 0,
+    };
+  const frame = {
+    ...base,
+    data: {
+      ...base.data,
+      assignments: [{ playerId: 'p1', role: 'hider' }],
+      hiders: [body],
+      self: { nextSeq: 1, viewedSlot: null, cooldownUntil: null },
+    },
+  };
+  transport.deliver(0, frame);
+  void client.switchPicture(2);
+  expect(transport.actions.at(-1)).toMatchObject({
+    type: 'hider.switch',
+    data: { slot: 2 },
+  });
+  transport.deliver(0, {
+    ...frame,
+    revision: 2,
+    data: {
+      ...frame.data,
+      hiders: [{ ...body, pendingSwitch: { toSlot: 2, completesAt: 3000 } }],
+    },
+  });
+  expect(client.canMove()).toBe(false);
+  expect(client.canPaint()).toBe(true);
+  client.paint({
+    strokeId: 's',
+    begin: true,
+    end: false,
+    color: '#FF0000',
+    opacity: 1,
+    size: 0.1,
+    points: [[0.5, 0.5]],
+  });
+  await vi.advanceTimersByTimeAsync(50);
+  expect(
+    transport.actions.filter((a) => a.type === 'hider.update').at(-1),
+  ).toMatchObject({
+    data: { move: [0, 0], switchRevision: 0, strokes: [{ strokeId: 's' }] },
+  });
+  const epoch = client.movementEpoch;
+  transport.deliver(0, {
+    ...frame,
+    revision: 3,
+    data: {
+      ...frame.data,
+      hiders: [{ ...body, slot: 2, switchRevision: 1 }],
+      self: { nextSeq: 2, viewedSlot: null, cooldownUntil: null },
+    },
+  });
+  expect(client.movementEpoch).toBe(epoch + 1);
+  expect(client.paintHistory('p1')).toEqual([]);
+  const count = transport.actions.filter(
+    (a) => a.type === 'hider.update',
+  ).length;
+  await vi.advanceTimersByTimeAsync(200);
+  expect(
+    transport.actions.filter((a) => a.type === 'hider.update'),
+  ).toHaveLength(count);
+  client.disconnect();
+});

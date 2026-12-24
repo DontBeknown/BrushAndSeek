@@ -241,6 +241,10 @@ export class GameClient {
               ? undefined
               : Math.abs(this.turnDegrees),
           seq,
+          switchRevision:
+            this.store.current.view?.hiders.find(
+              (h) => h.playerId === this.store.current.room?.selfId,
+            )?.switchRevision ?? 0,
           poseRevision:
             this.store.current.view?.hiders.find(
               (h) => h.playerId === this.store.current.room?.selfId,
@@ -448,6 +452,28 @@ export class GameClient {
     this.backgrounds.clear();
     this.readinessId = null;
   }
+  switchPicture(slot: number): Promise<boolean> {
+    const room = this.store.current.room,
+      own = this.store.current.view?.hiders.find(
+        (h) => h.playerId === room?.selfId,
+      );
+    if (
+      !this.canMove() ||
+      !room?.matchId ||
+      !own ||
+      own.slot === slot ||
+      !Number.isInteger(slot) ||
+      slot < 1 ||
+      slot > 4
+    )
+      return Promise.resolve(false);
+    return this.sendControl({
+      type: 'hider.switch',
+      id: crypto.randomUUID(),
+      matchId: room.matchId,
+      data: { slot },
+    });
+  }
   changePose(pose: Pose): Promise<boolean> {
     const room = this.store.current.room;
     const own = this.store.current.view?.hiders.find(
@@ -458,6 +484,7 @@ export class GameClient {
       !room?.matchId ||
       !own ||
       own.pendingPose ||
+      own.pendingSwitch ||
       own.pose === pose
     )
       return Promise.resolve(false);
@@ -656,7 +683,9 @@ export class GameClient {
             if (
               oldOwn &&
               newOwn &&
-              (oldOwn.poseRevision ?? 0) !== (newOwn.poseRevision ?? 0)
+              ((oldOwn.poseRevision ?? 0) !== (newOwn.poseRevision ?? 0) ||
+                oldOwn.slot !== newOwn.slot ||
+                (oldOwn.switchRevision ?? 0) !== (newOwn.switchRevision ?? 0))
             ) {
               this.clearMovement();
               this.movementEpoch++;

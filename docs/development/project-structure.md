@@ -115,3 +115,5 @@ For a Seeker tap, Phaser converts the pointer to picture coordinates. GameClient
 4. Run the [test plan](../operations/test-plan.md) and promote the same revision through [deployment](../operations/deployment.md).
 
 Proposed root scripts are `lint`, `typecheck`, `test:unit`, `test:worker`, `build`, `test:e2e` and `test:load`. Build shared packages first, then web, then validate the Worker bundle against the built assets. Keep load runs opt-in with an explicit target and budget.
+
+Ticket 11 adds nearest legal arrival geometry in `geometry/src/arrival.ts` and private pending-switch parsing in `match/src/picture-switches.ts`. Match owns switch eligibility, deadlines, randomness and historical membership; GameClient owns switch intentions and cancellation of old-picture gestures. The existing thumbnail filmstrip supplies controls and progress.

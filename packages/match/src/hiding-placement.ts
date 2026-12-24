@@ -14,7 +14,8 @@ export type Hider = {
   spinAngle: number;
   flipUntil?: number | null;
   strokes: ConfirmedPaint[];
-  pendingSwitch: null;
+  pendingSwitch: { toSlot: number; completesAt: number; order?: number } | null;
+  switchRevision?: number;
   poseRevision?: number;
   pendingPose?: { toPose: Pose; completesAt: number } | null;
 };
@@ -72,6 +73,7 @@ export function placeHiders(
       flipUntil: null,
       strokes: [],
       pendingSwitch: null,
+      switchRevision: 0,
       poseRevision: 0,
       pendingPose: null,
     });

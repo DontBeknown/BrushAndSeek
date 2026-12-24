@@ -546,3 +546,18 @@ body.game-screen [data-flip-countdown] {
     700 14px Nunito,
     sans-serif;
 }
+
+body.game-screen [data-slot].switching {
+  position: relative;
+  overflow: hidden;
+}
+body.game-screen [data-slot].switching::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 4px;
+  width: var(--switch-progress, 0%);
+  background: #aed9c7;
+  pointer-events: none;
+}

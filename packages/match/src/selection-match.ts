@@ -1,3 +1,4 @@
+import { restorePendingSwitch } from './picture-switches';
 import { applyPose, requirePoseFits, restorePendingPose } from './poses';
 import type { Pose } from '@brush-and-seek/geometry';
 import { appendPaint, restorePaint } from './paint';
@@ -5,6 +6,7 @@ import {
   POSES,
   POSE_MAP_VERSION,
   rotatedBounds,
+  nearestOpenHip,
   hipsSeparated,
 } from '@brush-and-seek/geometry';
 import { placeHiders } from './hiding-placement';
@@ -327,6 +329,17 @@ export class Match {
       )
     )
       throw new Error('Invalid pending Pose checkpoint');
+    if (
+      hiders.some(
+        (h) =>
+          h.pendingSwitch &&
+          (phase !== 'search' ||
+            h.pendingPose ||
+            h.pendingSwitch.toSlot === h.slot ||
+            (Array.isArray(caughtIds) && caughtIds.includes(h.playerId))),
+      )
+    )
+      throw new Error('Invalid pending switch checkpoint');
     const seekerStates =
       input.seekerStates ??
       players
@@ -549,8 +562,10 @@ export class Match {
         return;
       }
       this.advanceMovement(dueAt);
-      if (this.state.phase === 'search' && dueAt < this.state.deadlineAt)
+      if (this.state.phase === 'search' && dueAt < this.state.deadlineAt) {
         this.completePoses(dueAt);
+        this.completeSwitches(dueAt);
+      }
       if (dueAt < this.state.deadlineAt && this.state.pickerUntil === null)
         continue;
       if (this.state.pickerUntil !== null && this.state.pickerUntil <= dueAt) {
@@ -614,7 +629,10 @@ export class Match {
           else this.abandon(dueAt);
           break;
         case 'search':
-          for (const h of this.state.hiders) h.pendingPose = null;
+          for (const h of this.state.hiders) {
+            h.pendingPose = null;
+            h.pendingSwitch = null;
+          }
           this.stopMovement();
           this.state.phase = 'settling';
           this.state.deadlineAt = dueAt + 150;
@@ -652,7 +670,9 @@ export class Match {
           this.state.deadlineAt,
           this.movementDeadline(),
           ...this.state.hiders.flatMap((h) =>
-            h.pendingPose ? [h.pendingPose.completesAt] : [],
+            [h.pendingPose?.completesAt, h.pendingSwitch?.completesAt].filter(
+              (at): at is number => at !== undefined,
+            ),
           ),
         )
       : Math.min(this.state.deadlineAt, this.state.pickerUntil);
@@ -697,6 +717,12 @@ export class Match {
               .filter((h) => !this.state.caughtIds.includes(h.playerId))
               .map((hider) => ({
                 ...hider,
+                pendingSwitch: hider.pendingSwitch
+                  ? {
+                      toSlot: hider.pendingSwitch.toSlot,
+                      completesAt: hider.pendingSwitch.completesAt,
+                    }
+                  : null,
                 pendingPose: hider.pendingPose
                   ? { ...hider.pendingPose }
                   : null,
@@ -838,8 +864,18 @@ export class Match {
       };
     }
     this.state.caughtIds.push(hit.playerId);
-    this.state.hiders.find((h) => h.playerId === hit.playerId)!.pendingPose =
-      null;
+    const caught = this.state.hiders.find((h) => h.playerId === hit.playerId)!;
+    caught.pendingPose = null;
+    caught.pendingSwitch = null;
+    // A rewound source find cancels an escape even after its arrival was committed.
+    if (caught.slot !== hit.slot) {
+      caught.slot = hit.slot;
+      caught.x = hit.x;
+      caught.y = hit.y;
+      caught.pose = hit.pose;
+      caught.facing = hit.facing;
+      caught.spinAngle = hit.spinAngle;
+    }
     this.stopMovement(hit.playerId);
     this.state.revision++;
     if (this.state.caughtIds.length === this.state.hiders.length) {
@@ -882,6 +918,88 @@ export class Match {
   stopMovement(playerId?: string): void {
     for (const s of this.state.motion?.inputs ?? [])
       if (!playerId || s.playerId === playerId) s.input = null;
+  }
+  switchPicture(actor: string, slot: number, at: number): void {
+    this.advanceTo(at);
+    if (!['hiding', 'search'].includes(this.state.phase))
+      throw new RuleError('WRONG_PHASE');
+    const member = this.member(actor);
+    if (
+      !member.connected ||
+      member.role !== 'hider' ||
+      this.state.caughtIds.includes(actor)
+    )
+      throw new RuleError('FORBIDDEN');
+    const h = this.state.hiders.find((h) => h.playerId === actor)!;
+    if (h.pendingPose || h.pendingSwitch)
+      throw new RuleError('TRANSITION_PENDING');
+    if (!Number.isInteger(slot) || slot < 1 || slot > 4 || slot === h.slot)
+      throw new RuleError('INVALID_INPUT');
+    this.stopMovement(actor);
+    if (this.state.phase === 'hiding') this.arrive(h, slot, at);
+    else
+      h.pendingSwitch = {
+        toSlot: slot,
+        completesAt: at + 2000,
+        order:
+          Math.max(
+            0,
+            ...this.state.hiders.map((h) => h.pendingSwitch?.order ?? 0),
+          ) + 1,
+      };
+    this.state.revision++;
+  }
+  private arrive(h: Hider, slot: number, at: number): void {
+    const picture = this.picture(slot),
+      bounds = rotatedBounds(
+        h.pose,
+        h.facing,
+        picture.width,
+        picture.height,
+        h.spinAngle,
+      );
+    const hip = nearestOpenHip(
+      h,
+      bounds,
+      this.state.hiders.filter(
+        (other) =>
+          other.playerId !== h.playerId &&
+          other.slot === slot &&
+          !this.state.caughtIds.includes(other.playerId),
+      ),
+      picture.width,
+      picture.height,
+      () => randomUnit(this.random),
+    );
+    this.state.motion ??= createMotion(at, this.state.hiders);
+    recordMotion(this.state.motion, this.state.hiders, at);
+    const last = h.strokes.at(-1);
+    if (last && !last.end)
+      h.strokes.push({ ...last, begin: false, end: true, points: [] });
+    h.slot = slot;
+    h.x = hip.x;
+    h.y = hip.y;
+    h.pendingSwitch = null;
+    h.switchRevision = (h.switchRevision ?? 0) + 1;
+    h.z = Math.max(...this.state.hiders.map((h) => h.z)) + 1;
+    this.stopMovement(h.playerId);
+    recordMotion(this.state.motion, this.state.hiders, at);
+  }
+  private completeSwitches(at: number): void {
+    const ordered = this.state.hiders
+      .filter((h) => h.pendingSwitch)
+      .sort(
+        (a, b) => (a.pendingSwitch?.order ?? 0) - (b.pendingSwitch?.order ?? 0),
+      );
+    for (const h of ordered)
+      if (
+        h.pendingSwitch &&
+        h.pendingSwitch.completesAt <= at &&
+        !this.state.caughtIds.includes(h.playerId)
+      ) {
+        this.arrive(h, h.pendingSwitch.toSlot, at);
+        this.state.revision++;
+      }
   }
   flip(actor: string, at: number): void {
     this.advanceTo(at);
@@ -991,6 +1109,11 @@ export class Match {
       (input.poseRevision ?? 0) !== (hider.poseRevision ?? 0)
     )
       throw new RuleError('STALE_POSE');
+    if (
+      input.seq === stream.nextSeq &&
+      (input.switchRevision ?? 0) !== (hider.switchRevision ?? 0)
+    )
+      throw new RuleError('STALE_SWITCH');
     const strokes =
       input.seq === stream.nextSeq
         ? appendPaint(hider.strokes, input.strokes, hider.pose)
@@ -998,7 +1121,7 @@ export class Match {
     const changed = acceptInput(this.state.motion, actor, input, at);
     if (changed) {
       hider.strokes = strokes;
-      if (hider.pendingPose) stream.input = null;
+      if (hider.pendingPose || hider.pendingSwitch) stream.input = null;
       recordMotion(this.state.motion, this.state.hiders, at);
       this.state.revision++;
     }
@@ -1150,7 +1273,7 @@ function parseHiders(input: unknown): Hider[] {
       ) ||
       !Array.isArray(h.strokes) ||
       (h.poseRevision !== undefined && !integer(h.poseRevision)) ||
-      h.pendingSwitch !== null
+      (h.switchRevision !== undefined && !integer(h.switchRevision))
     )
       throw new Error('Invalid Hider checkpoint');
     return {
@@ -1166,7 +1289,8 @@ function parseHiders(input: unknown): Hider[] {
       strokes: restorePaint(h.strokes),
       poseRevision: Number(h.poseRevision ?? 0),
       pendingPose: restorePendingPose(h.pendingPose),
-      pendingSwitch: null,
+      pendingSwitch: restorePendingSwitch(h.pendingSwitch),
+      switchRevision: Number(h.switchRevision ?? 0),
     };
   });
 }
