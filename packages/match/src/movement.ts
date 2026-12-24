@@ -1,9 +1,18 @@
-import { moveHip, spawnBounds, POSES } from '@brush-and-seek/geometry';
+import {
+  moveHip,
+  sweptBounds,
+  turnWithinPicture,
+  wrapAngle,
+  angleDelta,
+  POSES,
+} from '@brush-and-seek/geometry';
 import type { PaintFragment } from '@brush-and-seek/geometry';
 import type { Hider } from './hiding-placement';
 import { RuleError } from './rule-error';
 export type HiderInput = {
   seq: number;
+  turn?: number | undefined;
+  turnDegrees?: number | undefined;
   poseRevision?: number | undefined;
   move: [number, number];
   dragTarget?: [number, number] | undefined;
@@ -44,6 +53,12 @@ export function acceptInput(
   if (
     !Number.isSafeInteger(input.seq) ||
     input.seq < 1 ||
+    !Number.isFinite(input.turn ?? 0) ||
+    Math.abs(input.turn ?? 0) > 360 ||
+    (input.turnDegrees !== undefined &&
+      (!Number.isFinite(input.turnDegrees) ||
+        input.turnDegrees < 0 ||
+        input.turnDegrees > 180)) ||
     !input.move.every(Number.isFinite) ||
     Math.hypot(...input.move) > 1 + 1e-12 ||
     (input.dragTarget &&
@@ -98,7 +113,14 @@ export function sampleMotion(
     const next = b.bodies.find((n) => n.playerId === h.playerId);
     return !next || next.slot !== h.slot
       ? h
-      : { ...h, x: h.x + (next.x - h.x) * u, y: h.y + (next.y - h.y) * u };
+      : {
+          ...h,
+          x: h.x + (next.x - h.x) * u,
+          y: h.y + (next.y - h.y) * u,
+          spinAngle: wrapAngle(
+            h.spinAngle + angleDelta(h.spinAngle, next.spinAngle) * u,
+          ),
+        };
   });
 }
 export function stepMotion(
@@ -115,6 +137,7 @@ export function stepMotion(
     string,
     Array<{ fraction: number; x: number; y: number }>
   >();
+  const turns = new Map<string, { delta: number; fraction: number }>();
   const elapsedMs = Math.max(0, at - motion.at);
   for (const h of bodies) {
     const input = motion.inputs.find((s) => s.playerId === h.playerId)?.input;
@@ -133,7 +156,38 @@ export function stepMotion(
         (phase === 'hiding' ? 3 : 1) *
         elapsedMs) /
       1000;
-    const bounds = spawnBounds(h.pose, h.facing, width, height);
+    const speed = Math.max(
+      phase === 'hiding' ? -360 : -90,
+      Math.min(phase === 'hiding' ? 360 : 90, input.turn ?? 0),
+    );
+    const requested =
+      Math.sign(speed) *
+      Math.min(
+        Math.abs((speed * elapsedMs) / 1000),
+        input.turnDegrees ?? Infinity,
+      );
+    const delta = turnWithinPicture(h, requested, width, height);
+    if (input.turnDegrees !== undefined)
+      input.turnDegrees = Math.max(0, input.turnDegrees - Math.abs(delta));
+    turns.set(h.playerId, {
+      delta,
+      fraction: speed
+        ? Math.min(1, Math.abs(delta / ((speed * elapsedMs) / 1000)))
+        : 1,
+    });
+    if (Math.abs(delta) > 1e-9) {
+      h.spinAngle = wrapAngle(h.spinAngle + delta);
+      h.z = Math.max(...bodies.map((b) => b.z)) + 1;
+      changed = true;
+    }
+    const bounds = sweptBounds(
+      h.pose,
+      h.facing,
+      width,
+      height,
+      h.spinAngle - delta,
+      delta,
+    );
     let dx = input.move[0] * budget,
       dy = input.move[1] * budget;
     if (input.dragTarget) {
@@ -177,7 +231,9 @@ export function stepMotion(
   // holds a blocked body from the instant it stopped, rather than cutting corners.
   const fractions = [
     ...new Set(
-      [...paths.values()].flatMap((path) => path.map((p) => p.fraction)),
+      [...paths.values()]
+        .flatMap((path) => path.map((p) => p.fraction))
+        .concat([...turns.values()].map((t) => t.fraction)),
     ),
   ]
     .filter((f) => f > 0 && f < 1)
@@ -189,8 +245,13 @@ export function stepMotion(
       const a = [...path].reverse().find((p) => p.fraction <= fraction)!;
       const b = path.find((p) => p.fraction > fraction);
       const u = b ? (fraction - a.fraction) / (b.fraction - a.fraction) : 0;
+      const turn = turns.get(h.playerId);
       return {
         ...h,
+        spinAngle: wrapAngle(
+          h.spinAngle +
+            (turn?.delta ?? 0) * Math.min(1, fraction / (turn?.fraction || 1)),
+        ),
         x: a.x + ((b?.x ?? a.x) - a.x) * u,
         y: a.y + ((b?.y ?? a.y) - a.y) * u,
       };
@@ -277,6 +338,21 @@ export function restoreMotion(
           s.creditMs > 100)
       )
         throw new Error('Invalid movement budget');
+      if (
+        s.input.turn !== undefined &&
+        (typeof s.input.turn !== 'number' ||
+          !Number.isFinite(s.input.turn) ||
+          Math.abs(s.input.turn) > 360)
+      )
+        throw new Error('Invalid turn input');
+      if (
+        s.input.turnDegrees !== undefined &&
+        (typeof s.input.turnDegrees !== 'number' ||
+          !Number.isFinite(s.input.turnDegrees) ||
+          s.input.turnDegrees < 0 ||
+          s.input.turnDegrees > 180)
+      )
+        throw new Error('Invalid turn budget');
       const probe = createMotion(Number(m.at), bodies);
       const stream = probe.inputs.find((p) => p.playerId === s.playerId)!;
       stream.nextSeq = s.input.seq;
@@ -285,6 +361,11 @@ export function restoreMotion(
         String(s.playerId),
         {
           seq: s.input.seq,
+          turn: s.input.turn === undefined ? 0 : Number(s.input.turn),
+          turnDegrees:
+            s.input.turnDegrees === undefined
+              ? undefined
+              : Number(s.input.turnDegrees),
           move: [Number(s.input.move[0]), Number(s.input.move[1])],
           strokes: [],
           dragTarget: s.input.dragTarget
@@ -316,7 +397,10 @@ export function restoreMotion(
       sample.bodies.some(
         (h: unknown) =>
           !isRecord(h) ||
-          h.spinAngle !== 0 ||
+          typeof h.spinAngle !== 'number' ||
+          !Number.isFinite(h.spinAngle) ||
+          h.spinAngle < 0 ||
+          h.spinAngle >= 360 ||
           h.pendingSwitch !== null ||
           !Array.isArray(h.strokes) ||
           h.strokes.length !== 0 ||
@@ -325,7 +409,7 @@ export function restoreMotion(
               b.playerId === h.playerId &&
               POSES.includes(h.pose as Hider['pose']) &&
               b.slot === h.slot &&
-              b.facing === h.facing,
+              (h.facing === 'left' || h.facing === 'right'),
           ) ||
           typeof h.x !== 'number' ||
           !Number.isFinite(h.x) ||

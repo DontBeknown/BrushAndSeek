@@ -510,3 +510,39 @@ body.game-screen #gameplay-panel .rail button:focus-visible {
   outline: 2px solid #f2eedc;
   outline-offset: 3px;
 }
+
+body.game-screen .flyout .rotation-dial {
+  display: block;
+  width: 80px;
+  height: 80px;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  background: transparent;
+  color: #193e46;
+  touch-action: none;
+  margin: 12px auto 4px;
+  padding: 0;
+}
+body.game-screen .rotation-dial span {
+  display: block;
+  font-size: 40px;
+  line-height: 72px;
+  pointer-events: none;
+}
+body.game-screen .transform :is(output, small) {
+  display: block;
+  text-align: center;
+}
+
+body.game-screen .rail [data-flip] {
+  position: relative;
+}
+body.game-screen [data-flip-countdown] {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font:
+    700 14px Nunito,
+    sans-serif;
+}

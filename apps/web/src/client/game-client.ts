@@ -13,7 +13,13 @@ import type {
   RoomConnection,
 } from '../transport/room-transport';
 import { GameStore } from './game-store';
-import { moveHip, spawnBounds } from '@brush-and-seek/geometry';
+import {
+  moveHip,
+  sweptBounds,
+  turnWithinPicture,
+  wrapAngle,
+  angleDelta,
+} from '@brush-and-seek/geometry';
 import type { View as PlayerView } from '@brush-and-seek/protocol';
 
 export type ClientState = {
@@ -89,6 +95,8 @@ export class GameClient {
       ? [...confirmed, ...this.pendingPaint.map((p) => p.fragment)]
       : confirmed;
   }
+  private turnSpeed = 0;
+  private turnDegrees: number | undefined;
   private movement: {
     move: [number, number];
     dragTarget?: [number, number] | undefined;
@@ -105,7 +113,8 @@ export class GameClient {
   animatingMovement(): boolean {
     return (
       (this.canMove() &&
-        (!!this.movement.dragTarget ||
+        (!!this.turnSpeed ||
+          !!this.movement.dragTarget ||
           this.movement.move.some((v) => v !== 0))) ||
       (['hiding', 'search'].includes(this.store.current.room?.phase ?? '') &&
         this.serverNow() - (this.renderSamples.at(-1)?.at ?? 0) < 100)
@@ -131,6 +140,9 @@ export class GameClient {
         ...from,
         x: from.x + (to.x - from.x) * u,
         y: from.y + (to.y - from.y) * u,
+        spinAngle: wrapAngle(
+          from.spinAngle + angleDelta(from.spinAngle, to.spinAngle) * u,
+        ),
       };
     });
   }
@@ -139,7 +151,7 @@ export class GameClient {
     const own = this.store.current.view?.hiders.find(
       (h) => h.playerId === this.store.current.room?.selfId,
     );
-    return this.canPaint() && !own?.pendingPose;
+    return this.canPaint() && !own?.pendingPose && !own?.pendingSwitch;
   }
   canPaint(): boolean {
     const { room, view, connection } = this.store.current;
@@ -166,6 +178,42 @@ export class GameClient {
     };
     this.scheduleMovement();
   }
+  turn(speed: number): void {
+    if (!this.canMove() || !Number.isFinite(speed)) return;
+    this.prediction = this.predictedHider();
+    this.predictionAtMs = performance.now();
+    this.turnDegrees = undefined;
+    this.turnSpeed = Math.max(-360, Math.min(360, speed));
+    this.scheduleMovement();
+  }
+  rotateBy(delta: number): void {
+    if (!this.canMove() || !Number.isFinite(delta)) return;
+    this.turnDegrees = Math.max(
+      -180,
+      Math.min(180, (this.turnDegrees ?? 0) + delta),
+    );
+    this.turnSpeed = Math.sign(this.turnDegrees) * 360;
+    this.scheduleMovement();
+  }
+  flip(): Promise<boolean> {
+    const room = this.store.current.room,
+      own = this.store.current.view?.hiders.find(
+        (h) => h.playerId === room?.selfId,
+      );
+    if (
+      !this.canMove() ||
+      !room?.matchId ||
+      !own ||
+      this.serverNow() < (own.flipUntil ?? 0)
+    )
+      return Promise.resolve(false);
+    return this.sendControl({
+      type: 'hider.flip',
+      id: crypto.randomUUID(),
+      matchId: room.matchId,
+      data: {},
+    });
+  }
   private scheduleMovement(): void {
     if (this.movementTimer !== undefined) return;
     this.movementTimer = setTimeout(() => {
@@ -187,6 +235,11 @@ export class GameClient {
         matchId: this.store.current.room!.matchId!,
         data: {
           ...this.movement,
+          turn: this.turnSpeed,
+          turnDegrees:
+            this.turnDegrees === undefined
+              ? undefined
+              : Math.abs(this.turnDegrees),
           seq,
           poseRevision:
             this.store.current.view?.hiders.find(
@@ -197,8 +250,15 @@ export class GameClient {
           ),
         },
       });
+      const dialSent = this.turnDegrees !== undefined;
+      if (dialSent) {
+        this.turnDegrees = undefined;
+        this.turnSpeed = 0;
+      }
       if (
+        dialSent ||
         this.pendingPaint.some((p) => p.seq === null) ||
+        this.turnSpeed ||
         this.movement.dragTarget ||
         this.movement.move.some((v) => v !== 0)
       )
@@ -208,6 +268,8 @@ export class GameClient {
   private clearMovement(): void {
     clearTimeout(this.movementTimer);
     this.movementTimer = undefined;
+    this.turnDegrees = undefined;
+    this.turnSpeed = 0;
     this.movement = { move: [0, 0] };
     this.pendingPaint = [];
     this.awaitingMovement.clear();
@@ -235,12 +297,30 @@ export class GameClient {
       dx *= ratio;
       dy *= ratio;
     }
-    return {
+    const limit = view.room.phase === 'hiding' ? 360 : 90;
+    const speed = Math.max(-limit, Math.min(limit, this.turnSpeed));
+    const requested =
+      Math.sign(speed) *
+      Math.min(
+        (Math.abs(speed) *
+          Math.max(0, performance.now() - this.predictionAtMs)) /
+          1000,
+        Math.abs(this.turnDegrees ?? Infinity),
+      );
+    const delta = turnWithinPicture(base, requested, width, height);
+    const moved = {
       ...base,
       ...moveHip(
         base,
         { x: dx, y: dy },
-        spawnBounds(base.pose, base.facing, width, height),
+        sweptBounds(
+          base.pose,
+          base.facing,
+          width,
+          height,
+          base.spinAngle,
+          delta,
+        ),
         view.hiders.filter(
           (h) => h.playerId !== base.playerId && h.slot === base.slot,
         ),
@@ -248,6 +328,8 @@ export class GameClient {
         height,
       ),
     };
+    moved.spinAngle = wrapAngle(base.spinAngle + delta);
+    return moved;
   }
   private readonly guesses = new Map<
     string,
@@ -579,7 +661,9 @@ export class GameClient {
               this.clearMovement();
               this.movementEpoch++;
               this.nextSeq = event.data.self.nextSeq ?? 1;
-            } else if (newOwn?.pendingPose) {
+            } else if (newOwn?.pendingPose || newOwn?.pendingSwitch) {
+              this.turnDegrees = undefined;
+              this.turnSpeed = 0;
               this.movement = { move: [0, 0] };
               this.prediction = null;
             }

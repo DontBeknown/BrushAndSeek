@@ -19,8 +19,12 @@ export function installHiderControls(
       canvas.releasePointerCapture(pointerId);
     pointerId = null;
     client.move([0, 0]);
+    client.turn(0);
   };
   const keys = [
+    'q',
+    'e',
+    'f',
     'w',
     'a',
     's',
@@ -30,13 +34,16 @@ export function installHiderControls(
     'arrowdown',
     'arrowright',
   ];
-  const direction = () =>
-    client.move([
-      Number(held.has('d') || held.has('arrowright')) -
-        Number(held.has('a') || held.has('arrowleft')),
-      Number(held.has('s') || held.has('arrowdown')) -
-        Number(held.has('w') || held.has('arrowup')),
-    ]);
+  const direction = () => {
+    client.turn((Number(held.has('e')) - Number(held.has('q'))) * 360);
+    if (pointerId === null)
+      client.move([
+        Number(held.has('d') || held.has('arrowright')) -
+          Number(held.has('a') || held.has('arrowleft')),
+        Number(held.has('s') || held.has('arrowdown')) -
+          Number(held.has('w') || held.has('arrowup')),
+      ]);
+  };
   window.addEventListener(
     'keydown',
     (e) => {
@@ -51,7 +58,15 @@ export function installHiderControls(
         return;
       if (client.predictedHider()?.slot !== viewedSlot()) return;
       e.preventDefault();
-      if (pointerId !== null || e.repeat) return;
+      if (e.key.toLowerCase() === 'f') {
+        if (!e.repeat) void client.flip();
+        return;
+      }
+      if (
+        e.repeat ||
+        (pointerId !== null && !['q', 'e'].includes(e.key.toLowerCase()))
+      )
+        return;
       held.add(e.key.toLowerCase());
       direction();
     },

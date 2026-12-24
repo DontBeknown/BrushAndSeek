@@ -112,7 +112,8 @@ Connect to `wss://<host>/api/v1/rooms/K7PD/socket`. Wait for the first snapshot 
 | `pictures.clear` | `{slot}` | Picker in selection only. Remove the accepted slot, commit before publishing recipient views; empty slots are a no-op. Standard action-ID retries replay the prior reply and never clear a subsequent replacement. Stale Match IDs and non-pickers are rejected. Reconnect snapshots restore accepted slots; non-pickers receive only filled slot numbers until lock. |
 | `pictures.confirm` | `{}` | Picker in selection with four valid slots. Start Hiding and assign distinct random spots once. |
 | `pictures.ready` | `{}` | Assigned Seeker after decoding all four backgrounds in Hiding, loading or active Search. Repeats have no additional effect. |
-| `hider.update` | `{seq, move, dragTarget?, strokes}` | Uncaught owner in Hiding or Search. During a [pending Search transition](../game/state-machine.md#hider-controls-during-a-search-switch), send `move: [0,0]` without a drag target with paint samples. |
+| `hider.flip` | `{}` | Uncaught owner in Hiding or Search; reject pending transitions, edges and the 500 ms Search cooldown. See [flip and spin](#flip-and-spin-ticket-10). |
+| `hider.update` | `{seq, poseRevision?, move, dragTarget?, turn?, turnDegrees?, strokes}` | Uncaught owner in Hiding or Search. During a [pending Search transition](../game/state-machine.md#hider-controls-during-a-search-switch), send `move: [0,0]` without a drag target with paint samples. |
 | `hider.switch` | `{slot}` | Uncaught Hider chooses a different picture. During Search reject without queuing while that Hider has a pending image switch or pose change. |
 | `seeker.view` | `{slot}` | Ready Seeker in Search. Changes only that player's view for taps and cues. Default slot 1. |
 | `seeker.guess` | `{slot, x, y, touch?}` | Ready Seeker. For touchscreen taps include `touch: {displayShortCssPx}`. Omit for exact-only guesses. |
@@ -149,7 +150,7 @@ During the local selection flow, recipient snapshots may accompany `lobby.update
 
 Use `guess.result`, `clock.pong`, `state.snapshot` and `session.status` as direct successes for guesses, pings, sync requests and Stay Connected respectively. All other accepted actions receive `action.ack` in addition to any broadcast. On disconnect or replacement by a new socket generation remove the Seeker from `readyIds` before its first snapshot. A returning Seeker confirms readiness again after checking the four decoded pictures.
 
-Each visible Hider has `{playerId, slot, x, y, z, pose, facing, spinAngle, strokes, pendingSwitch, poseRevision, pendingPose}`. Higher z draws in front. A pending switch is null or `{toSlot, completesAt}`. Self contains `{nextSeq, viewedSlot, cooldownUntil}` with nulls for irrelevant fields. Match snapshots include `uvMapVersion` and confirmed stroke history including any open stroke. Use the matching asset set for replay.
+Each visible Hider has `{playerId, slot, x, y, z, pose, facing, spinAngle, strokes, pendingSwitch, poseRevision, pendingPose, flipUntil?}`. Higher z draws in front. A pending switch is null or `{toSlot, completesAt}`. Self contains `{nextSeq, viewedSlot, cooldownUntil}` with nulls for irrelevant fields. Match snapshots include `uvMapVersion` and confirmed stroke history including any open stroke. Use the matching asset set for replay.
 
 | Phase | State available to Seekers | Timing and exit |
 | --- | --- | --- |
@@ -345,3 +346,25 @@ An example direct readiness exchange (synthetic IDs):
 ```
 
 At Hiding confirmation time H, every Hider's View includes placed bodies; every Seeker's View has `hiders: []`, even after readiness. `deadlineAt = H + 90000`. With an unready Seeker at that deadline, loading uses `deadlineAt = H + 100000` and still withholds every body from Seekers. Search sets `searchStartedAt` to its actual start S and `deadlineAt = S + 120000`; only ready Seekers receive bodies. On replacement, the first snapshot keeps S and that deadline but removes the returning Seeker from `readyIds` and has `hiders: []`. Fresh readiness returns the current scene on the original clock. No private checkpoint, placement candidates or random draws appear on the wire.
+
+## Flip and spin (ticket 10)
+
+Use the action envelope with current matchId, unique id and strict empty data for hider.flip. Success toggles Facing at receipt time and publishes the authorized replacement View plus action.ack. Identical action retries replay the cached reply; changed payloads reject with ID_CONFLICT. Reject stale matches/generations, non-Hiders or caught/disconnected actors, non-play phases, pending Pose/switch transitions, a Search cooldown and mirrored outlines outside the picture (STALE_MATCH, FORBIDDEN, WRONG_PHASE, TRANSITION_PENDING, COOLDOWN, OUT_OF_BOUNDS). Rejections preserve Facing and cooldown.
+
+Visible Hiders add optional flipUntil (server timestamp or null; omitted means null). Hiding flips have no cooldown; Search accepts at flipUntil and sets it to receipt time + 500 ms. Accept at 94000, reject at 94499, accept at 94500. Only recipients already permitted to receive that Hider receive these fields.
+
+hider.update.data adds optional finite signed turn in degrees/second (-360 through 360; omitted means 0). It shares the movement/paint sequence, 50 ms batching, duplicate acknowledgment and gap recovery. Match advances the previous input before accepting new input, clamps speed to 360 degrees/s in Hiding or 90 in Search, and stops at the first picture-edge contact along the swept outline. Positive is clockwise. Keyboard and dial send the same input; release sends zero and discards unsent dial motion. A pending transition discards movement and turn but permits source-Pose paint. Completion, phase freeze, capture and disconnect stop turning and require fresh input.
+
+Example: {seq:2, poseRevision:0, move:[0,0], turn:90, strokes:[]} accepted at 94000 rotates a 358-degree Hider to 2.5 degrees at 94050. A new batch with turn:0 stops it. Published Views contain confirmed spinAngle, facing, z and flipUntil; reconnect uses the same fields with ordered original paint and pinned UV map. Reconnect discards old local input and restores the confirmed angle and original cooldown, e.g. 2.5 degrees / left / 94500 at 94100. Private checkpoints include turn input and historical signed rotation and never go to browsers.
+
+Dial batches may also include turnDegrees (0 through 180), an unsigned cap on the remaining requested turn in the direction of turn. The server consumes this budget at the phase speed, preventing a slow two-degree gesture from becoming an unlimited turn. Release/cancellation discards the local remainder and sends turn:0. Both fields share the same sequence and never authorize an angle teleport.
+
+Example flip exchange (illustrative public IDs):
+
+```json
+{"type":"hider.flip","id":"flip-1","matchId":"match-10","data":{}}
+{"type":"action.ack","replyTo":"flip-1","matchId":"match-10","revision":42,"serverAt":94000,"data":{}}
+{"type":"error","replyTo":"flip-2","matchId":"match-10","revision":42,"serverAt":94499,"data":{"code":"COOLDOWN","message":"COOLDOWN"}}
+```
+
+The associated authorized replacement View contains the new Facing and flipUntil: 94500. A reconnect at 94100 carries that same deadline and the confirmed spinAngle. Old socket generations cannot flip or restart rotation. A duplicate flip-1 replays its original acknowledgment without mirroring the Hider again. The rejected flip-2 does not change revision or deadline.

@@ -263,23 +263,24 @@ export class GameplayScene extends Phaser.Scene {
         )
         .filter((h) => h.slot === slot)
         .sort((a, b) => a.z - b.z)) {
-        const body = this.add
-          .image(
+        // Rotate in picture pixels before applying the picture-to-scene stretch.
+        // Legacy pictures need a different x/y display scale.
+        const placement = this.add
+          .container(
             offsetX + hider.x * 960 * scale,
             offsetY + hider.y * 540 * scale,
-            this.paintedBody(hider),
           )
-          .setOrigin(HIP.x / MASK_SIZE, HIP.y / MASK_SIZE)
           .setScale(
-            (bodyScale(picture.width, picture.height) * 960 * scale) /
-              2 /
-              picture.width,
-            (bodyScale(picture.width, picture.height) * 540 * scale) /
-              2 /
-              picture.height,
-          )
+            (960 * scale) / picture.width,
+            (540 * scale) / picture.height,
+          );
+        const body = this.add
+          .image(0, 0, this.paintedBody(hider))
+          .setOrigin(HIP.x / MASK_SIZE, HIP.y / MASK_SIZE)
+          .setScale(bodyScale(picture.width, picture.height) / 2)
           .setFlipX(hider.facing === 'left')
           .setAngle(hider.spinAngle);
+        placement.add(body);
         body.setData('playerId', hider.playerId);
         if (view.room.phase === 'reveal')
           this.add

@@ -119,7 +119,93 @@ export class GameplayPanel {
     zoom.innerHTML = icon(
       'M17 17l5 5M19 11a8 8 0 1 1-16 0 8 8 0 0 1 16 0M7 11h8M11 7v8',
     );
-    rail.append(brush, eraser, color, move, poseButton, zoom);
+    const flip = document.createElement('button');
+    flip.type = 'button';
+    flip.dataset.flip = '';
+    flip.setAttribute('aria-label', 'Flip horizontally');
+    flip.title = 'Flip (F)';
+    flip.innerHTML =
+      icon('M12 2v20M8 5 2 19h6zM16 5l6 14h-6z') +
+      '<span data-flip-countdown aria-hidden="true" hidden></span>';
+    flip.addEventListener('click', () => void client.flip());
+    const dial = document.createElement('button');
+    dial.type = 'button';
+    dial.className = 'rotation-dial';
+    dial.dataset.spin = '';
+    dial.setAttribute('aria-label', 'Spin');
+    dial.title = 'Drag to spin · Q / E';
+    dial.innerHTML = '<span aria-hidden="true">↑</span>';
+    pose.append(dial);
+    const readout = document.createElement('output');
+    readout.dataset.spinValue = '';
+    pose.append(readout);
+    const hint = document.createElement('small');
+    hint.textContent = 'Drag to spin · Q / E';
+    pose.append(hint);
+    let contact: number | null = null,
+      lastAngle = 0;
+    const angle = (e: PointerEvent) => {
+      const r = dial.getBoundingClientRect();
+      return (
+        (Math.atan2(
+          e.clientY - r.top - r.height / 2,
+          e.clientX - r.left - r.width / 2,
+        ) *
+          180) /
+        Math.PI
+      );
+    };
+    const stopSpin = () => {
+      if (contact === null) return;
+      const id = contact;
+      contact = null;
+      if (dial.hasPointerCapture(id)) dial.releasePointerCapture(id);
+      client.turn(0);
+    };
+    dial.addEventListener('pointerdown', (e) => {
+      if (contact !== null || e.button !== 0 || !client.canMove()) return;
+      e.preventDefault();
+      contact = e.pointerId;
+      lastAngle = angle(e);
+      dial.setPointerCapture(contact);
+    });
+    dial.addEventListener('pointermove', (e) => {
+      if (contact !== e.pointerId) return;
+      e.preventDefault();
+      if (!client.canMove()) {
+        stopSpin();
+        return;
+      }
+      const next = angle(e);
+      client.rotateBy(((next - lastAngle + 540) % 360) - 180);
+      lastAngle = next;
+    });
+    for (const name of ['pointerup', 'pointercancel', 'lostpointercapture'])
+      dial.addEventListener(name, (e) => {
+        if ((e as PointerEvent).pointerId === contact) stopSpin();
+      });
+    window.addEventListener('blur', stopSpin);
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) stopSpin();
+    });
+    dial.addEventListener('keydown', (e) => {
+      if (['ArrowLeft', 'ArrowRight'].includes(e.key)) {
+        e.preventDefault();
+        e.stopPropagation();
+        client.turn(e.key === 'ArrowRight' ? 360 : -360);
+      }
+    });
+    dial.addEventListener('keyup', (e) => {
+      if (['ArrowLeft', 'ArrowRight'].includes(e.key)) {
+        e.preventDefault();
+        client.turn(0);
+      }
+    });
+    dial.addEventListener('blur', () => client.turn(0));
+    client.subscribe(() => {
+      if (!client.canMove()) stopSpin();
+    });
+    rail.append(brush, eraser, color, move, poseButton, flip, zoom);
     for (const b of rail.querySelectorAll('button')) b.classList.add('tool');
     tools.append(rail, palette, pose);
     for (const [button, flyout] of [
@@ -251,6 +337,33 @@ export class GameplayPanel {
     const own = view.hiders.find((h) => h.playerId === view.room.selfId);
     const select = this.root.querySelector<HTMLSelectElement>('[data-pose]')!;
     if (own) select.value = own.pose;
+    const flip = this.root.querySelector<HTMLButtonElement>('[data-flip]')!;
+    const remaining = Math.max(
+      0,
+      (own?.flipUntil ?? 0) - this.client.serverNow(),
+    );
+    flip.disabled =
+      !this.client.canMove() || remaining > 0 || !!state?.controlPending;
+    flip.setAttribute(
+      'aria-label',
+      remaining > 0
+        ? 'Flip ready in ' + (remaining / 1000).toFixed(1) + 's'
+        : 'Flip horizontally',
+    );
+    const countdown = flip.querySelector<HTMLElement>('[data-flip-countdown]')!;
+    countdown.hidden = remaining <= 0;
+    countdown.textContent = (Math.ceil(remaining / 100) / 10).toFixed(1);
+    flip.querySelector('svg')!.style.opacity = remaining > 0 ? '0' : '1';
+    flip.title =
+      remaining > 0
+        ? 'Flip ready in ' + (remaining / 1000).toFixed(1) + 's'
+        : 'Flip (F)';
+    const dial = this.root.querySelector<HTMLButtonElement>('[data-spin]')!;
+    dial.disabled = !this.client.canMove();
+    dial.querySelector<HTMLElement>('span')!.style.transform =
+      'rotate(' + (own?.spinAngle ?? 0) + 'deg)';
+    this.root.querySelector<HTMLOutputElement>('[data-spin-value]')!.value =
+      Math.round(own?.spinAngle ?? 0) + '°';
     select.disabled =
       !this.client.canPaint() || !!own?.pendingPose || !!state?.controlPending;
     this.root.querySelector<HTMLElement>(

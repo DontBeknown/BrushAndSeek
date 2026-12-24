@@ -4,7 +4,7 @@ import { appendPaint, restorePaint } from './paint';
 import {
   POSES,
   POSE_MAP_VERSION,
-  spawnBounds,
+  rotatedBounds,
   hipsSeparated,
 } from '@brush-and-seek/geometry';
 import { placeHiders } from './hiding-placement';
@@ -387,11 +387,12 @@ export class Match {
       const selected = pictures.find((p) => p.slot === hider.slot);
       const picture = catalogue.find((p) => p.id === selected?.presetId);
       if (!picture) throw new Error('Invalid Hider picture');
-      const bounds = spawnBounds(
+      const bounds = rotatedBounds(
         hider.pose,
         hider.facing,
         picture.width,
         picture.height,
+        hider.spinAngle,
       );
       if (
         hider.x < bounds.minX ||
@@ -855,7 +856,10 @@ export class Match {
       ['hiding', 'search'].includes(this.state.phase) &&
       motion.inputs.some(
         (s) =>
-          s.input && (s.input.dragTarget || s.input.move.some((v) => v !== 0)),
+          s.input &&
+          (s.input.dragTarget ||
+            (s.input.turn && s.input.turnDegrees !== 0) ||
+            s.input.move.some((v) => v !== 0)),
       )
       ? motion.at + 50
       : Infinity;
@@ -878,6 +882,40 @@ export class Match {
   stopMovement(playerId?: string): void {
     for (const s of this.state.motion?.inputs ?? [])
       if (!playerId || s.playerId === playerId) s.input = null;
+  }
+  flip(actor: string, at: number): void {
+    this.advanceTo(at);
+    if (!['hiding', 'search'].includes(this.state.phase))
+      throw new RuleError('WRONG_PHASE');
+    const member = this.member(actor);
+    if (
+      !member.connected ||
+      member.role !== 'hider' ||
+      this.state.caughtIds.includes(actor)
+    )
+      throw new RuleError('FORBIDDEN');
+    const h = this.state.hiders.find((h) => h.playerId === actor)!;
+    if (h.pendingPose || h.pendingSwitch)
+      throw new RuleError('TRANSITION_PENDING');
+    if (this.state.phase === 'search' && at < (h.flipUntil ?? 0))
+      throw new RuleError('COOLDOWN');
+    const facing = h.facing === 'left' ? 'right' : 'left';
+    const p = this.picture(h.slot),
+      bounds = rotatedBounds(h.pose, facing, p.width, p.height, h.spinAngle);
+    if (
+      h.x < bounds.minX ||
+      h.x > bounds.maxX ||
+      h.y < bounds.minY ||
+      h.y > bounds.maxY
+    )
+      throw new RuleError('OUT_OF_BOUNDS');
+    this.state.motion ??= createMotion(at, this.state.hiders);
+    recordMotion(this.state.motion, this.state.hiders, at);
+    h.facing = facing;
+    h.flipUntil = this.state.phase === 'search' ? at + 500 : null;
+    h.z = Math.max(...this.state.hiders.map((h) => h.z)) + 1;
+    recordMotion(this.state.motion, this.state.hiders, at);
+    this.state.revision++;
   }
   changePose(
     actor: string,
@@ -1101,7 +1139,15 @@ function parseHiders(input: unknown): Hider[] {
       !integer(h.z) ||
       !POSES.includes(h.pose as Hider['pose']) ||
       (h.facing !== 'left' && h.facing !== 'right') ||
-      h.spinAngle !== 0 ||
+      typeof h.spinAngle !== 'number' ||
+      !Number.isFinite(h.spinAngle) ||
+      h.spinAngle < 0 ||
+      h.spinAngle >= 360 ||
+      !(
+        h.flipUntil === undefined ||
+        h.flipUntil === null ||
+        integer(h.flipUntil)
+      ) ||
       !Array.isArray(h.strokes) ||
       (h.poseRevision !== undefined && !integer(h.poseRevision)) ||
       h.pendingSwitch !== null
@@ -1115,7 +1161,8 @@ function parseHiders(input: unknown): Hider[] {
       z: h.z,
       pose: h.pose as Hider['pose'],
       facing: h.facing,
-      spinAngle: 0,
+      spinAngle: h.spinAngle,
+      flipUntil: h.flipUntil ?? null,
       strokes: restorePaint(h.strokes),
       poseRevision: Number(h.poseRevision ?? 0),
       pendingPose: restorePendingPose(h.pendingPose),

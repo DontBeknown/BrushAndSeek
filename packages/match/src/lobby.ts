@@ -528,6 +528,16 @@ export class Lobby {
     if (!this.currentMatch) throw new LobbyError('STALE_MATCH');
     if (this.currentMatch.ready(actor, at)) this.state.revision++;
   }
+  flip(actor: string, at: number): void {
+    this.advanceTo(at);
+    const match = this.requireMatch(),
+      revision = match.revision;
+    try {
+      match.flip(actor, at);
+    } finally {
+      if (match.revision !== revision) this.state.revision++;
+    }
+  }
   changePose(
     actor: string,
     pose: Pose,

@@ -1,4 +1,4 @@
-import { POSES, spawnBounds } from '@brush-and-seek/geometry';
+import { POSES, rotatedBounds } from '@brush-and-seek/geometry';
 import type { Pose } from '@brush-and-seek/geometry';
 import type { Hider } from './hiding-placement';
 import { RuleError } from './rule-error';
@@ -10,7 +10,13 @@ export function requirePoseFits(
   height: number,
 ): void {
   if (!POSES.includes(pose)) throw new RuleError('INVALID_INPUT');
-  const bounds = spawnBounds(pose, hider.facing, width, height);
+  const bounds = rotatedBounds(
+    pose,
+    hider.facing,
+    width,
+    height,
+    hider.spinAngle,
+  );
   if (
     hider.x < bounds.minX ||
     hider.x > bounds.maxX ||

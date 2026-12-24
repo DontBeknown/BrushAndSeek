@@ -773,3 +773,33 @@ it('03: sends revision-scoped intentions and preserves Match data through roster
   await expect(confirming).resolves.toBe(false);
   client.disconnect();
 });
+
+it('10: combines turn and movement in one stream and flushes a final stop then silence', async () => {
+  vi.useFakeTimers();
+  const transport = new TestTransport(),
+    client = new GameClient(transport, async () => ({}) as HTMLImageElement);
+  client.resume('TESTROOM');
+  const event = hidingSnapshot();
+  event.data.assignments = [{ playerId: 'p1', role: 'hider' }];
+  transport.deliver(0, event);
+  client.move([1, 0]);
+  client.turn(360);
+  await vi.advanceTimersByTimeAsync(50);
+  expect(
+    transport.actions.filter((a) => a.type === 'hider.update'),
+  ).toMatchObject([{ data: { seq: 1, move: [1, 0], turn: 360 } }]);
+  client.move([0, 0]);
+  client.turn(0);
+  await vi.advanceTimersByTimeAsync(50);
+  expect(
+    transport.actions.filter((a) => a.type === 'hider.update').at(-1),
+  ).toMatchObject({ data: { seq: 2, move: [0, 0], turn: 0 } });
+  const count = transport.actions.filter(
+    (a) => a.type === 'hider.update',
+  ).length;
+  await vi.advanceTimersByTimeAsync(500);
+  expect(
+    transport.actions.filter((a) => a.type === 'hider.update'),
+  ).toHaveLength(count);
+  client.disconnect();
+});

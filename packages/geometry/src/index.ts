@@ -155,3 +155,11 @@ export {
   PAINT_PADDING,
   STANDING_WIDTH,
 } from './paint';
+
+export {
+  rotatedBounds,
+  sweptBounds,
+  turnWithinPicture,
+  wrapAngle,
+  angleDelta,
+} from './transforms';

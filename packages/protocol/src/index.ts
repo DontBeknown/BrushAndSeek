@@ -146,6 +146,7 @@ export const hiderSchema = z.object({
   pose: z.enum(['standing', 'crouching', 'lying', 'arms-raised', 'sitting']),
   facing: z.enum(['left', 'right']),
   spinAngle: z.number().min(0).lt(360),
+  flipUntil: timestampSchema.nullable().optional(),
   strokes: z.array(confirmedPaintSchema),
   pendingSwitch: z.null(),
   poseRevision: z.number().int().nonnegative().optional(),
@@ -218,6 +219,11 @@ const actionFields = {
 export const lobbyActionSchema = z.discriminatedUnion('type', [
   z.strictObject({
     ...actionFields,
+    type: z.literal('hider.flip'),
+    matchId: idSchema,
+  }),
+  z.strictObject({
+    ...actionFields,
     type: z.literal('hider.pose'),
     matchId: idSchema,
     data: z.strictObject({
@@ -231,6 +237,8 @@ export const lobbyActionSchema = z.discriminatedUnion('type', [
     matchId: idSchema,
     data: z.strictObject({
       seq: z.number().int().positive(),
+      turn: z.number().min(-360).max(360).optional(),
+      turnDegrees: z.number().min(0).max(180).optional(),
       poseRevision: z.number().int().nonnegative().optional(),
       move: z.tuple([z.number().min(-1).max(1), z.number().min(-1).max(1)]),
       dragTarget: z
