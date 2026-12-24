@@ -102,54 +102,48 @@ for (const touch of [false, true])
         page = await context.newPage();
       await page.addInitScript(() => {
         const trace: number[] = [];
+        (
+          window as unknown as {
+            soundPans: number[];
+            soundStops: number;
+            cueDuration: number;
+          }
+        ).soundPans = trace;
         (window as unknown as { soundStops: number }).soundStops = 0;
-        (window as unknown as { soundPans: number[] }).soundPans = trace;
-        class FakeAudioContext {
-          state = 'running';
-          currentTime = 1;
-          destination = {};
-          latest = { pan: { value: 0 } };
-          async resume() {}
-          async decodeAudioData() {
-            return {};
-          }
-          createBufferSource() {
-            return {
-              buffer: null,
-              onended: null,
-              connect: (node: unknown) => node,
-              start: () => trace.push(this.latest.pan.value),
-              stop: () => {
-                (window as unknown as { soundStops: number }).soundStops++;
-              },
-              disconnect: () => {},
-            };
-          }
-          createGain() {
-            return {
-              gain: { value: 0 },
-              channelCount: 1,
-              channelCountMode: 'explicit',
-              connect: (node: unknown) => node,
-              disconnect: () => {},
-            };
-          }
-          createStereoPanner() {
-            const node = {
-              pan: { value: 0 },
-              connect: (to: unknown) => to,
-              disconnect: () => {},
-            };
-            this.latest = node;
-            return node;
-          }
-        }
-        window.AudioContext =
-          FakeAudioContext as unknown as typeof AudioContext;
+        let panner: StereoPannerNode | null = null;
+        const createPanner = AudioContext.prototype.createStereoPanner;
+        AudioContext.prototype.createStereoPanner = function () {
+          panner = createPanner.call(this);
+          return panner;
+        };
+        const decode = AudioContext.prototype.decodeAudioData;
+        AudioContext.prototype.decodeAudioData = function (data: ArrayBuffer) {
+          return decode.call(this, data).then((buffer) => {
+            (window as unknown as { cueDuration: number }).cueDuration =
+              buffer.duration;
+            return buffer;
+          });
+        };
+        const createSource = AudioContext.prototype.createBufferSource;
+        AudioContext.prototype.createBufferSource = function () {
+          const source = createSource.call(this),
+            start = source.start.bind(source),
+            stop = source.stop.bind(source);
+          source.start = (
+            ...args: Parameters<AudioBufferSourceNode['start']>
+          ) => {
+            trace.push(panner?.pan.value ?? NaN);
+            start(...args);
+          };
+          source.stop = (
+            ...args: Parameters<AudioBufferSourceNode['stop']>
+          ) => {
+            (window as unknown as { soundStops: number }).soundStops++;
+            stop(...args);
+          };
+          return source;
+        };
       });
-      await page.route('**/audio/hider-cue.wav', (r) =>
-        r.fulfill({ status: 200, body: 'test decoder fixture' }),
-      );
       let at = Date.now();
       const view = searchView(6);
       view.searchStartedAt = at - 60000;
@@ -219,6 +213,11 @@ for (const touch of [false, true])
         await expect(
           page.getByRole('button', { name: 'Mute sound', exact: true }),
         ).toBeVisible();
+        expect(
+          await page.evaluate(
+            () => (window as unknown as { cueDuration: number }).cueDuration,
+          ),
+        ).toBeGreaterThan(0);
         const box = (await canvas.boundingBox())!;
         if (touch)
           await test.step('Touch picture at 20%', () =>

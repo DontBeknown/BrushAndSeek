@@ -10,7 +10,7 @@ export function cuePan(
     Math.min(1, (2 * (sourceScreenX - reference)) / Math.max(1, screenWidth)),
   );
 }
-/** Plays only decoded Sound material. Unlocking never queues or replays a cue. */
+/** Plays the bundled cue. Unlocking never queues or replays a cue. */
 export class CueAudio {
   private context: AudioContext | null = null;
   private buffer: AudioBuffer | null = null;
