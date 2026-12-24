@@ -2253,3 +2253,13 @@ body.entry-screen a.round {
   place-items: center;
   text-decoration: none;
 }
+
+.app-header [data-sound] {
+  margin-left: auto;
+}
+.app-header [data-menu] {
+  margin-left: 8px;
+}
+.app-header [data-sound][aria-pressed='false'] {
+  opacity: 0.65;
+}

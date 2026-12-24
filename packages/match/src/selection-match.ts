@@ -51,7 +51,15 @@ export type MatchPhase =
   | 'reveal'
   | 'complete'
   | 'abandoned';
+export type SoundCue = {
+  playerId: string;
+  matchId: string;
+  at: number;
+  slot: number;
+  sources: Array<{ x: number }>;
+};
 export type MatchCheckpoint = {
+  cueIndex?: number;
   version: 4;
   motion?: Motion | undefined;
   caughtIds: string[];
@@ -84,6 +92,40 @@ const integer = (value: unknown): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 
 export class Match {
+  private readonly soundCues: SoundCue[] = [];
+  takeSoundCues(): SoundCue[] {
+    return this.soundCues.splice(0);
+  }
+  private cueDeadline(): number {
+    return this.state.phase === 'search' && (this.state.cueIndex ?? 0) < 2
+      ? this.state.searchStartedAt! + [60000, 90000][this.state.cueIndex ?? 0]!
+      : Infinity;
+  }
+  private sampleSoundCues(at: number): void {
+    this.state.cueIndex = (this.state.cueIndex ?? 0) + 1;
+    this.state.revision++;
+    for (const seeker of this.state.players.filter(
+      (p) =>
+        p.role === 'seeker' &&
+        p.connected &&
+        this.state.readyIds.includes(p.playerId),
+    )) {
+      const slot = this.seeker(seeker.playerId).viewedSlot;
+      const sources = this.state.hiders
+        .filter(
+          (h) => h.slot === slot && !this.state.caughtIds.includes(h.playerId),
+        )
+        .map((h) => ({ x: h.x }));
+      if (sources.length)
+        this.soundCues.push({
+          playerId: seeker.playerId,
+          matchId: this.state.matchId,
+          at,
+          slot,
+          sources,
+        });
+    }
+  }
   private constructor(
     private readonly state: MatchCheckpoint,
     private readonly random: () => number,
@@ -112,6 +154,7 @@ export class Match {
     return new Match(
       {
         version: 4,
+        cueIndex: 0,
         caughtIds: [],
         seekerStates: assignments
           .filter((p) => p.role === 'seeker')
@@ -318,6 +361,11 @@ export class Match {
           input.deadlineAt !== endedAt + 10_000))
     )
       throw new Error('Invalid outcome checkpoint');
+    if (
+      input.cueIndex !== undefined &&
+      (!integer(input.cueIndex) || input.cueIndex > 2)
+    )
+      throw new Error('Invalid cue cursor');
     const caughtIds = input.caughtIds ?? [];
     if (
       hiders.some(
@@ -436,6 +484,7 @@ export class Match {
           input.version === 4 ? restoreMotion(input.motion, hiders) : undefined,
         readyIds: [...readyIds] as string[],
         searchStartedAt,
+        cueIndex: Number(input.cueIndex ?? 0),
         uvMapVersion: POSE_MAP_VERSION,
         matchId: input.matchId,
         revision: input.revision,
@@ -565,6 +614,7 @@ export class Match {
       if (this.state.phase === 'search' && dueAt < this.state.deadlineAt) {
         this.completePoses(dueAt);
         this.completeSwitches(dueAt);
+        if (this.cueDeadline() === dueAt) this.sampleSoundCues(dueAt);
       }
       if (dueAt < this.state.deadlineAt && this.state.pickerUntil === null)
         continue;
@@ -669,6 +719,7 @@ export class Match {
       ? Math.min(
           this.state.deadlineAt,
           this.movementDeadline(),
+          this.cueDeadline(),
           ...this.state.hiders.flatMap((h) =>
             [h.pendingPose?.completesAt, h.pendingSwitch?.completesAt].filter(
               (at): at is number => at !== undefined,

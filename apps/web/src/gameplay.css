@@ -561,3 +561,20 @@ body.game-screen [data-slot].switching::after {
   background: #aed9c7;
   pointer-events: none;
 }
+
+@media (max-width: 640px) {
+  body.game-screen [data-testid='gameplay-status'] {
+    left: 64px;
+    right: 120px;
+    top: 14px;
+    transform: none;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 3px;
+    font-size: 20px;
+    white-space: normal;
+  }
+  body.game-screen [data-testid='gameplay-status'] time {
+    font-size: 18px;
+  }
+}

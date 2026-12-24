@@ -57,13 +57,17 @@ const expiryOf = (seat: StoredSeat) =>
 
 export class RoomObject extends DurableObject<Env> {
   private readonly store: RoomStore;
+  private recovering = true;
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     this.store = new RoomStore(ctx.storage, serverRandom, PRESETS);
     // Hibernating sockets survive. Missing sockets are a disconnect, never a new session lifetime.
     void ctx.blockConcurrencyWhile(async () => {
       const lobby = this.store.load();
-      if (!lobby) return;
+      if (!lobby) {
+        this.recovering = false;
+        return;
+      }
       const ids = this.activeConnections().map(
         ({ connection }) => connection.playerId,
       );
@@ -72,6 +76,7 @@ export class RoomObject extends DurableObject<Env> {
           lobby.disconnect(player.playerId, Date.now());
       this.store.commit(lobby, this.store.seats());
       await this.settle(lobby, Date.now());
+      this.recovering = false;
     });
   }
 
@@ -395,6 +400,22 @@ export class RoomObject extends DurableObject<Env> {
   ): void {
     this.send(socket, lobby, 'error', { code, message }, Date.now(), replyTo);
   }
+  private publishSoundCues(lobby: Lobby): void {
+    const cues = lobby.takeSoundCues();
+    if (this.recovering) return;
+    for (const cue of cues) {
+      if (Date.now() - cue.at > 1000) continue;
+      for (const { socket, connection } of this.activeConnections())
+        if (connection.playerId === cue.playerId)
+          this.send(
+            socket,
+            lobby,
+            'sound.cue',
+            { slot: cue.slot, sources: cue.sources },
+            cue.at,
+          );
+    }
+  }
   private publish(
     lobby: Lobby,
     mode:
@@ -407,6 +428,7 @@ export class RoomObject extends DurableObject<Env> {
     abandonmentReason:
       'NO_CONNECTED_SEEKER' | 'NO_READY_SEEKER' = 'NO_CONNECTED_SEEKER',
   ): void {
+    this.publishSoundCues(lobby);
     if (lobby.checkpoint().closed) return;
     for (const { socket, connection } of this.activeConnections()) {
       try {
@@ -984,6 +1006,7 @@ export class RoomObject extends DurableObject<Env> {
     for (const s of expired)
       for (const ws of this.ctx.getWebSockets(s.player_id))
         ws.close(4001, 'Guest session expired');
+    this.publishSoundCues(lobby);
     if (guessResult?.caughtId) {
       const target = lobby
         .checkpoint()

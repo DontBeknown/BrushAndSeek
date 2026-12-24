@@ -599,6 +599,9 @@ export class Lobby {
         (player.matchesAsSeeker ?? 0) + (assignment.role === 'seeker' ? 1 : 0);
     }
   }
+  takeSoundCues() {
+    return this.currentMatch?.takeSoundCues() ?? [];
+  }
   matchViewFor(playerId: string) {
     const room = this.viewFor(playerId);
     const match = this.currentMatch?.viewFor(playerId);

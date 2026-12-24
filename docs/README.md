@@ -60,4 +60,6 @@ The [implementation plan](development/implementation.md) owns the roadmap. These
 11. [11 Picture switches under pursuit](implementation/11-picture-switches.md)
 12. [Mockup UI parity: UI01–UI07](implementation/mockup-ui.md)
 
+In progress: [12 Directional Sound Cues](implementation/12-directional-sound-cues.md), awaiting its local audio asset and final verification.
+
 The original UI prototypes have their own [guide](../mockup/README.md). Keep specifications in the topic folders above, accepted decision changes in `adr/`, and ticket evidence in `implementation/`. Use lowercase kebab-case filenames and update relative links whenever a document moves. Keep the root README focused on setup and current behavior.

@@ -1,4 +1,6 @@
 import { PaintTexture, posePixels } from '@brush-and-seek/geometry';
+import { cuePan } from './sound-cues';
+import type { CueAudio } from './sound-cues';
 import { PaintPanel } from './paint-panel';
 import Phaser from 'phaser';
 import { PRESETS } from '@brush-and-seek/protocol';
@@ -28,10 +30,34 @@ export class GameplayScene extends Phaser.Scene {
   constructor(
     private readonly client: GameClient,
     private readonly tools?: HTMLElement,
+    private readonly cueAudio?: CueAudio,
   ) {
     super('gameplay');
   }
   create(): void {
+    let inputMode: 'mouse' | 'touch' = matchMedia('(pointer:coarse)').matches
+        ? 'touch'
+        : 'mouse',
+      cursorX: number | null = null;
+    const track = (e: PointerEvent) => {
+      inputMode = e.pointerType === 'mouse' ? 'mouse' : 'touch';
+      if (inputMode === 'mouse') cursorX = e.clientX;
+    };
+    window.addEventListener('pointermove', track);
+    window.addEventListener('pointerdown', track);
+    const removeCues = this.client.onSoundCue((cue) => {
+      const rect = this.game.canvas.getBoundingClientRect();
+      this.cueAudio?.play(
+        cue.sources.map((s) =>
+          cuePan(
+            rect.left + s.x * rect.width,
+            innerWidth,
+            inputMode,
+            cursorX ?? innerWidth / 2,
+          ),
+        ),
+      );
+    });
     const point = (e: PointerEvent) => {
       const rect = this.game.canvas.getBoundingClientRect();
       const world = this.cameras.main.getWorldPoint(
@@ -77,11 +103,20 @@ export class GameplayScene extends Phaser.Scene {
       },
     );
     this.unsubscribe = this.client.subscribe((state) => {
+      if (
+        state.connection !== 'connected' ||
+        this.state?.room?.matchId !== state.room?.matchId
+      )
+        this.cueAudio?.cancel();
       this.state = state;
       this.dirty = true;
     });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.unsubscribe?.();
+      removeCues();
+      window.removeEventListener('pointermove', track);
+      window.removeEventListener('pointerdown', track);
+      this.cueAudio?.cancel();
       removeControls();
       this.paintPanel?.destroy();
       this.clearPictures();
@@ -381,8 +416,9 @@ export function createGameplay(
   parent: HTMLElement,
   client: GameClient,
   tools?: HTMLElement,
+  cueAudio?: CueAudio,
 ): GameplayScene {
-  const scene = new GameplayScene(client, tools);
+  const scene = new GameplayScene(client, tools, cueAudio);
   const game = new Phaser.Game({
     type: Phaser.AUTO,
     parent,

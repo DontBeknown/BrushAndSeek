@@ -66,7 +66,20 @@ const decodeBackground: BackgroundDecoder = async (url) => {
   await image.decode();
   return image;
 };
+export type LiveSoundCue = {
+  slot: number;
+  sources: Array<{ x: number }>;
+  at: number;
+};
 export class GameClient {
+  private cueBaselineAt = Infinity;
+  private readonly heardCues = new Set<number>();
+  private readonly cueListeners = new Set<(cue: LiveSoundCue) => void>();
+  onSoundCue(listener: (cue: LiveSoundCue) => void): () => void {
+    this.cueListeners.add(listener);
+    return () => this.cueListeners.delete(listener);
+  }
+
   private pendingPaint: Array<{
     seq: number | null;
     fragment: ConfirmedPaint;
@@ -665,6 +678,30 @@ export class GameClient {
         if (!parsed.success) return;
         const event = parsed.data;
         switch (event.type) {
+          case 'sound.cue': {
+            const { room, view, connection } = this.store.current,
+              started = view?.searchStartedAt;
+            if (
+              connection !== 'connected' ||
+              room?.matchId !== event.matchId ||
+              room.phase !== 'search' ||
+              !view?.readyIds.includes(room.selfId) ||
+              !view.assignments.some(
+                (p) => p.playerId === room.selfId && p.role === 'seeker',
+              ) ||
+              started === null ||
+              started === undefined ||
+              ![60000, 90000].includes(event.serverAt - started) ||
+              event.serverAt < this.cueBaselineAt ||
+              this.serverNow() - event.serverAt > 1000 ||
+              this.heardCues.has(event.serverAt)
+            )
+              break;
+            this.heardCues.add(event.serverAt);
+            for (const listener of this.cueListeners)
+              listener({ ...event.data, at: event.serverAt });
+            break;
+          }
           case 'state.snapshot':
           case 'match.started':
           case 'match.ended':
@@ -674,6 +711,8 @@ export class GameClient {
               event.revision < this.revision
             )
               return;
+            if (this.store.current.connection !== 'connected')
+              this.cueBaselineAt = event.serverAt;
             const oldOwn = this.store.current.view?.hiders.find(
               (h) => h.playerId === event.data.room.selfId,
             );
@@ -698,6 +737,7 @@ export class GameClient {
             }
             this.revision = event.revision;
             if (this.installedMatchId !== event.matchId) {
+              this.heardCues.clear();
               this.renderSamples = [];
               this.clearMovement();
               this.nextSeq = event.data.self.nextSeq ?? 1;

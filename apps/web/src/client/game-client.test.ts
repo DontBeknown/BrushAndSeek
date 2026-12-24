@@ -884,3 +884,37 @@ it('11: requests a switch, paints the source during transit and discards stale i
   ).toHaveLength(count);
   client.disconnect();
 });
+
+it('12: delivers only fresh live cues once, without replaying on reconnect or filtering a prior authoritative view', () => {
+  vi.useFakeTimers();
+  const t = new TestTransport(),
+    c = new GameClient(t, async () => decodedImage());
+  c.resume('TESTROOM');
+  const frame = hidingSnapshot();
+  const view = {
+    ...frame.data,
+    room: { ...frame.data.room, phase: 'search' },
+    searchStartedAt: 1000,
+    deadlineAt: 121000,
+    readyIds: ['p1'],
+    self: { nextSeq: null, viewedSlot: 2, cooldownUntil: null },
+  };
+  t.deliver(0, { ...frame, serverAt: 61000, data: view });
+  const heard: unknown[] = [];
+  c.onSoundCue((cue) => heard.push(cue));
+  const cue = {
+    type: 'sound.cue',
+    matchId: 'm1',
+    revision: 2,
+    serverAt: 61000,
+    data: { slot: 1, sources: [{ x: 0.4 }] },
+  };
+  t.deliver(0, cue);
+  t.deliver(0, cue);
+  expect(heard).toHaveLength(1);
+  t.deliver(0, { ...cue, matchId: 'old' });
+  expect(heard).toHaveLength(1);
+  c.disconnect();
+  t.deliver(0, { ...cue, serverAt: 91000 });
+  expect(heard).toHaveLength(1);
+});

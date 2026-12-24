@@ -338,6 +338,18 @@ const eventFields = {
 export const serverEventSchema = z.discriminatedUnion('type', [
   z.object({
     ...eventFields,
+    type: z.literal('sound.cue'),
+    matchId: idSchema,
+    data: z.strictObject({
+      slot: slotSchema,
+      sources: z
+        .array(z.strictObject({ x: z.number().min(0).max(1) }))
+        .min(1)
+        .max(4),
+    }),
+  }),
+  z.object({
+    ...eventFields,
     type: z.literal('guess.result'),
     data: z.object({
       outcome: z.enum(['find', 'miss']),

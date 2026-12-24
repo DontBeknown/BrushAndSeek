@@ -1,3 +1,4 @@
+import { CueAudio } from '../gameplay/sound-cues';
 import { POSES } from '@brush-and-seek/geometry';
 import type { Pose } from '@brush-and-seek/geometry';
 const POSE_LABELS: Record<Pose, string> = {
@@ -249,7 +250,10 @@ export class GameplayPanel {
         const pose = (event.target as HTMLSelectElement).value;
         if (POSES.includes(pose as Pose)) void client.changePose(pose as Pose);
       });
-    const scene = createGameplay(canvas, client, tools);
+    const soundButton =
+      document.querySelector<HTMLButtonElement>('[data-sound]')!;
+    const cueAudio = new CueAudio(soundButton);
+    const scene = createGameplay(canvas, client, tools, cueAudio);
     zoom.addEventListener('click', () => scene.toggleZoom());
     window.addEventListener('keydown', (e) => {
       if (
