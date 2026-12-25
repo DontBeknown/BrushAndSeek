@@ -169,7 +169,7 @@ export const viewSchema = z.object({
   deadlineAt: timestampSchema.nullable(),
   searchStartedAt: timestampSchema.nullable(),
   uvMapVersion: z.literal('v1').nullable().default(null),
-  graceUntil: z.null(),
+  graceUntil: timestampSchema.nullable(),
   readyIds: z.array(idSchema).max(2),
   caughtIds: z.array(idSchema).max(4),
   hiders: z.array(hiderSchema).max(4),

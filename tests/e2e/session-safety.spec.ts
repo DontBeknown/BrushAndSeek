@@ -132,3 +132,128 @@ test('02 / I02: warning preserves focus, sends one confirmation and disables it 
     'Waiting for the server',
   );
 });
+
+for (const width of [1366, 375]) {
+  test(
+    '13: picker and locked-selection return countdowns at ' + width + 'px',
+    async ({ page }) => {
+      await page.setViewportSize({ width, height: width === 375 ? 812 : 768 });
+      await page.clock.install();
+      const { searchView } = await import('./helpers/ui-view');
+      const view = searchView(6),
+        at = Date.now();
+      view.room.selfId = 'p3';
+      view.room.phase = 'selection';
+      view.deadlineAt = at + 20000;
+      view.graceUntil = at + 30000;
+      view.searchStartedAt = null;
+      view.readyIds = [];
+      view.hiders = [];
+      view.pictures = [];
+      view.self = { nextSeq: 1, viewedSlot: null, cooldownUntil: null };
+      let emit: () => void = () => {};
+      let revision = 0;
+      await page.routeWebSocket('**/socket', (socket) => {
+        emit = () =>
+          socket.send(
+            JSON.stringify({
+              type: 'state.snapshot',
+              matchId: 'visual',
+              revision: ++revision,
+              serverAt: at,
+              data: view,
+            }),
+          );
+        emit();
+      });
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.goto('/?room=TESTROOM');
+      await expect(page.locator('#selection-timer')).toContainText(
+        'Picker return: 30s remaining',
+      );
+      await expect(
+        page.getByRole('button', { name: 'Confirm pictures' }),
+      ).toBeHidden();
+      view.room.phase = 'selection_wait';
+      view.deadlineAt = at + 30000;
+      emit();
+      await expect(
+        page.getByRole('heading', { name: 'Waiting for a Seeker' }),
+      ).toBeVisible();
+      await page.clock.fastForward(1000);
+      await expect(page.locator('#selection-timer')).toContainText(
+        'Seeker return: 29s remaining',
+      );
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBe(true);
+      await page.screenshot({
+        fullPage: true,
+        path: 'test-results/ticket-13/wait-' + width + '.png',
+      });
+      view.room.phase = 'lobby';
+      view.room.matchId = null;
+      view.pickerId = null;
+      view.deadlineAt = null;
+      view.graceUntil = null;
+      view.assignments = [];
+      emit();
+      await expect(
+        page.getByRole('heading', { name: 'Your Lobby' }),
+      ).toBeVisible();
+      await expect(page.locator('#selection-timer')).toBeHidden();
+    },
+  );
+
+  test(
+    '13: caught Hider reconnect at ' + width + 'px never restores controls',
+    async ({ page }) => {
+      await page.setViewportSize({ width, height: width === 375 ? 812 : 768 });
+      const { searchView } = await import('./helpers/ui-view');
+      const view = searchView(6);
+      view.room.selfId = 'p3';
+      view.self = { nextSeq: 3, viewedSlot: null, cooldownUntil: null };
+      let close: () => void = () => {},
+        connections = 0;
+      const gameplay: string[] = [];
+      await page.routeWebSocket('**/socket', (socket) => {
+        if (++connections > 1) {
+          view.caughtIds = ['p3'];
+          view.hiders = view.hiders.filter((h) => h.playerId !== 'p3');
+        }
+        socket.onMessage((message) => {
+          const action = JSON.parse(String(message)) as { type: string };
+          if (action.type.startsWith('hider.')) gameplay.push(action.type);
+        });
+        close = () => socket.close({ code: 1012, reason: 'Reconnect fixture' });
+        socket.send(
+          JSON.stringify({
+            type: 'state.snapshot',
+            matchId: 'visual',
+            revision: connections,
+            serverAt: Date.now(),
+            data: view,
+          }),
+        );
+      });
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.goto('/?room=TESTROOM');
+      await expect(page.getByTestId('gameplay-canvas')).toBeVisible();
+      close();
+      await expect(
+        page.getByRole('heading', { name: 'You were found', exact: true }),
+      ).toBeVisible();
+      await expect(page.getByTestId('gameplay-canvas')).toBeHidden();
+      await page.keyboard.press('w');
+      await page.keyboard.press('f');
+      await page.keyboard.press('e');
+      expect(gameplay).toEqual([]);
+      await page.screenshot({
+        fullPage: true,
+        path: 'test-results/ticket-13/caught-return-' + width + '.png',
+      });
+    },
+  );
+}

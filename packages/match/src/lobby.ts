@@ -614,7 +614,7 @@ export class Lobby {
       deadlineAt: match?.deadlineAt ?? null,
       searchStartedAt: match?.searchStartedAt ?? null,
       uvMapVersion: match?.uvMapVersion ?? null,
-      graceUntil: null,
+      graceUntil: match?.graceUntil ?? null,
       readyIds: match?.readyIds ?? [],
       caughtIds: match?.caughtIds ?? [],
       hiders: match?.hiders ?? [],

@@ -2,12 +2,203 @@ import {
   SELF,
   runDurableObjectAlarm,
   evictDurableObject,
+  runInDurableObject,
 } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { afterEach, expect, it, vi } from 'vitest';
 import { PRESETS, seatSchema, viewSchema } from '@brush-and-seek/protocol';
 import type { LobbyAction } from '@brush-and-seek/protocol';
 import { origin, createGuest, joinGuest, connect } from './guests';
+import { RoomStore } from '../src/storage/room-store';
+
+it.each([92000, 180000])(
+  '13/I04: two Seekers losing readiness at %i resolve grace once and keep Search settlement priority',
+  async (lossAt) => {
+    vi.spyOn(Date, 'now').mockReturnValue(at);
+    const f = await fixture(6),
+      hider = f.connections[f.hider]!;
+    for (const i of f.seekers)
+      await command(f.connections[i]!, {
+        type: 'pictures.ready',
+        id: 'both-ready-13',
+        matchId: f.matchId,
+        data: {},
+      });
+    vi.spyOn(Date, 'now').mockReturnValue(at + 90000);
+    await runDurableObjectAlarm(f.stub);
+    vi.spyOn(Date, 'now').mockReturnValue(at + lossAt);
+    await closeAndObserve(
+      f.connections[f.seekers[0]!]!,
+      hider,
+      f.guests[f.seekers[0]!]!.seat.playerId,
+    );
+    expect((await sync(hider)).graceUntil).toBeNull();
+    await closeAndObserve(
+      f.connections[f.seekers[1]!]!,
+      hider,
+      f.guests[f.seekers[1]!]!.seat.playerId,
+    );
+    const expiry = at + lossAt + 30000;
+    expect((await sync(hider)).graceUntil).toBe(expiry);
+    vi.spyOn(Date, 'now').mockReturnValue(expiry);
+    await runDurableObjectAlarm(f.stub);
+    expect((await sync(hider)).room.phase).toBe(
+      lossAt === 180000 ? 'settling' : 'reveal',
+    );
+    if (lossAt === 180000) {
+      vi.spyOn(Date, 'now').mockReturnValue(expiry + 150);
+      await runDurableObjectAlarm(f.stub);
+      expect((await sync(hider)).room.phase).toBe('settling');
+      vi.spyOn(Date, 'now').mockReturnValue(expiry + 151);
+      await runDurableObjectAlarm(f.stub);
+    }
+    await runDurableObjectAlarm(f.stub);
+    expect((await sync(hider)).winner).toBe('hiders');
+    await runInDurableObject(f.stub, (_instance, state) => {
+      const lobby = new RoomStore(state.storage, () => 0.5, PRESETS).load()!;
+      expect(
+        lobby.checkpoint().players.every((p) => p.completedMatches === 1),
+      ).toBe(true);
+      expect(
+        state.storage.sql.exec('SELECT * FROM match_results').toArray(),
+      ).toHaveLength(1);
+      expect(lobby.checkpoint().match?.endedAt).toBe(
+        expiry + (lossAt === 180000 ? 150 : 0),
+      );
+    });
+  },
+);
+
+async function closeAndObserve(
+  connection: Awaited<ReturnType<typeof connect>>,
+  observer: Awaited<ReturnType<typeof connect>>,
+  playerId: string,
+) {
+  connection.socket.close(1000);
+  await expect
+    .poll(
+      async () =>
+        (await sync(observer)).room.players.find((p) => p.playerId === playerId)
+          ?.connected,
+    )
+    .toBe(false);
+}
+
+it.each([-1, 0, 1])(
+  '13/I04: ready return at Search grace offset %i preserves the original clock or receives Reveal',
+  async (offset) => {
+    vi.spyOn(Date, 'now').mockReturnValue(at);
+    const f = await fixture(),
+      seekerIndex = f.seekers[0]!,
+      hider = f.connections[f.hider]!;
+    await command(f.connections[seekerIndex]!, {
+      type: 'pictures.ready',
+      id: 'ready-before',
+      matchId: f.matchId,
+      data: {},
+    });
+    vi.spyOn(Date, 'now').mockReturnValue(at + 90000);
+    await runDurableObjectAlarm(f.stub);
+    vi.spyOn(Date, 'now').mockReturnValue(at + 91000);
+    await closeAndObserve(
+      f.connections[seekerIndex]!,
+      hider,
+      f.guests[seekerIndex]!.seat.playerId,
+    );
+    expect((await sync(hider)).graceUntil).toBe(at + 121000);
+    vi.spyOn(Date, 'now').mockReturnValue(at + 121000 + offset);
+    const returned = await connect(f.guests[seekerIndex]!);
+    const beforeReady = await sync(returned);
+    expect(beforeReady.deadlineAt).toBe(at + (offset < 0 ? 210000 : 131000));
+    if (offset < 0) {
+      expect(beforeReady.hiders).toEqual([]);
+      await command(returned, {
+        type: 'pictures.ready',
+        id: 'ready-before',
+        matchId: f.matchId,
+        data: {},
+      });
+      expect((await sync(returned)).graceUntil).toBe(at + 121000);
+      expect((await sync(returned)).hiders).toEqual([]);
+    }
+    await command(
+      returned,
+      {
+        type: 'pictures.ready',
+        id: 'ready-return',
+        matchId: f.matchId,
+        data: {},
+      },
+      offset < 0 ? 'action.ack' : 'error',
+    );
+    const after = await sync(returned);
+    expect(after.room.phase).toBe(offset < 0 ? 'search' : 'reveal');
+    expect(after.graceUntil).toBeNull();
+    expect(after.hiders).toHaveLength(1);
+    expect(after.winner).toBe(offset < 0 ? null : 'hiders');
+  },
+);
+
+it('13/I04: an offline Hider stays catchable and returns without gameplay authority', async () => {
+  vi.spyOn(Date, 'now').mockReturnValue(at);
+  const f = await fixture(6),
+    seeker = f.connections[f.seekers[0]!]!;
+  for (const index of f.seekers)
+    await command(f.connections[index]!, {
+      type: 'pictures.ready',
+      id: 'ready-offline',
+      matchId: f.matchId,
+      data: {},
+    });
+  vi.spyOn(Date, 'now').mockReturnValue(at + 90000);
+  await runDurableObjectAlarm(f.stub);
+  const id = f.guests[f.hider]!.seat.playerId,
+    target = (await sync(seeker)).hiders.find((h) => h.playerId === id)!;
+  await closeAndObserve(f.connections[f.hider]!, seeker, id);
+  expect((await sync(seeker)).hiders.find((h) => h.playerId === id)).toEqual(
+    target,
+  );
+  await command(seeker, {
+    type: 'seeker.view',
+    id: 'offline-view',
+    matchId: f.matchId,
+    data: { slot: target.slot },
+  });
+  seeker.socket.send(
+    JSON.stringify({
+      type: 'seeker.guess',
+      id: 'offline-find',
+      matchId: f.matchId,
+      data: { slot: target.slot, x: target.x, y: target.y },
+    }),
+  );
+  expect(await seeker.next('guess.result', 'offline-find')).toMatchObject({
+    data: { outcome: 'find', caughtId: id },
+  });
+  const returned = await connect(f.guests[f.hider]!);
+  expect((await sync(returned)).caughtIds).toContain(id);
+  expect((await sync(returned)).hiders.some((h) => h.playerId === id)).toBe(
+    false,
+  );
+  expect(
+    await command(
+      returned,
+      { type: 'hider.flip', id: 'caught-flip', matchId: f.matchId, data: {} },
+      'error',
+    ),
+  ).toMatchObject({ data: { code: 'FORBIDDEN' } });
+  const replacement = await connect(f.guests[f.seekers[0]!]!);
+  expect((await sync(replacement)).hiders).toEqual([]);
+  expect((await sync(replacement)).caughtIds).toEqual([]);
+  await command(replacement, {
+    type: 'pictures.ready',
+    id: 'decode-return',
+    matchId: f.matchId,
+    data: {},
+  });
+  expect((await sync(replacement)).caughtIds).toContain(id);
+  expect((await sync(replacement)).deadlineAt).toBe(at + 210000);
+});
 
 const at = 1_910_000_000_000;
 afterEach(() => vi.restoreAllMocks());

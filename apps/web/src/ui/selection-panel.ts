@@ -300,6 +300,9 @@ export class SelectionPanel {
           ? 'Picture selection'
           : 'Picker appointment';
     this.query('#selection-timer').textContent =
-      `${label}: ${seconds}s remaining`;
+      `${label}: ${seconds}s remaining` +
+      (view.room.phase === 'selection' && view.graceUntil !== null
+        ? ` · Picker return: ${Math.max(0, Math.ceil((view.graceUntil - this.client.serverNow()) / 1000))}s remaining`
+        : '');
   }
 }

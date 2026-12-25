@@ -60,6 +60,7 @@ export type SoundCue = {
 };
 export type MatchCheckpoint = {
   cueIndex?: number;
+  seekerUntil?: number | null;
   version: 4;
   motion?: Motion | undefined;
   caughtIds: string[];
@@ -336,6 +337,17 @@ export class Match {
       throw new Error('Invalid Hiding checkpoint');
     const winner = input.winner ?? null;
     const endedAt = input.endedAt ?? null;
+    const seekerUntil = input.seekerUntil ?? null;
+    if (
+      seekerUntil !== null &&
+      (!integer(seekerUntil) ||
+        searchStartedAt === null ||
+        seekerUntil < searchStartedAt + 30_000 ||
+        seekerUntil > searchStartedAt + 120_000 ||
+        !['search', 'settling', 'reveal', 'complete'].includes(phase) ||
+        (phase === 'search' && readyIds.length > 0))
+    )
+      throw new Error('Invalid Seeker grace');
     const historyRecorded = input.historyRecorded ?? false;
     const finished = phase === 'reveal' || phase === 'complete';
     if (
@@ -357,8 +369,12 @@ export class Match {
         input.deadlineAt !== Number(searchStartedAt) + 120_150) ||
       (finished &&
         winner === 'hiders' &&
-        (endedAt !== Number(searchStartedAt) + 120_150 ||
-          input.deadlineAt !== endedAt + 10_000))
+        ((endedAt !== Number(searchStartedAt) + 120_150 &&
+          !(
+            endedAt === seekerUntil &&
+            Number(endedAt) < Number(searchStartedAt) + 120_000
+          )) ||
+          input.deadlineAt !== Number(endedAt) + 10_000))
     )
       throw new Error('Invalid outcome checkpoint');
     if (
@@ -485,6 +501,7 @@ export class Match {
         readyIds: [...readyIds] as string[],
         searchStartedAt,
         cueIndex: Number(input.cueIndex ?? 0),
+        seekerUntil,
         uvMapVersion: POSE_MAP_VERSION,
         matchId: input.matchId,
         revision: input.revision,
@@ -583,6 +600,7 @@ export class Match {
     player.connected = connected;
     if (!connected)
       this.state.readyIds = this.state.readyIds.filter((id) => id !== playerId);
+    this.startSeekerGrace(at);
     this.state.revision++;
     if (
       this.state.phase === 'appointment_wait' &&
@@ -611,6 +629,14 @@ export class Match {
         return;
       }
       this.advanceMovement(dueAt);
+      if (
+        this.state.phase === 'search' &&
+        this.state.seekerUntil === dueAt &&
+        dueAt < this.state.deadlineAt
+      ) {
+        this.finishHiders(dueAt);
+        continue;
+      }
       if (this.state.phase === 'search' && dueAt < this.state.deadlineAt) {
         this.completePoses(dueAt);
         this.completeSwitches(dueAt);
@@ -689,11 +715,7 @@ export class Match {
           this.state.revision++;
           break;
         case 'settling':
-          this.state.phase = 'reveal';
-          this.state.winner = 'hiders';
-          this.state.endedAt = this.state.deadlineAt;
-          this.state.deadlineAt += 10_000;
-          this.state.revision++;
+          this.finishHiders(this.state.deadlineAt);
           break;
         case 'reveal':
           this.state.phase = 'complete';
@@ -718,6 +740,9 @@ export class Match {
     return this.state.pickerUntil === null
       ? Math.min(
           this.state.deadlineAt,
+          this.state.phase === 'search'
+            ? (this.state.seekerUntil ?? Infinity)
+            : Infinity,
           this.movementDeadline(),
           this.cueDeadline(),
           ...this.state.hiders.flatMap((h) =>
@@ -794,7 +819,10 @@ export class Match {
         ? this.state.pictures.map(({ slot }) => this.picture(slot))
         : [],
       filledSlots: this.state.pictures.map(({ slot }) => slot),
-      graceUntil: this.state.pickerUntil,
+      graceUntil:
+        this.state.phase === 'search'
+          ? (this.state.seekerUntil ?? null)
+          : this.state.pickerUntil,
     };
   }
 
@@ -1223,6 +1251,7 @@ export class Match {
     this.advanceTo(at);
     if (!this.state.readyIds.includes(playerId)) return false;
     this.state.readyIds = this.state.readyIds.filter((id) => id !== playerId);
+    this.startSeekerGrace(at);
     this.state.revision++;
     return true;
   }
@@ -1239,6 +1268,7 @@ export class Match {
       throw new RuleError('FORBIDDEN');
     if (this.state.readyIds.includes(playerId)) return false;
     this.state.readyIds.push(playerId);
+    if (this.state.phase === 'search') this.state.seekerUntil = null;
     this.state.revision++;
     if (this.state.phase === 'loading' && this.allSeekersReady())
       this.enterSearch(at);
@@ -1253,6 +1283,30 @@ export class Match {
     this.state.phase = 'search';
     this.state.searchStartedAt = at;
     this.state.deadlineAt = at + 120_000;
+    this.state.seekerUntil = null;
+    this.state.revision++;
+  }
+  private startSeekerGrace(at: number): void {
+    if (
+      this.state.phase === 'search' &&
+      !this.state.readyIds.length &&
+      this.state.seekerUntil == null
+    )
+      this.state.seekerUntil = Math.min(
+        this.state.deadlineAt,
+        Math.max(this.state.searchStartedAt!, at) + 30_000,
+      );
+  }
+  private finishHiders(at: number): void {
+    this.stopMovement();
+    for (const h of this.state.hiders) {
+      h.pendingPose = null;
+      h.pendingSwitch = null;
+    }
+    this.state.phase = 'reveal';
+    this.state.winner = 'hiders';
+    this.state.endedAt = at;
+    this.state.deadlineAt = at + 10_000;
     this.state.revision++;
   }
   private abandon(at: number): void {
