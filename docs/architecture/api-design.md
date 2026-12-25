@@ -265,6 +265,8 @@ For cues, map each source into screen space. Pan from screen center on touch or 
 5. On Hider disconnect stop movement, retain paint and allow an accepted switch to finish. On loss of the last connected ready Seeker during Search set grace expiry to the earlier of D and now + 30 seconds. Cancel on a ready return before expiry. Earlier expiry awards Hiders victory. A tie uses normal settlement.
 6. Restore the latest committed checkpoint, resolve elapsed deadlines and send fresh Views. Normal five-second saves can lose recent movement or paint. Never reconstruct missing hit history or replay cues. Commit phase changes, catches and results before announcing them.
 
+Ticket 14 retains immediate per-action saves in addition to the five-second safety save. On restart, stop stored input and begin a fresh hit-history window at recovery time. A guess with an estimated scene before that boundary receives `TOO_LATE`, without a miss cooldown, even if its receipt is within the usual 150 ms allowance. Fresh input resumes at the committed `self.nextSeq`. No private history boundary or checkpoint is sent. A failed mandatory save publishes no snapshot, catch or result; return the existing generic 503 for HTTP or close the affected socket with 1011, then retry storage on an alarm after one second. Reconnect obtains committed state and does not replay old input. Startup recovery must commit successfully before accepting gameplay.
+
 ## Errors and limits
 
 HTTP failures return `{error: Error}`. Socket failures use `error` with the same Error object in data. Error is `{code, message, retryAfterMs?, expectedSeq?}`. Branch on code. For example, an early second guess returns

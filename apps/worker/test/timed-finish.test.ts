@@ -7,7 +7,7 @@ import {
 import { afterEach, expect, it, vi } from 'vitest';
 import { PRESETS } from '@brush-and-seek/protocol';
 import { origin, connect } from './guests';
-import { RoomStore } from '../src/storage/room-store';
+import { RoomStore, RoomSaveError } from '../src/storage/room-store';
 
 afterEach(() => vi.restoreAllMocks());
 import { at, command, sync, fixture } from './match-fixture';
@@ -164,9 +164,7 @@ it('I07: SQLite rolls back result and history together on failure, then commits 
     state.storage.sql.exec(
       "CREATE TRIGGER fail_result BEFORE INSERT ON match_results BEGIN SELECT RAISE(ABORT, 'synthetic failure'); END",
     );
-    expect(() => store.commit(lobby, store.seats())).toThrow(
-      'synthetic failure',
-    );
+    expect(() => store.commit(lobby, store.seats())).toThrow(RoomSaveError);
     expect(
       store
         .load()!

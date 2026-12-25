@@ -13,7 +13,7 @@ import type {
   WireError,
   LobbyAction,
 } from '@brush-and-seek/protocol';
-import { RoomStore } from '../storage/room-store';
+import { RoomStore, RoomSaveError } from '../storage/room-store';
 import type { StoredSeat } from '../storage/room-store';
 import { probe, observe, estimateGuess } from './guess-timing';
 import {
@@ -61,31 +61,38 @@ export class RoomObject extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     this.store = new RoomStore(ctx.storage, serverRandom, PRESETS);
-    // Hibernating sockets survive. Missing sockets are a disconnect, never a new session lifetime.
-    void ctx.blockConcurrencyWhile(async () => {
-      const lobby = this.store.load();
-      if (!lobby) {
-        this.recovering = false;
-        return;
-      }
-      const ids = this.activeConnections().map(
-        ({ connection }) => connection.playerId,
-      );
-      for (const player of lobby.checkpoint().players)
-        if (player.connected && !ids.includes(player.playerId))
-          lobby.disconnect(player.playerId, Date.now());
-      this.store.commit(lobby, this.store.seats());
-      await this.settle(lobby, Date.now());
+    void this.serialized(async () => {});
+  }
+
+  private async restoreRoom(): Promise<void> {
+    const lobby = this.store.load();
+    if (!lobby) {
       this.recovering = false;
-    });
+      return;
+    }
+    lobby.recover(Date.now());
+    // Hibernating sockets survive. Missing sockets never gain a new session lifetime.
+    const ids = this.activeConnections().map(
+      ({ connection }) => connection.playerId,
+    );
+    for (const player of lobby.checkpoint().players)
+      if (player.connected && !ids.includes(player.playerId))
+        lobby.disconnect(player.playerId, Date.now());
+    this.store.commit(lobby, this.store.seats());
+    await this.settle(lobby, Date.now());
+    this.publish(lobby);
+    this.recovering = false;
   }
 
   override fetch(request: Request): Promise<Response> {
     const at = Date.now();
     return this.ctx.blockConcurrencyWhile(async () => {
       try {
+        if (this.recovering) await this.restoreRoom();
         return await this.handleRequest(request, at);
       } catch (error: unknown) {
+        if (error instanceof RoomSaveError)
+          await this.ctx.storage.setAlarm(Date.now() + 1000);
         const response = errorResponse(error);
         const roomId = /^\/api\/v1\/rooms\/([A-Z0-9]{4,32})(?:\/|$)/.exec(
           new URL(request.url).pathname,
@@ -543,6 +550,8 @@ export class RoomObject extends DurableObject<Env> {
 
   private async schedule(lobby: Lobby): Promise<void> {
     const deadlines: number[] = [];
+    if (lobby.checkpoint().match?.winner === null)
+      deadlines.push(this.store.checkpointAt() + 5000);
     const lobbyDeadline = lobby.nextDeadline();
     if (lobbyDeadline !== null) deadlines.push(lobbyDeadline);
     for (const seat of this.store.seats())
@@ -564,9 +573,25 @@ export class RoomObject extends DurableObject<Env> {
   }
 
   override alarm(): Promise<void> {
-    return this.ctx.blockConcurrencyWhile(async () => {
+    return this.serialized(async () => {
       const lobby = this.store.load();
       if (lobby) await this.settle(lobby, Date.now());
+    });
+  }
+
+  private serialized(
+    operation: () => Promise<void>,
+    socket?: WebSocket,
+  ): Promise<void> {
+    return this.ctx.blockConcurrencyWhile(async () => {
+      try {
+        if (this.recovering) await this.restoreRoom();
+        await operation();
+      } catch (error: unknown) {
+        if (!(error instanceof RoomSaveError)) throw error;
+        socket?.close(1011, 'Could not save room. Reconnect to restore state.');
+        await this.ctx.storage.setAlarm(Date.now() + 1000);
+      }
     });
   }
 
@@ -575,7 +600,7 @@ export class RoomObject extends DurableObject<Env> {
     message: string | ArrayBuffer,
   ): Promise<void> {
     const at = Date.now();
-    return this.ctx.blockConcurrencyWhile(async () => {
+    return this.serialized(async () => {
       const connection = connectionOf(socket);
       const initial = connection && this.store.seatById(connection.playerId);
       const lobby = this.store.load();
@@ -822,7 +847,7 @@ export class RoomObject extends DurableObject<Env> {
           return exhaustive;
         }
       }
-    });
+    }, socket);
   }
 
   private async applyCommand(
@@ -1000,6 +1025,7 @@ export class RoomObject extends DurableObject<Env> {
       // transactionSync rolled back. Discard this local decision and reconnect
       // from durable state without breaking the room's concurrency gate.
       socket.close(1011, 'Could not save action. Reconnect to restore state.');
+      await this.ctx.storage.setAlarm(Date.now() + 1000);
       return;
     }
     await this.schedule(lobby);
@@ -1047,17 +1073,17 @@ export class RoomObject extends DurableObject<Env> {
 
   override webSocketClose(socket: WebSocket, code: number): Promise<void> {
     const at = Date.now();
-    return this.ctx.blockConcurrencyWhile(async () => {
+    return this.serialized(async () => {
       socket.close(code === 1005 || code === 1006 ? 1000 : code);
       await this.disconnect(socket, at);
-    });
+    }, socket);
   }
   override webSocketError(socket: WebSocket): Promise<void> {
     const at = Date.now();
-    return this.ctx.blockConcurrencyWhile(async () => {
+    return this.serialized(async () => {
       socket.close(1011, 'Connection interrupted');
       await this.disconnect(socket, at);
-    });
+    }, socket);
   }
   private async disconnect(socket: WebSocket, at: number): Promise<void> {
     const connection = connectionOf(socket);

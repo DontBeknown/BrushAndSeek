@@ -153,6 +153,24 @@ export class Lobby {
                 throw new Error('Supply server randomness');
               }),
           ).checkpoint();
+    if (
+      new Set(players.map((p) => p.playerId)).size !== players.length ||
+      new Set(players.map((p) => p.joinOrder)).size !== players.length ||
+      players.some((p) => p.joinOrder >= Number(input.nextJoinOrder)) ||
+      (input.hostPlayerId !== null &&
+        !players.some((p) => p.playerId === input.hostPlayerId)) ||
+      (match &&
+        (match.players.length !== players.length ||
+          new Set(match.players.map((p) => p.playerId)).size !==
+            players.length ||
+          match.players.some(
+            (p) =>
+              !players.some(
+                (s) => s.playerId === p.playerId && s.connected === p.connected,
+              ),
+          )))
+    )
+      throw new Error('Inconsistent room checkpoint');
     return new Lobby(
       input.roomId,
       {
@@ -191,6 +209,14 @@ export class Lobby {
     });
     this.state.hostPlayerId ??= seat.playerId;
     this.state.revision++;
+  }
+  recover(at: number): void {
+    this.currentMatch?.stopMovement();
+    this.advanceTo(at);
+    if (this.currentMatch) {
+      this.currentMatch.recover(at);
+      this.state.revision++;
+    }
   }
 
   connect(playerId: string, at: number): void {

@@ -173,6 +173,8 @@ Include the match ID, increasing revision, roles, current phase, original deadli
 
 On restart, restore the latest committed revision and resolve elapsed deadlines in order before accepting input. Keep the original clock. Never replay missed Sound Cues or invent missing hit history. Recent movement and painting may roll back by about five seconds when saves succeed on schedule. A failed or delayed save can increase that gap.
 
+The local ticket 14 implementation retains additional immediate action and movement-tick saves. Its five-second safety deadline is measured from SQLite's last successful checkpoint timestamp, so commits may occur more frequently. Restart tests currently measure zero rollback of confirmed positions and paint; capacity and write-budget qualification remain separate. Recovery clears continuous input and starts fresh hit history at the recovery timestamp. Reject older scene estimates instead of extrapolating targets across a restart gap. A failed mandatory or startup save retries after one second without extending gameplay deadlines or publishing an uncommitted outcome.
+
 | Daily workload | Periodic row writes at one row per snapshot | Share of 100,000 daily row writes |
 | --- | ---: | ---: |
 | 10 rooms × 900 seconds ÷ 5 | 1,800 | 1.8% |

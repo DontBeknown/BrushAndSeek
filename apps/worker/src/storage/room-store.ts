@@ -33,6 +33,17 @@ type StoredRoom = {
   checkpoint: string | null;
 };
 
+export class RoomSaveError extends Error {
+  constructor(cause: unknown) {
+    super(
+      cause instanceof Error && cause.message === 'Stale room save'
+        ? 'Stale room save'
+        : 'Could not commit room state',
+      { cause },
+    );
+  }
+}
+
 export class RoomStore {
   constructor(
     private readonly storage: DurableObjectStorage,
@@ -51,6 +62,7 @@ export class RoomStore {
     )`);
     // Additive migration preserves ticket 01 sessions and their original deadlines.
     this.addColumn('room', 'checkpoint', 'TEXT');
+    this.addColumn('room', 'checkpoint_at', 'INTEGER NOT NULL DEFAULT 0');
     this.addColumn('seats', 'idle_warning_for', 'INTEGER');
     this.addColumn('seats', 'absolute_warning_for', 'INTEGER');
     this.addColumn('seats', 'expired', 'INTEGER NOT NULL DEFAULT 0');
@@ -111,6 +123,15 @@ export class RoomStore {
       .exec<StoredSeat>('SELECT * FROM seats ORDER BY join_order')
       .toArray();
   }
+  checkpointAt(): number {
+    return (
+      this.storage.sql
+        .exec<{ checkpoint_at: number }>(
+          'SELECT checkpoint_at FROM room WHERE singleton = 1',
+        )
+        .toArray()[0]?.checkpoint_at ?? 0
+    );
+  }
   seatByDigest(digest: string): StoredSeat | null {
     return (
       this.storage.sql
@@ -163,7 +184,7 @@ export class RoomStore {
     } = {},
   ): void {
     const state = lobby.checkpoint();
-    this.storage.transactionSync(() => {
+    this.transaction(() => {
       const previous = this.storage.sql
         .exec<{ revision: number }>(
           'SELECT revision FROM room WHERE singleton = 1',
@@ -186,11 +207,12 @@ export class RoomStore {
         );
       }
       this.storage.sql.exec(
-        'INSERT INTO room (singleton, room_id, host_player_id, revision, checkpoint) VALUES (1, ?, ?, ?, ?) ON CONFLICT(singleton) DO UPDATE SET host_player_id = excluded.host_player_id, revision = excluded.revision, checkpoint = excluded.checkpoint',
+        'INSERT INTO room (singleton, room_id, host_player_id, revision, checkpoint, checkpoint_at) VALUES (1, ?, ?, ?, ?, ?) ON CONFLICT(singleton) DO UPDATE SET host_player_id = excluded.host_player_id, revision = excluded.revision, checkpoint = excluded.checkpoint, checkpoint_at = excluded.checkpoint_at',
         state.roomId,
         state.hostPlayerId,
         state.revision,
         JSON.stringify(state),
+        Date.now(),
       );
       const retained = new Set(state.players.map((player) => player.playerId));
       for (const old of this.seats())
@@ -212,10 +234,10 @@ export class RoomStore {
         if (retained.has(seat.player_id))
           this.storage.sql.exec(
             `INSERT INTO seats
-        (player_id, display_name, join_order, token_digest, idle_expires_at, absolute_expires_at, generation, idle_warning_for, absolute_warning_for, expired)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(player_id) DO UPDATE SET
-        generation = excluded.generation, idle_expires_at = excluded.idle_expires_at,
-        idle_warning_for = excluded.idle_warning_for, absolute_warning_for = excluded.absolute_warning_for, expired = excluded.expired`,
+      (player_id, display_name, join_order, token_digest, idle_expires_at, absolute_expires_at, generation, idle_warning_for, absolute_warning_for, expired)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(player_id) DO UPDATE SET
+      generation = excluded.generation, idle_expires_at = excluded.idle_expires_at,
+      idle_warning_for = excluded.idle_warning_for, absolute_warning_for = excluded.absolute_warning_for, expired = excluded.expired`,
             seat.player_id,
             seat.display_name,
             seat.join_order,
@@ -248,5 +270,12 @@ export class RoomStore {
         );
       }
     });
+  }
+  private transaction(operation: () => void): void {
+    try {
+      this.storage.transactionSync(operation);
+    } catch (error: unknown) {
+      throw new RoomSaveError(error);
+    }
   }
 }

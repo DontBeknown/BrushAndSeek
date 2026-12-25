@@ -61,6 +61,7 @@ export type SoundCue = {
 export type MatchCheckpoint = {
   cueIndex?: number;
   seekerUntil?: number | null;
+  historyFromAt?: number;
   version: 4;
   motion?: Motion | undefined;
   caughtIds: string[];
@@ -338,6 +339,8 @@ export class Match {
     const winner = input.winner ?? null;
     const endedAt = input.endedAt ?? null;
     const seekerUntil = input.seekerUntil ?? null;
+    if (input.historyFromAt !== undefined && !integer(input.historyFromAt))
+      throw new Error('Invalid recovery history boundary');
     if (
       seekerUntil !== null &&
       (!integer(seekerUntil) ||
@@ -502,6 +505,9 @@ export class Match {
         searchStartedAt,
         cueIndex: Number(input.cueIndex ?? 0),
         seekerUntil,
+        ...(input.historyFromAt !== undefined
+          ? { historyFromAt: Number(input.historyFromAt) }
+          : {}),
         uvMapVersion: POSE_MAP_VERSION,
         matchId: input.matchId,
         revision: input.revision,
@@ -526,6 +532,17 @@ export class Match {
   }
   get matchId(): string {
     return this.state.matchId;
+  }
+  recover(at: number): void {
+    this.stopMovement();
+    this.advanceTo(at);
+    if (this.state.motion) {
+      this.state.motion.at = Math.max(at, this.state.motion.at);
+      this.state.motion.history = [];
+      recordMotion(this.state.motion, this.state.hiders, this.state.motion.at);
+    }
+    this.state.historyFromAt = Math.max(at, this.state.historyFromAt ?? 0);
+    this.state.revision++;
   }
 
   appoint(
@@ -902,6 +919,7 @@ export class Match {
         timing.sceneAt < receiptAt - 150 ||
         timing.sceneAt > receiptAt ||
         timing.sceneAt < this.state.searchStartedAt ||
+        timing.sceneAt < (this.state.historyFromAt ?? 0) ||
         timing.tapAt > receiptAt)
     )
       throw new RuleError('TOO_LATE');
