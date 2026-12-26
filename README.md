@@ -15,6 +15,8 @@ npm run dev
 
 Open **https://localhost:8787** and accept the local development certificate. Use this exact address: the Worker checks the exact configured Origin. Local Wrangler needs permission to open loopback sockets. No Cloudflare account, credentials or deployment is needed.
 
+**Solo testing with two players.** Run `npm run dev:2` to open one Seeker and one Hider in a shared Lobby. Click **Start match** in Player 1. Roles are drawn at start. The Host can set Hiding and Search independently from 0:30 to 3:00 in 30-second steps. Defaults are 1:30 and 2:00.
+
 **Solo testing with three players.** Run `npm run dev:3` by itself. It builds the game, starts a separate local server on port 8793 and opens one Chromium window with three named tabs in the same Lobby. Click **Start match** in **Player 1** to play with one Seeker and two Hiders. Each tab uses a different local hostname so refresh keeps its seat. Close all three tabs or press Ctrl+C to stop. The next launch starts fresh. If Chromium is missing, run `npx playwright install chromium` once.
 
 1. Choose **Create room**, enter a display name, then create the room.
@@ -29,7 +31,7 @@ Enable the header sound button to hear the bundled Hider cue at 60 and 90 second
 
 `npm run dev` builds the browser once and watches the Worker. Restart it after browser source edits. Local SQLite is under `.wrangler/` and stays outside source control. The API and browser are served by the same Worker, including WSS. Room-specific cookies are HttpOnly and never stored in browser storage or URLs.
 
-Custom picture uploads are implemented behind `UPLOADS_ENABLED=false`. Keep this gate off until staging validates decoder CPU/memory limits; presets remain enabled.
+The local `dev:2` and `dev:3` launchers enable custom pictures for the image picker. Select a slot, choose a file and wait for its preview. Other players can keep copies. Standard development and deployment keep `UPLOADS_ENABLED=false` until staging validates decoder CPU and memory limits.
 
 ## Checks
 

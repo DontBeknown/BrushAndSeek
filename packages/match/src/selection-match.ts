@@ -59,7 +59,18 @@ export type SoundCue = {
   slot: number;
   sources: Array<{ x: number }>;
 };
+export type RoundTimers = { hidingMs: number; searchMs: number };
+export function roundTimers(
+  value: unknown = { hidingMs: 90000, searchMs: 120000 },
+): RoundTimers {
+  const valid = (ms: unknown): ms is number =>
+    integer(ms) && ms >= 30000 && ms <= 180000 && ms % 30000 === 0;
+  if (!record(value) || !valid(value.hidingMs) || !valid(value.searchMs))
+    throw new RuleError('INVALID_INPUT');
+  return { hidingMs: value.hidingMs, searchMs: value.searchMs };
+}
 export type MatchCheckpoint = {
+  timers: RoundTimers;
   cueIndex?: number;
   seekerUntil?: number | null;
   historyFromAt?: number;
@@ -101,7 +112,8 @@ export class Match {
   }
   private cueDeadline(): number {
     return this.state.phase === 'search' && (this.state.cueIndex ?? 0) < 2
-      ? this.state.searchStartedAt! + [60000, 90000][this.state.cueIndex ?? 0]!
+      ? this.state.searchStartedAt! +
+          this.state.timers.searchMs * (this.state.cueIndex ? 0.75 : 0.5)
       : Infinity;
   }
   private sampleSoundCues(at: number): void {
@@ -142,6 +154,7 @@ export class Match {
     at: number,
     presets: readonly Preset[],
     random: () => number,
+    timers?: RoundTimers,
   ): Match {
     if (
       presets.length < 4 ||
@@ -157,6 +170,7 @@ export class Match {
     return new Match(
       {
         version: 4,
+        timers: roundTimers(timers),
         cueIndex: 0,
         caughtIds: [],
         seekerStates: assignments
@@ -293,6 +307,7 @@ export class Match {
       throw new Error('Invalid phase checkpoint');
     const hiders = parseHiders(input.hiders ?? []);
     const readyIds = input.readyIds ?? [];
+    const timers = roundTimers(input.timers);
     const searchStartedAt = input.searchStartedAt ?? null;
     if (
       (Number(input.version) >= 2 &&
@@ -336,7 +351,7 @@ export class Match {
         (!input.locked || pictures.length !== 4)) ||
       (phase === 'search' &&
         (searchStartedAt === null ||
-          input.deadlineAt !== searchStartedAt + 120_000)) ||
+          input.deadlineAt !== searchStartedAt + timers.searchMs)) ||
       hiders.some(
         (h) =>
           !players.some((p) => p.playerId === h.playerId && p.role === 'hider'),
@@ -353,7 +368,7 @@ export class Match {
       (!integer(seekerUntil) ||
         searchStartedAt === null ||
         seekerUntil < searchStartedAt + 30_000 ||
-        seekerUntil > searchStartedAt + 120_000 ||
+        seekerUntil > searchStartedAt + timers.searchMs ||
         !['search', 'settling', 'reveal', 'complete'].includes(phase) ||
         (phase === 'search' && readyIds.length > 0))
     )
@@ -376,13 +391,13 @@ export class Match {
       (['settling', 'reveal', 'complete'].includes(phase) &&
         searchStartedAt === null) ||
       (phase === 'settling' &&
-        input.deadlineAt !== Number(searchStartedAt) + 120_150) ||
+        input.deadlineAt !== Number(searchStartedAt) + timers.searchMs + 150) ||
       (finished &&
         winner === 'hiders' &&
-        ((endedAt !== Number(searchStartedAt) + 120_150 &&
+        ((endedAt !== Number(searchStartedAt) + timers.searchMs + 150 &&
           !(
             endedAt === seekerUntil &&
-            Number(endedAt) < Number(searchStartedAt) + 120_000
+            Number(endedAt) < Number(searchStartedAt) + timers.searchMs
           )) ||
           input.deadlineAt !== Number(endedAt) + 10_000))
     )
@@ -465,7 +480,7 @@ export class Match {
           caughtIds.length !== hiders.length ||
           endedAt === null ||
           endedAt < Number(searchStartedAt) ||
-          endedAt > Number(searchStartedAt) + 120_150 ||
+          endedAt > Number(searchStartedAt) + timers.searchMs + 150 ||
           input.deadlineAt !== endedAt)) ||
       (winner === 'hiders' && caughtIds.length === hiders.length)
     )
@@ -505,6 +520,7 @@ export class Match {
     return new Match(
       {
         version: 4,
+        timers,
         caughtIds: [...caughtIds] as string[],
         seekerStates: parsedSeekers,
         winner,
@@ -940,7 +956,8 @@ export class Match {
       timing.tapAt < 0
     )
       throw new RuleError('INVALID_INPUT');
-    const endAt = Number(this.state.searchStartedAt) + 120_000;
+    const endAt =
+      Number(this.state.searchStartedAt) + this.state.timers.searchMs;
     this.requireReadySeeker(actor);
     if (
       this.state.searchStartedAt !== null &&
@@ -1291,7 +1308,7 @@ export class Match {
     recordMotion(this.state.motion, this.state.hiders, at);
     this.state.phase = 'hiding';
     this.state.locked = true;
-    this.state.deadlineAt = at + 90_000;
+    this.state.deadlineAt = at + this.state.timers.hidingMs;
     this.state.pickerUntil = null;
     this.state.revision++;
   }
@@ -1330,7 +1347,7 @@ export class Match {
   private enterSearch(at: number): void {
     this.state.phase = 'search';
     this.state.searchStartedAt = at;
-    this.state.deadlineAt = at + 120_000;
+    this.state.deadlineAt = at + this.state.timers.searchMs;
     this.state.seekerUntil = null;
     this.state.revision++;
   }

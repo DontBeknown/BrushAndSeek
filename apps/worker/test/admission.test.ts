@@ -1,9 +1,19 @@
+import { completionCost } from '../src/admission/admission-coordinator';
 import { seatSchema } from '@brush-and-seek/protocol';
 import { env } from 'cloudflare:workers';
 import { SELF, runInDurableObject } from 'cloudflare:test';
 import { afterEach, expect, it, vi } from 'vitest';
 import { createGuest, joinGuest, connect, origin } from './guests';
 import { fixture, sync, command, at } from './match-fixture';
+it('17: longer round timers reserve additional traffic and writes without lowering the default floor', () => {
+  const baseline = completionCost(6, 4);
+  expect(completionCost(6, 4, 60000)).toEqual(baseline);
+  expect(completionCost(6, 4, 360000)).toEqual({
+    requests: baseline.requests + 6 * 150,
+    duration: baseline.duration + 150 / 8,
+    writes: baseline.writes + 150 * 20 * 44,
+  });
+});
 const coordinator = () => env.ADMISSION.getByName('global');
 afterEach(() => vi.restoreAllMocks());
 async function configure(values: Record<string, string>) {

@@ -1219,6 +1219,7 @@ export class RoomObject extends DurableObject<Env> {
             action.data.seekerSlots,
             action.data.hiderSlots,
             at,
+            action.data.timers,
           );
           break;
         case 'match.start':
@@ -1245,12 +1246,17 @@ export class RoomObject extends DurableObject<Env> {
               at,
             );
           const state = candidate.checkpoint();
+          const { hidingMs, searchMs } = state.match!.timers;
           const decision = await this.reserveAdmission({
             roomId: state.roomId,
             key: matchId,
             kind: 'match',
             revision: state.revision,
-            cost: completionCost(state.players.length, state.hiderSlots!),
+            cost: completionCost(
+              state.players.length,
+              state.hiderSlots!,
+              hidingMs + searchMs,
+            ),
           });
           if (!decision.ok)
             failure = {

@@ -90,6 +90,16 @@ export const seatSchema = z.object({
 });
 export type Seat = z.infer<typeof seatSchema>;
 
+const durationSchema = z
+  .number()
+  .int()
+  .min(30000)
+  .max(180000)
+  .multipleOf(30000);
+const timersSchema = z.strictObject({
+  hidingMs: durationSchema,
+  searchMs: durationSchema,
+});
 export const roomViewSchema = z.object({
   roomId: roomIdSchema,
   selfId: idSchema,
@@ -105,6 +115,7 @@ export const roomViewSchema = z.object({
     .max(6),
   seekerSlots: z.number().int().min(1).max(2),
   hiderSlots: z.number().int().min(1).max(4),
+  timers: timersSchema.optional(),
   phase: z.enum([
     'lobby',
     'selection',
@@ -307,6 +318,7 @@ export const lobbyActionSchema = z.discriminatedUnion('type', [
     data: z.strictObject({
       seekerSlots: z.number().int().min(1).max(2),
       hiderSlots: z.number().int().min(1).max(4),
+      timers: timersSchema.optional(),
     }),
   }),
   z.strictObject({

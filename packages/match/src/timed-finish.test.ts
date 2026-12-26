@@ -124,11 +124,38 @@ it('U09: restores ticket 04 Search checkpoints without redrawing or losing deadl
     ).toThrow();
 });
 
-function fixture() {
+it('1v1: only the Host sets round timers and recovery preserves custom deadlines', () => {
+  const lobby = fixture({ hidingMs: 30000, searchMs: 60000 });
+  expect(lobby.matchViewFor('b').deadlineAt).toBe(33000);
+  const restored = Lobby.restore(lobby.checkpoint(), () => 0, presets);
+  restored.advanceTo(32999);
+  expect(restored.phase).toBe('hiding');
+  restored.advanceTo(33000);
+  expect(restored.matchViewFor('a').deadlineAt).toBe(93000);
+  const search = Lobby.restore(restored.checkpoint(), () => 0, presets);
+  for (const offset of [-1, 0, 1, 150, 151]) {
+    search.advanceTo(93000 + offset);
+    expect(search.phase).toBe(
+      offset < 0 ? 'search' : offset <= 150 ? 'settling' : 'reveal',
+    );
+    expect(Lobby.restore(search.checkpoint(), () => 0, presets).phase).toBe(
+      search.phase,
+    );
+  }
+});
+
+function fixture(timers?: { hidingMs: number; searchMs: number }) {
   const lobby = new Lobby('ROOM', undefined, () => 0, presets);
   for (const id of ['a', 'b']) {
     lobby.join({ playerId: id, displayName: id }, 1000);
     lobby.connect(id, 1000);
+  }
+  if (timers) {
+    expect(() => lobby.configure('b', 1, 1, 1000, timers)).toThrow();
+    expect(() =>
+      lobby.configure('a', 1, 1, 1000, { ...timers, hidingMs: 1 }),
+    ).toThrow();
+    lobby.configure('a', 1, 1, 1000, timers);
   }
   lobby.start('a', lobby.checkpoint().revision, 'm1', 1000);
   for (const [index, preset] of presets.entries())

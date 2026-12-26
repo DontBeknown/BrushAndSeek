@@ -78,6 +78,11 @@ test('03: two players select presets and restore the same locked set on reload',
     await expect(
       guest.getByRole('button', { name: 'More Seekers', exact: true }),
     ).toBeDisabled();
+    await expect(guest.getByLabel('Hiding time')).toBeDisabled();
+    await host.getByLabel('Hiding time').selectOption('60000');
+    await expect(guest.getByLabel('Hiding time')).toHaveValue('60000');
+    await host.getByLabel('Search time').selectOption('150000');
+    await expect(guest.getByLabel('Search time')).toHaveValue('150000');
     await host
       .getByRole('button', { name: 'Start match', exact: true })
       .click();

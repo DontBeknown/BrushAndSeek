@@ -14,6 +14,8 @@ For example, a Hider paints a dark stripe across their body to line up with a tr
 
 ## Match flow
 
+The Host sets Hiding and Search independently in the Lobby. Each timer runs from 30 seconds to 3 minutes in 30-second steps. Everyone sees the same settings. The table and examples below use the defaults. Rematches keep both timers.
+
 | Phase | First playtest timing | What happens |
 | --- | --- | --- |
 | Lobby | Before play | The host sets team sizes and the game draws roles. |
@@ -64,7 +66,7 @@ Everyone sees a 120-second countdown from the first picker appointment. It conti
 
 If the image picker disconnects during selection, allow 30 seconds to reconnect. At expiry, the other Seeker takes over if connected and keeps the accepted pictures. The original picker returns as a regular Seeker after a transfer. If no Seeker is connected, return everyone to the Lobby without a winner or a change to role history. This also applies when the sole Seeker disconnects.
 
-When selection time runs out, the game keeps accepted pictures, fills empty slots with random presets without repeating presets and locks all four pictures. Unfinished uploads cannot change them. If a Seeker is connected, Hiding begins immediately. Otherwise wait only for the time left on the picker's original grace period. Either Seeker returning before expiry starts the full 90 seconds of Hiding. If nobody returns in time, go back to the Lobby without a result.
+When selection time runs out, the game keeps accepted pictures, fills empty slots with random presets without repeating presets and locks all four pictures. Unfinished uploads cannot change them. If a Seeker is connected, Hiding begins immediately. Otherwise wait only for the time left on the picker's original grace period. Either Seeker returning before expiry starts the full configured Hiding duration. If nobody returns in time, go back to the Lobby without a result.
 
 During Hiding, the four pictures load behind a waiting screen for every Seeker, including the player who selected them. The pictures stay hidden until Search, and Seekers receive no Hider positions or camouflage during Hiding.
 
@@ -74,7 +76,7 @@ When Hiding begins, every Hider gets a random Hiding Spot and a random starting 
 
 For the first playtest, a standing Hider measures 15% of the picture’s shorter side. All five poses use the same body scale.
 
-Every Hider starts with a solid white silhouette (`#FFFFFF`), an equal chance of facing left or right and 0° rotation relative to their pose. Hiders have 90 seconds to change their spot or pose and paint. The same movement and painting controls remain available during Search.
+Every Hider starts with a solid white silhouette (`#FFFFFF`), an equal chance of facing left or right and 0° rotation relative to their pose. Hiders have the Hiding phase to change their spot or pose and paint. The same movement and painting controls remain available during Search.
 
 If a Hider disconnects during Hiding, their last confirmed spot, pose and paint stay in place. A Hider who never acts enters Search unpainted at their starting spot in their assigned pose. Reconnecting restores the confirmed state without restarting the clock.
 
@@ -128,6 +130,8 @@ During Hiding, image switches and pose changes are instant. During Search, each 
 If a Hider arrives in Beach from Forest exactly as a Sound Cue plays, the cue comes from their new spot on Beach. Seekers viewing Forest no longer hear that Hider. This applies to both cues.
 
 Every Hider still hidden emits one brief sound at each cue. The sounds occur together. Each Seeker hears only the Hiders in the picture they are viewing at that moment. A picture with no remaining Hiders is silent.
+
+The cues scale with Search duration. For example, a 30-second Search gives cues at 15 and 22.5 seconds.
 
 | Cue | Search time elapsed | Countdown remaining |
 | --- | --- | --- |

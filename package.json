@@ -14,6 +14,7 @@
   "packageManager": "npm@11.20.0",
   "scripts": {
     "dev": "npm run build:web && wrangler dev --config apps/worker/wrangler.jsonc --log-level error",
+    "dev:2": "playwright test --config tests/dev/playwright.config.ts --headed",
     "dev:3": "playwright test --config tests/dev/playwright.config.ts --headed",
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",

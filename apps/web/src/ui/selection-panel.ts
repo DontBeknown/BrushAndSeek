@@ -3,6 +3,25 @@ const presetMatches = (url: string, id: string) =>
   url.endsWith('/' + id + '.png') || url.endsWith('/' + id + '.svg');
 import type { GameClient, ClientState } from '../client/game-client';
 
+// Chromium may embed the sRGB canvas profile in its WebP. Send only pixel data.
+async function withoutCanvasProfile(blob: Blob): Promise<Blob> {
+  const bytes = new DataView(await blob.arrayBuffer());
+  if (
+    bytes.byteLength < 38 ||
+    bytes.getUint32(12) !== 0x56503858 /* VP8X */ ||
+    bytes.getUint32(30) !== 0x49434350 /* ICCP */
+  )
+    return blob;
+  const length = bytes.getUint32(34, true);
+  const end = 38 + length + (length & 1);
+  if (end >= bytes.byteLength) throw Error('Could not prepare this picture.');
+  bytes.setUint8(20, bytes.getUint8(20) & ~0x20);
+  bytes.setUint32(4, bytes.byteLength - end + 30 - 8, true);
+  return new Blob([bytes.buffer.slice(0, 30), blob.slice(end)], {
+    type: blob.type,
+  });
+}
+
 export class SelectionPanel {
   private state: ClientState | null = null;
   private previousPhase = '';
@@ -20,7 +39,11 @@ export class SelectionPanel {
     root.innerHTML = `
       <section id="team-setup">
         <h2 id="teams-title" tabindex="-1" class="visually-hidden">Team sizes</h2><p data-testid="team-summary" id="team-summary" class="visually-hidden"></p>
-        <form id="teams-form"><fieldset id="teams-controls" class="team-steppers"><div role="group" aria-label="Seekers"><button type="button" data-team="seekers" data-step="-1" aria-label="Fewer Seekers">−</button><span data-count="seekers"></span><button type="button" data-team="seekers" data-step="1" aria-label="More Seekers">+</button></div><div role="group" aria-label="Hiders"><button type="button" data-team="hiders" data-step="-1" aria-label="Fewer Hiders">−</button><span data-count="hiders"></span><button type="button" data-team="hiders" data-step="1" aria-label="More Hiders">+</button></div></fieldset></form>
+        <form id="teams-form"><fieldset id="teams-controls" class="team-steppers"><div role="group" aria-label="Seekers"><button type="button" data-team="seekers" data-step="-1" aria-label="Fewer Seekers">−</button><span data-count="seekers"></span><button type="button" data-team="seekers" data-step="1" aria-label="More Seekers">+</button></div><div role="group" aria-label="Hiders"><button type="button" data-team="hiders" data-step="-1" aria-label="Fewer Hiders">−</button><span data-count="hiders"></span><button type="button" data-team="hiders" data-step="1" aria-label="More Hiders">+</button></div></fieldset>
+          <fieldset id="round-timers"><legend class="visually-hidden">Round timers</legend>
+            <label>Hiding time<select id="hiding-time"></select></label>
+            <label>Search time<select id="search-time"></select></label>
+          </fieldset></form>
         <p id="start-hint" class="muted"></p><button id="start-match" type="button" class="primary">Start match</button>
       </section>
       <section id="selection-stage" hidden>
@@ -30,7 +53,7 @@ export class SelectionPanel {
           <fieldset id="appointment-controls"><legend>Image picker</legend><div id="picker-choices" class="radio-row"></div><button type="submit" class="secondary">Appoint picker</button></fieldset>
         </form>
         <div id="picker-controls" data-testid="picker-controls" hidden></div>
-        <div id="selection-complete" hidden><p>Pictures locked. Hiders have 90 seconds to prepare.</p><ol id="locked-manifest" data-testid="locked-manifest"></ol></div>
+        <div id="selection-complete" hidden><p>Pictures locked. Hiders have <span id="hiding-seconds">90</span> seconds to prepare.</p><ol id="locked-manifest" data-testid="locked-manifest"></ol></div>
       </section>`;
     const pickerControls = this.query('#picker-controls');
     pickerControls.innerHTML =
@@ -112,6 +135,7 @@ export class SelectionPanel {
         }
         if (!blob || blob.type !== 'image/webp' || blob.size > 1048576)
           throw Error('Choose a smaller image.');
+        const picture = await withoutCanvasProfile(blob);
         if (
           this.state?.room?.matchId !== matchId ||
           this.state?.room?.phase !== 'selection'
@@ -119,7 +143,7 @@ export class SelectionPanel {
           throw Error('Selection changed. Choose the picture again.');
         await client.uploadPicture(
           Number(this.query<HTMLSelectElement>('[data-upload-slot]').value),
-          blob,
+          picture,
         );
       } catch (error) {
         upload.setCustomValidity(
@@ -154,6 +178,26 @@ export class SelectionPanel {
           room.hiderSlots + (button.dataset.team === 'hiders' ? delta : 0),
         );
       });
+    const hiding = this.query<HTMLSelectElement>('#hiding-time');
+    const search = this.query<HTMLSelectElement>('#search-time');
+    for (const select of [hiding, search]) {
+      for (let seconds = 30; seconds <= 180; seconds += 30) {
+        select.add(
+          new Option(
+            Math.floor(seconds / 60) + (seconds % 60 ? ':30' : ':00'),
+            String(seconds * 1000),
+          ),
+        );
+      }
+      select.addEventListener('change', () => {
+        const room = this.state?.room;
+        if (room)
+          void client.configureTeams(room.seekerSlots, room.hiderSlots, {
+            hidingMs: Number(hiding.value),
+            searchMs: Number(search.value),
+          });
+      });
+    }
     this.query<HTMLFormElement>('#teams-form').addEventListener(
       'submit',
       (event) => event.preventDefault(),
@@ -215,6 +259,14 @@ export class SelectionPanel {
     this.query('#team-setup').hidden = !inLobby;
     this.query('#selection-stage').hidden = inLobby;
     this.query<HTMLFieldSetElement>('#teams-controls').disabled = !host || busy;
+    this.query<HTMLFieldSetElement>('#round-timers').disabled = !host || busy;
+    const { hidingMs, searchMs } = room.timers ?? {
+      hidingMs: 90000,
+      searchMs: 120000,
+    };
+    this.query<HTMLSelectElement>('#hiding-time').value = String(hidingMs);
+    this.query<HTMLSelectElement>('#search-time').value = String(searchMs);
+    this.query('#hiding-seconds').textContent = String(hidingMs / 1000);
     this.query('#team-summary').textContent =
       `${room.seekerSlots} Seeker${room.seekerSlots === 1 ? '' : 's'} · ${room.hiderSlots} Hider${room.hiderSlots === 1 ? '' : 's'}`;
     this.query('[data-count="seekers"]').textContent =
@@ -385,7 +437,7 @@ export class SelectionPanel {
         ...(view?.pictures ?? []).map((picture) => {
           const item = document.createElement('li');
           const preset = PRESETS.find((entry) => entry.url === picture.url);
-          item.textContent = `Picture ${picture.slot}: ${preset?.name ?? 'Preset'}`;
+          item.textContent = `Picture ${picture.slot}: ${preset?.name ?? 'Custom picture'}`;
           return item;
         }),
       );

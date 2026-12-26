@@ -45,14 +45,14 @@ stateDiagram-v2
 | `selection` without a picker | Neither Seeker is connected at the 15-second appointment deadline | `appointment_wait`. Wait 30 additional seconds for a Seeker. |
 | `appointment_wait` | First assigned Seeker reconnects before expiry | `selection`. Automatically appoint that Seeker and start 120 seconds immediately. |
 | `appointment_wait` | No Seeker returns before expiry | `lobby`. Abandon without a winner or role history update. |
-| `selection` | Picker confirms four valid slots | `hiding`. Lock pictures, assign distinct random spots once and start 90 seconds. Seekers preload backgrounds without Hider data. |
+| `selection` | Picker confirms four valid slots | `hiding`. Lock pictures, assign distinct random spots once and start the configured Hiding timer (default 90 seconds). Seekers preload backgrounds without Hider data. |
 | `selection` | Selection deadline arrives with at least one connected Seeker | `hiding`. Fill empty slots with random presets, auto-confirm all four and apply normal Hiding entry rules. |
 | `selection` | Selection deadline arrives with no connected Seeker and picker grace remaining | `selection_wait`. Fill and lock all four slots. Keep the original picker grace deadline. |
-| `selection_wait` | Either assigned Seeker reconnects strictly before grace expires | `hiding`. Use the locked pictures, assign spots once and start the full 90 seconds. |
+| `selection_wait` | Either assigned Seeker reconnects strictly before grace expires | `hiding`. Use the locked pictures, assign spots once and start the full Hiding timer. |
 | `selection_wait` | Picker grace expires | `lobby`. Apply the same abandonment rules as in selection. |
 | `selection` | Picker grace expires with no connected Seeker | `lobby`. Abandon without a winner or role history update. |
 | `hiding` | Time expires | All Seekers ready → `search`. Otherwise → `loading`, freeze Hiders and keep them hidden. |
-| `loading` | All Seekers ready, or 10 seconds elapse with at least one ready | `search`. Give the team a full 120 seconds. |
+| `loading` | All Seekers ready, or 10 seconds elapse with at least one ready | `search`. Give the team the full Search timer (default 120 seconds). |
 | `loading` | 10 seconds elapse with none ready | `lobby`. Clean up pictures. Record no winner or role history. |
 | `search` | Last ready Seeker's grace expires strictly before Search ends | `reveal`. Hiders win immediately. |
 | `search` | Search reaches zero, including a tie with grace expiry | `settling`. Freeze the scene and controls. |
@@ -117,7 +117,7 @@ At a shared timestamp, apply the following order for Search events.
 
 1. Resolve Search expiry or an earlier Seeker grace expiry. If play ends, skip switches and cues at that instant.
 2. Complete due switches for unfound Hiders. Resolve occupied destinations before sampling positions.
-3. At 60 or 90 seconds, emit one Sound Cue per unfound Hider using their current picture and horizontal position. Only ready Seekers viewing that picture hear it.
+3. At 50% or 75% of Search elapsed, emit one Sound Cue per unfound Hider using their current picture and horizontal position. Only ready Seekers viewing that picture hear it.
 4. Process incoming actions for that timestamp. A simultaneous `seeker.view` cannot move a cue to the new view.
 
 If a Forest-to-Beach switch completes exactly at 60 seconds, only Seekers already viewing Beach hear that Hider. If completion is one millisecond later, only Forest viewers hear them. The same rule applies at 90 seconds, including for disconnected Hiders.
@@ -237,7 +237,7 @@ While anyone remains connected, keep the result screen and normal Host successio
 
 ### Match timers and disconnects
 
-- Let D be Search start plus 120 seconds. Emit Sound Cues at 60 and 90 seconds for unfound Hiders in each ready Seeker's current picture. Never replay missed cues.
+- Let D be Search start plus the configured Search duration. Emit Sound Cues at 50% and 75% elapsed for unfound Hiders in each ready Seeker's current picture. Never replay missed cues.
 - During settlement require estimated tap time < D and server receipt ≤ D + 150 ms. Apply ordinary hit and cooldown checks. Cap scene rewind at 150 ms from receipt, including transit during settlement.
 - Remove a disconnected Seeker from the ready set. Require fresh readiness after decoding all pictures. During Search, losing the last ready Seeker starts grace until the earlier of D and 30 seconds from loss. A ready return strictly before expiry cancels grace. A later loss starts fresh grace. Search keeps running.
 - Late Seekers joining during Search receive current targets, caught IDs and the original deadline. Readiness cannot reopen a finished match.

@@ -1,5 +1,5 @@
 import type { Pose } from '@brush-and-seek/geometry';
-import { Match } from './selection-match';
+import { Match, roundTimers, type RoundTimers } from './selection-match';
 import type { MatchCheckpoint, Preset, MatchPhase } from './selection-match';
 import { RuleError as LobbyError } from './rule-error';
 import type { Guess, GuessTiming } from './guesses';
@@ -23,6 +23,7 @@ export type LobbyCheckpoint = {
   hostUntil: number | null;
   emptyUntil: number | null;
   closed: boolean;
+  timers?: RoundTimers;
   seekerSlots?: number;
   hiderSlots?: number;
   match?: MatchCheckpoint | null;
@@ -131,6 +132,7 @@ export class Lobby {
           : 0,
       };
     });
+    const timers = roundTimers(input.timers);
     const seekerSlots = input.seekerSlots ?? 1;
     const hiderSlots = input.hiderSlots ?? 1;
     if (
@@ -160,7 +162,9 @@ export class Lobby {
       (input.hostPlayerId !== null &&
         !players.some((p) => p.playerId === input.hostPlayerId)) ||
       (match &&
-        (match.players.length !== players.length ||
+        (match.timers.hidingMs !== timers.hidingMs ||
+          match.timers.searchMs !== timers.searchMs ||
+          match.players.length !== players.length ||
           new Set(match.players.map((p) => p.playerId)).size !==
             players.length ||
           match.players.some(
@@ -183,6 +187,7 @@ export class Lobby {
         emptyUntil: input.emptyUntil,
         closed: input.closed,
         players,
+        timers,
         seekerSlots,
         hiderSlots,
         match,
@@ -376,6 +381,7 @@ export class Lobby {
           connected,
         }),
       ),
+      timers: this.state.timers ?? roundTimers(),
       seekerSlots: this.state.seekerSlots ?? 1,
       hiderSlots: this.state.hiderSlots ?? 1,
       phase: this.phase,
@@ -439,6 +445,7 @@ export class Lobby {
     seekers: number,
     hiders: number,
     at: number,
+    timers = this.state.timers,
   ): boolean {
     this.advanceTo(at);
     this.requireHost(actor);
@@ -452,8 +459,16 @@ export class Lobby {
       hiders > 4
     )
       throw new LobbyError('INVALID_INPUT');
-    if (seekers === this.state.seekerSlots && hiders === this.state.hiderSlots)
+    const next = roundTimers(timers);
+    const current = this.state.timers ?? roundTimers();
+    if (
+      seekers === this.state.seekerSlots &&
+      hiders === this.state.hiderSlots &&
+      next.hidingMs === current.hidingMs &&
+      next.searchMs === current.searchMs
+    )
       return false;
+    this.state.timers = next;
     this.state.seekerSlots = seekers;
     this.state.hiderSlots = hiders;
     this.state.revision++;
@@ -524,6 +539,7 @@ export class Lobby {
       at,
       this.presets,
       this.random,
+      this.state.timers,
     );
     for (const player of this.state.players) player.seatUntil = null;
     this.state.emptyUntil = null;

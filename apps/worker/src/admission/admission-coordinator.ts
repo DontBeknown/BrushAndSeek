@@ -51,11 +51,18 @@ const syncSchema = z.object({
 });
 const zero = (): Usage => ({ requests: 0, duration: 0, writes: 0 });
 
-export function completionCost(seats: number, hiders: number): Usage {
+export function completionCost(
+  seats: number,
+  hiders: number,
+  activeMs = 210000,
+): Usage {
+  const extraSeconds = Math.max(0, activeMs / 1000 - 210);
+  const reservedSeconds = 420 + extraSeconds;
   return {
-    requests: seats * 420 + 200,
-    duration: 52.5,
-    writes: 6000 * (hiders * (seats + 3) + seats + 2) + 200,
+    requests: seats * reservedSeconds + 200,
+    duration: reservedSeconds / 8,
+    writes:
+      (300 + extraSeconds) * 20 * (hiders * (seats + 3) + seats + 2) + 200,
   };
 }
 

@@ -1,8 +1,11 @@
 import { expect, it } from 'vitest';
 import { Match } from './selection-match';
 import { players, presets } from './selection-fixtures';
-function fixture() {
-  const match = Match.start('cues', players, 2, 4, 1000, presets, () => 0.5);
+function fixture(searchMs = 120000) {
+  const match = Match.start('cues', players, 2, 4, 1000, presets, () => 0.5, {
+    hidingMs: 90000,
+    searchMs,
+  });
   const seekers = match
     .checkpoint()
     .players.filter((p) => p.role === 'seeker')
@@ -23,10 +26,15 @@ function fixture() {
   restored.viewPicture(seekers[1]!, 2, 93000);
   return { match: restored, seekers, hider: saved.hiders[0]! };
 }
-it.each([60000, 90000])(
-  '12: samples each ready Seeker view exactly once at Search +%i',
-  (offset) => {
-    const { match, seekers } = fixture(),
+it.each([
+  [120000, 60000],
+  [120000, 90000],
+  [30000, 15000],
+  [30000, 22500],
+])(
+  '12: Search lasting %i ms samples ready Seekers once at +%i',
+  (duration, offset) => {
+    const { match, seekers } = fixture(duration),
       at = 93000 + offset;
     match.advanceTo(at - 1);
     expect(match.takeSoundCues().filter((c) => c.at === at)).toEqual([]);

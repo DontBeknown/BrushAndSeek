@@ -16,7 +16,7 @@ export default defineConfig({
   webServer: {
     cwd: fileURLToPath(new URL('../../', import.meta.url)),
     command:
-      'npm run build:web && wrangler dev apps/worker/dev-tabs.ts --config apps/worker/wrangler.jsonc --ip 127.0.0.1 --port 8793 --local --persist-to tests/dev/.wrangler/results/rooms --log-level error --var ALLOWED_ORIGIN:https://localhost:8793',
+      'npm run build:web && wrangler dev apps/worker/dev-tabs.ts --config apps/worker/wrangler.jsonc --ip 127.0.0.1 --port 8793 --local --persist-to tests/dev/.wrangler/results/rooms --log-level error --var UPLOADS_ENABLED:true --var ALLOWED_ORIGIN:https://localhost:8793',
     url: 'https://127.0.0.1:8793',
     ignoreHTTPSErrors: true,
   },

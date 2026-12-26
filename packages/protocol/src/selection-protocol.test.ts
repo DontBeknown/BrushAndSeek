@@ -1,6 +1,23 @@
 import { expect, it } from 'vitest';
 import { lobbyActionSchema, serverEventSchema } from './index';
 
+it.each([30000, 90000, 180000, 0, 31000, 210000])(
+  'validates Lobby timer %i',
+  (hidingMs) => {
+    expect(
+      lobbyActionSchema.safeParse({
+        type: 'lobby.configure',
+        id: 'timer',
+        matchId: null,
+        data: {
+          seekerSlots: 1,
+          hiderSlots: 1,
+          timers: { hidingMs, searchMs: 60000 },
+        },
+      }).success,
+    ).toBe([30000, 90000, 180000].includes(hidingMs));
+  },
+);
 it.each([
   {
     type: 'lobby.configure',
@@ -32,6 +49,7 @@ it('03: validates a recipient selection View with assignments and a picker deadl
     players: [{ playerId: 'p1', displayName: 'Nok', connected: true }],
     seekerSlots: 1,
     hiderSlots: 1,
+    timers: { hidingMs: 30000, searchMs: 60000 },
     phase: 'selection',
     matchId: 'm1',
     revision: 3,

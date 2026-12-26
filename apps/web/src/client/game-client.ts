@@ -510,12 +510,16 @@ export class GameClient {
       data: { pose, expectedPoseRevision: own.poseRevision ?? 0 },
     });
   }
-  configureTeams(seekers: number, hiders: number): Promise<boolean> {
+  configureTeams(
+    seekers: number,
+    hiders: number,
+    timers?: PlayerView['room']['timers'],
+  ): Promise<boolean> {
     return this.sendControl({
       type: 'lobby.configure',
       id: crypto.randomUUID(),
       matchId: null,
-      data: { seekerSlots: seekers, hiderSlots: hiders },
+      data: { seekerSlots: seekers, hiderSlots: hiders, timers },
     });
   }
   startMatch(): Promise<boolean> {
@@ -683,7 +687,8 @@ export class GameClient {
         switch (event.type) {
           case 'sound.cue': {
             const { room, view, connection } = this.store.current,
-              started = view?.searchStartedAt;
+              started = view?.searchStartedAt,
+              duration = room?.timers?.searchMs ?? 120000;
             if (
               connection !== 'connected' ||
               room?.matchId !== event.matchId ||
@@ -694,7 +699,9 @@ export class GameClient {
               ) ||
               started === null ||
               started === undefined ||
-              ![60000, 90000].includes(event.serverAt - started) ||
+              ![duration / 2, duration * 0.75].includes(
+                event.serverAt - started,
+              ) ||
               event.serverAt < this.cueBaselineAt ||
               this.serverNow() - event.serverAt > 1000 ||
               this.heardCues.has(event.serverAt)

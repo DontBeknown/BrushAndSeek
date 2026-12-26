@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test';
 
-test('three local players', async ({ context }) => {
-  const players = ['Player 1', 'Player 2', 'Player 3'];
+test('local players', async ({ context }) => {
+  const players = ['Player 1', 'Player 2'];
+  if (process.env.npm_lifecycle_event !== 'dev:2') players.push('Player 3');
   const tabs = [];
   let code = '';
   for (const [index, name] of players.entries()) {
@@ -32,6 +33,7 @@ test('three local players', async ({ context }) => {
     ).toBeVisible();
     if (!index) {
       code = await tab.getByTestId('room-code').innerText();
+      if (players.length === 2) continue;
       await tab
         .getByRole('button', { name: 'More Hiders', exact: true })
         .click();
@@ -67,7 +69,7 @@ test('three local players', async ({ context }) => {
     );
     await expect(
       tab.getByTestId('roster').getByText('Connected', { exact: true }),
-    ).toHaveCount(3);
+    ).toHaveCount(players.length);
   }
   const start = host.getByRole('button', { name: 'Start match', exact: true });
   await expect(start).toBeEnabled();
@@ -76,11 +78,30 @@ test('three local players', async ({ context }) => {
     await start.click();
     for (const tab of tabs)
       await expect(tab.getByTestId('self-role')).toBeVisible();
+    const picker = (
+      await Promise.all(
+        tabs.map(async (tab) =>
+          (await tab.getByTestId('picker-controls').isVisible()) ? tab : null,
+        ),
+      )
+    ).find(Boolean)!;
+    const upload = picker.getByLabel('Upload picture');
+    await expect(upload).toBeEnabled();
+    await upload.setInputFiles('apps/web/public/presets/v2/meadow.png');
+    await expect
+      .poll(() =>
+        picker
+          .locator('[data-upload-previews] img')
+          .evaluateAll((images) =>
+            images.some(
+              (image) => (image as HTMLImageElement).naturalWidth > 0,
+            ),
+          ),
+      )
+      .toBe(true);
     return;
   }
-  console.log(
-    'Ready. Start the match in Player 1. Close all three tabs to stop.',
-  );
+  console.log('Ready. Start the match in Player 1. Close all tabs to stop.');
   await Promise.all(
     tabs.map(
       (tab) =>

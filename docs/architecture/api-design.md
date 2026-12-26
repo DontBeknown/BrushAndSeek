@@ -61,7 +61,7 @@ Paths below follow `/api/v1`. Expand `{room}` to `/rooms/{roomId}` and `{picture
 | GET `{picture}` | No body | 200 `image/webp` for an authorized upload. For presets use the static URL in Picture. |
 | GET `{room}/socket` | WebSocket upgrade with cookie and subprotocol | 101 then `state.snapshot`. Reject an invalid origin, session or version before upgrading. |
 
-**Seat** is `{roomId, playerId, hostPlayerId, expiresAt}`. **RoomView** is `{roomId, selfId, hostPlayerId, players, seekerSlots, hiderSlots, phase, matchId, revision}`. Each player has `{playerId, displayName, connected}`. In Lobby `matchId` is null. Default to one slot per team. Admit at most six seats and require the roster to match configured slots at start.
+**Seat** is `{roomId, playerId, hostPlayerId, expiresAt}`. **RoomView** is `{roomId, selfId, hostPlayerId, players, seekerSlots, hiderSlots, timers, phase, matchId, revision}`. Each player has `{playerId, displayName, connected}`. In Lobby `matchId` is null. Default to one slot per team. `timers` defaults to `{"hidingMs":90000,"searchMs":120000}` for new rooms and older views. Both values must be multiples of 30000 from 30000 through 180000. Publish confirmed settings to all seats and keep them through reconnects and rematches. Admit at most six seats and require the roster to match configured slots at start.
 
 Example request to `POST /api/v1/rooms` and its 201 response
 
@@ -108,7 +108,7 @@ Connect to `wss://<host>/api/v1/rooms/K7PD/socket`. Wait for the first snapshot 
 
 | Type | Data | Acceptance rule |
 | --- | --- | --- |
-| `lobby.configure` | `{seekerSlots, hiderSlots}` | Host in Lobby. Allow 1–2 Seekers and 1–4 Hiders. |
+| `lobby.configure` | `{seekerSlots, hiderSlots, timers?}` | Host in Lobby. Allow 1–2 Seekers and 1–4 Hiders. Optional `timers` replaces both durations. Omission preserves current values. |
 | `match.start` | `{expectedRevision}` | Host in Lobby. Apply [start checks](../game/state-machine.md#start-checks), including exact seat count and every player connected. Reserve capacity, draw roles using room history and enter selection. |
 | `match.rematch` | `{expectedRevision}` | Host after completion, scoped to the finished match. Repeat all start checks with the same seats connected, then draw roles for a fresh match ID. |
 | `lobby.return` | `{}` | Host after completion. Return to Lobby to change the roster or configuration. |
@@ -161,9 +161,9 @@ Each visible Hider has `{playerId, slot, x, y, z, pose, facing, spinAngle, strok
 | `lobby`, `selection` | Roster, then assignments and picker. | In selection with null `pickerId`, `deadlineAt` is selection entry + 15000 ms. Auto-appoint a connected Seeker at expiry. Once appointed, use first appointment time + 120000 ms. Confirm early or [auto-fill and lock](../game/state-machine.md#automatic-picture-selection) at timeout. |
 | `appointment_wait` | No picker or pictures. Reject appointment and edits. | [Wait for a Seeker](../game/state-machine.md#waiting-for-an-appointment) until the original appointment deadline + 30000 ms. Send `phase.changed` on entry and exit. On a timely return include the assigned picker and new 120-second deadline in the selection View. Otherwise abandon to Lobby. |
 | `selection_wait` | [Pictures locked](../game/state-machine.md#waiting-for-a-seeker). No Hider data or editing. | Send `phase.changed` with `deadlineAt` set to the existing picker grace deadline. Either Seeker reconnecting before expiry starts Hiding. Otherwise return to Lobby with `NO_CONNECTED_SEEKER`. |
-| `hiding` | Backgrounds behind a waiting screen. No Hider scene or deltas. | 90 seconds even if everyone is ready early. |
+| `hiding` | Backgrounds behind a waiting screen. No Hider scene or deltas. | Full `hidingMs` even if everyone is ready early. |
 | `loading` | Same restriction. Freeze Hider input. | Start when all ready or after 10 seconds with at least one ready. Otherwise abandon without a result. |
-| `search` | Ready Seekers receive all remaining Hiders, caught IDs and future cues. Late entrants receive a snapshot with the original deadline. | Up to 120 seconds from actual start. Cues at 60 and 90 seconds. |
+| `search` | Ready Seekers receive all remaining Hiders, caught IDs and future cues. Late entrants receive a snapshot with the original deadline. | Up to `searchMs` from actual start. Cues at 50% and 75% elapsed. |
 | `settling` | Frozen scene for eligible Seekers. | Up to 150 ms for pending guesses only. |
 | `reveal` | Frozen survivors only. | 10 seconds after a Hider win. Then send `phase.changed` to complete. |
 | `complete` | Winner and final caught IDs. No further guesses. | Allow rematch or return to Lobby while occupied. [Close immediately](../game/state-machine.md#closing-a-completed-room) when empty, including on entry. |
@@ -391,7 +391,7 @@ For example, reconnect at 95000 restores the same source body, pendingSwitch dea
 
 sound.cue uses the normal server envelope with current matchId, committed revision and serverAt equal to the scheduled cue time. Data is {slot, sources:[{x}]}: a slot from 1 through 4 and one through four normalized horizontal positions. There are no player IDs, paint, private checkpoints or hit history. A picture with no unfound Hiders emits no event. Only the connected ready Seeker whose authoritative viewed slot was sampled receives the event; Hiders and unready Seekers receive none.
 
-At actual Search start +60000 and +90000 ms, Match advances movement, completes due arrivals, samples unfound Hiders (including offline Hiders), then processes incoming same-time actions. A same-time seeker.view cannot redirect that cue. A private consumed-cue cursor is committed before transient delivery. Snapshots contain no cues or cursor. Restarts consume missed deadlines without replaying them; new sockets and late readiness never receive a backlog. A failed mandatory commit publishes no cue.
+At actual Search start plus half and three quarters of `searchMs` (60000 and 90000 ms by default), Match advances movement, completes due arrivals, samples unfound Hiders (including offline Hiders), then processes incoming same-time actions. A same-time seeker.view cannot redirect that cue. A private consumed-cue cursor is committed before transient delivery. Snapshots contain no cues or cursor. Restarts consume missed deadlines without replaying them; new sockets and late readiness never receive a backlog. A failed mandatory commit publishes no cue.
 
 Example: {type:"sound.cue",matchId:"m12",revision:42,serverAt:153000,data:{slot:1,sources:[{x:0.4}]}}. No acknowledgment or retry command exists. The client accepts only the two scheduled times for its current Search, rejects duplicates/old matches and pre-connection timestamps, and drops delivery older than 1000 ms. Unlocking browser audio never buffers or replays missed cues. Live events may refer to the prior viewed slot when a same-time view change is already predicted locally; the server event remains authoritative.
 
