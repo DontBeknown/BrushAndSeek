@@ -17,6 +17,8 @@ import { RoomStore, RoomSaveError } from '../storage/room-store';
 import type { StoredSeat } from '../storage/room-store';
 import { probe, observe, estimateGuess } from './guess-timing';
 import { readWebp, validateWebp } from './webp';
+import { completionCost } from '../admission/admission-coordinator';
+import type { Usage } from '../admission/admission-coordinator';
 import {
   HttpError,
   errorResponse,
@@ -60,6 +62,15 @@ export class RoomObject extends DurableObject<Env> {
   private readonly store: RoomStore;
   private recovering = true;
   private decoding = false;
+  private readonly epoch = crypto.randomUUID();
+  private readonly totals: Usage = { requests: 0, duration: 0, writes: 0 };
+  private meterAt = Date.now();
+  private nextAdmissionAt = Date.now();
+  private admissionSignature = '';
+  private readonly traffic = new Map<
+    string,
+    { until: number; messages: number; updates: number }
+  >();
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     this.store = new RoomStore(ctx.storage, serverRandom, PRESETS);
@@ -99,6 +110,7 @@ export class RoomObject extends DurableObject<Env> {
     return result!;
   }
   override async fetch(request: Request): Promise<Response> {
+    this.totals.requests += 2;
     const at = Date.now();
     try {
       if (
@@ -417,8 +429,26 @@ export class RoomObject extends DurableObject<Env> {
       absolute_warning_for: null,
       expired: 0,
     };
-    lobby.join({ playerId: seat.player_id, displayName }, at);
-    this.store.commit(lobby, [...this.store.seats(), seat]);
+    const decision = await this.reserveAdmission({
+      roomId: lobby.checkpoint().roomId,
+      key: seat.player_id,
+      kind: 'seat',
+      revision: lobby.checkpoint().revision + 1,
+    });
+    if (!decision.ok)
+      throw new HttpError(
+        503,
+        decision.code,
+        decision.message,
+        decision.retryAfterMs,
+      );
+    try {
+      lobby.join({ playerId: seat.player_id, displayName }, at);
+      this.store.commit(lobby, [...this.store.seats(), seat]);
+    } catch (error) {
+      await this.syncAdmission(this.store.load(), true);
+      throw error;
+    }
     await this.schedule(lobby);
     return json(this.seatView(lobby, seat), 201, {
       'Set-Cookie': guestCookie(lobby.checkpoint().roomId, token),
@@ -711,7 +741,9 @@ export class RoomObject extends DurableObject<Env> {
       await this.ctx.storage.deleteAlarm();
       return;
     }
+    await this.syncAdmission(lobby);
     const deadlines: number[] = [];
+    deadlines.push(this.nextAdmissionAt);
     if (lobby.checkpoint().match?.winner === null)
       deadlines.push(this.store.checkpointAt() + 5000);
     const lobbyDeadline = lobby.nextDeadline();
@@ -735,13 +767,92 @@ export class RoomObject extends DurableObject<Env> {
   }
 
   private async releaseReservation(_roomId: string): Promise<void> {
-    // shortcut: no reservations exist before ticket 17; wire its idempotent release here when added.
+    await this.env.ADMISSION.getByName('global').release(_roomId);
+    for (const intent of this.store.admissionIntents())
+      this.store.clearIntent(intent.key);
+  }
+
+  private async reserveAdmission(input: {
+    roomId: string;
+    key: string;
+    kind: 'seat' | 'match';
+    revision: number;
+    cost?: Usage;
+  }) {
+    this.store.reserveIntent(
+      input.roomId,
+      input.key,
+      input.kind,
+      input.revision,
+    );
+    await this.ctx.storage.setAlarm(Date.now() + 1000);
+    try {
+      const decision =
+        await this.env.ADMISSION.getByName('global').reserve(input);
+      if (!decision.ok) this.store.clearIntent(input.key);
+      return decision;
+    } catch {
+      throw new HttpError(
+        503,
+        'UNAVAILABLE',
+        'Admission is temporarily unavailable. Existing games continue.',
+        1000,
+      );
+    }
+  }
+  private async syncAdmission(
+    lobby: Lobby | null,
+    force = false,
+  ): Promise<void> {
+    const state = lobby?.checkpoint(),
+      intents = this.store.admissionIntents();
+    const roomId = state?.roomId ?? intents[0]?.room_id;
+    if (!roomId) return;
+    const active = state?.match?.winner === null ? state.match.matchId : null;
+    const seats = state?.players.map((p) => p.playerId) ?? [];
+    const signature = JSON.stringify({ seats, active });
+    try {
+      const coordinator = this.env.ADMISSION.getByName('global');
+      for (const intent of intents) {
+        if (
+          intent.kind === 'seat'
+            ? !seats.includes(intent.key)
+            : intent.key !== active
+        )
+          await coordinator.release(intent.room_id, intent.key);
+        this.store.clearIntent(intent.key);
+      }
+      if (!state) return;
+      if (
+        force ||
+        signature !== this.admissionSignature ||
+        Date.now() >= this.nextAdmissionAt
+      ) {
+        this.totals.duration += Math.max(0, Date.now() - this.meterAt) / 8000;
+        this.meterAt = Date.now();
+        this.totals.writes = this.store.written();
+        await coordinator.sync({
+          roomId,
+          revision: state.revision,
+          seats,
+          matchId: active,
+          epoch: this.epoch,
+          totals: this.totals,
+        });
+        this.admissionSignature = signature;
+        this.nextAdmissionAt = Date.now() + 5000;
+      }
+    } catch {
+      this.nextAdmissionAt = Date.now() + 1000;
+    }
+    if (!state) await this.ctx.storage.setAlarm(Date.now() + 1000);
   }
 
   override alarm(): Promise<void> {
     return this.serialized(async () => {
       const lobby = this.store.load();
       if (lobby) await this.settle(lobby, Date.now());
+      else await this.syncAdmission(null, true);
     });
   }
 
@@ -767,12 +878,38 @@ export class RoomObject extends DurableObject<Env> {
     message: string | ArrayBuffer,
   ): Promise<void> {
     const at = Date.now();
+    this.totals.requests += 0.05;
     return this.serialized(async () => {
       const connection = connectionOf(socket);
       const initial = connection && this.store.seatById(connection.playerId);
       const lobby = this.store.load();
       if (!lobby || !initial || initial.generation !== connection?.generation)
         return;
+      const bytes =
+        typeof message === 'string'
+          ? new TextEncoder().encode(message).byteLength
+          : message.byteLength;
+      if (bytes > MAX_FRAME_BYTES) {
+        socket.close(1009, 'Message too large');
+        return;
+      }
+      const traffic = this.countTraffic(initial.player_id, at);
+      if (++traffic.messages > 60) {
+        this.send(
+          socket,
+          lobby,
+          'error',
+          {
+            code: 'RATE_LIMITED',
+            message: 'Too many messages. Wait before sending more.',
+            retryAfterMs: Math.max(1, traffic.until - at),
+          },
+          at,
+        );
+        if (traffic.messages >= 63)
+          socket.close(1008, 'Message budget exceeded');
+        return;
+      }
       let input: unknown;
       if (
         typeof message === 'string' &&
@@ -1083,21 +1220,45 @@ export class RoomObject extends DurableObject<Env> {
           );
           break;
         case 'match.start':
-          lobby.start(
-            seat.player_id,
-            action.data.expectedRevision,
-            crypto.randomUUID(),
-            at,
-          );
+        case 'match.rematch': {
+          await this.syncAdmission(lobby, true);
+          const candidate = Lobby.restore(
+              lobby.checkpoint(),
+              serverRandom,
+              PRESETS,
+            ),
+            matchId = crypto.randomUUID();
+          if (action.type === 'match.start')
+            candidate.start(
+              seat.player_id,
+              action.data.expectedRevision,
+              matchId,
+              at,
+            );
+          else
+            candidate.rematch(
+              seat.player_id,
+              action.data.expectedRevision,
+              matchId,
+              at,
+            );
+          const state = candidate.checkpoint();
+          const decision = await this.reserveAdmission({
+            roomId: state.roomId,
+            key: matchId,
+            kind: 'match',
+            revision: state.revision,
+            cost: completionCost(state.players.length, state.hiderSlots!),
+          });
+          if (!decision.ok)
+            failure = {
+              code: decision.code,
+              message: decision.message,
+              retryAfterMs: decision.retryAfterMs,
+            };
+          else lobby = candidate;
           break;
-        case 'match.rematch':
-          lobby.rematch(
-            seat.player_id,
-            action.data.expectedRevision,
-            crypto.randomUUID(),
-            at,
-          );
-          break;
+        }
         case 'lobby.return':
           lobby.returnToLobby(seat.player_id, at);
           break;
@@ -1128,6 +1289,17 @@ export class RoomObject extends DurableObject<Env> {
           );
           break;
         case 'hider.update':
+          if (++this.countTraffic(seat.player_id, at).updates > 20) {
+            failure = {
+              code: 'RATE_LIMITED',
+              message: 'Wait before sending more Hider updates.',
+              retryAfterMs: Math.max(
+                1,
+                this.countTraffic(seat.player_id, at).until - at,
+              ),
+            };
+            break;
+          }
           lobby.updateHider(seat.player_id, action.data, at);
           break;
         case 'seeker.view':
@@ -1147,7 +1319,8 @@ export class RoomObject extends DurableObject<Env> {
         }
       }
     } catch (error: unknown) {
-      if (!(error instanceof LobbyError)) throw error;
+      if (!(error instanceof LobbyError) && !(error instanceof HttpError))
+        throw error;
       failure = httpErrorSchema.parse(await errorResponse(error).json()).error;
     }
     const changed = lobby.checkpoint().revision !== before;
@@ -1238,6 +1411,20 @@ export class RoomObject extends DurableObject<Env> {
     if (warned) this.status(socket, lobby, seat, at);
   }
 
+  private countTraffic(playerId: string, at: number) {
+    for (const [id, value] of this.traffic)
+      if (at >= value.until) this.traffic.delete(id);
+    let traffic = this.traffic.get(playerId);
+    if (!traffic || at >= traffic.until) {
+      traffic = {
+        until: Math.floor(at / 1000) * 1000 + 1000,
+        messages: 0,
+        updates: 0,
+      };
+      this.traffic.set(playerId, traffic);
+    }
+    return traffic;
+  }
   override webSocketClose(socket: WebSocket, code: number): Promise<void> {
     const at = Date.now();
     return this.serialized(async () => {

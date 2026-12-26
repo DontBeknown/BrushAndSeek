@@ -10,6 +10,7 @@ export class HttpError extends Error {
     public readonly status: number,
     public readonly code: WireError['code'],
     message: string,
+    public readonly retryAfterMs?: number,
   ) {
     super(message);
   }
@@ -29,8 +30,17 @@ export function json(
 export function errorResponse(error: unknown): Response {
   if (error instanceof HttpError)
     return json(
-      { error: { code: error.code, message: error.message } },
+      {
+        error: {
+          code: error.code,
+          message: error.message,
+          ...(error.retryAfterMs ? { retryAfterMs: error.retryAfterMs } : {}),
+        },
+      },
       error.status,
+      error.retryAfterMs
+        ? { 'Retry-After': String(Math.ceil(error.retryAfterMs / 1000)) }
+        : undefined,
     );
   if (error instanceof LobbyError) {
     if (

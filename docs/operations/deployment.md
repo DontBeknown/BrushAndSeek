@@ -41,7 +41,12 @@ Example staging config, relative to `apps/worker/`. Replace the example domain w
     "ALLOWED_ORIGIN": "https://staging.example.com",
     "PLAYER_CAP": "12",
     "UPLOADS_ENABLED": "false",
-    "STARTS_ENABLED": "true"
+    "STARTS_ENABLED": "true",
+    "DAILY_REQUESTS": "100000",
+    "DAILY_DURATION": "13000",
+    "DAILY_WRITES": "100000",
+    "ROOM_CREATION_LIMIT": "5",
+    "SOURCE_ATTEMPT_LIMIT": "30"
   },
   "durable_objects": {
     "bindings": [

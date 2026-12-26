@@ -873,7 +873,11 @@ export class GameClient {
             if (event.replyTo === this.pendingConfirmation)
               this.pendingConfirmation = null;
             this.store.update({
-              error: event.data.message,
+              error:
+                event.data.message +
+                (event.data.retryAfterMs
+                  ? ` Try again in ${Math.ceil(event.data.retryAfterMs / 1000)} seconds.`
+                  : ''),
               confirmationPending: this.pendingConfirmation !== null,
             });
             break;

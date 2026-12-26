@@ -47,3 +47,31 @@ for (const viewport of [
     ).toBe(true);
   });
 }
+
+test('17: capacity rejection preserves entry and explains the retry delay', async ({
+  page,
+}) => {
+  await page.route('**/api/v1/rooms', (route) =>
+    route.fulfill({
+      status: 503,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        error: {
+          code: 'CAPACITY_LIMIT',
+          message: 'The player limit is reached.',
+          retryAfterMs: 30000,
+        },
+      }),
+    }),
+  );
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Create room', exact: true }).click();
+  await page.getByLabel('Your name', { exact: true }).fill('Fixture');
+  await page.getByRole('button', { name: 'Create room', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText(
+    'Try again in 30 seconds',
+  );
+  await expect(page.getByLabel('Your name', { exact: true })).toHaveValue(
+    'Fixture',
+  );
+});

@@ -1,5 +1,6 @@
 import { HttpError, errorResponse, requireOrigin, json } from './room/http';
 export { RoomObject } from './room/room-object';
+export { AdmissionCoordinator } from './admission/admission-coordinator';
 
 export default {
   async fetch(request, env): Promise<Response> {
@@ -14,6 +15,17 @@ export default {
       )
         requireOrigin(request, env.ALLOWED_ORIGIN);
       if (request.method === 'POST' && url.pathname === '/api/v1/rooms') {
+        const decision = await env.ADMISSION.getByName('global').allowSource({
+          source: request.headers.get('CF-Connecting-IP') ?? 'local',
+          kind: 'create',
+        });
+        if (!decision.ok)
+          throw new HttpError(
+            429,
+            decision.code,
+            decision.message,
+            decision.retryAfterMs,
+          );
         for (let attempt = 0; attempt < 3; attempt++) {
           const roomId = crypto
             .randomUUID()
@@ -49,10 +61,34 @@ export default {
         ((request.method === 'GET' && (!route[2] || route[2] === 'socket')) ||
           (request.method === 'POST' &&
             (route[2] === 'join' || route[2] === 'leave')))
-      )
+      ) {
+        if (route[2] === 'join' || route[2] === 'socket') {
+          const decision = await env.ADMISSION.getByName('global').allowSource({
+            source: request.headers.get('CF-Connecting-IP') ?? 'local',
+            kind: 'attempt',
+          });
+          if (!decision.ok)
+            throw new HttpError(
+              429,
+              decision.code,
+              decision.message,
+              decision.retryAfterMs,
+            );
+        }
         return env.ROOMS.getByName(route[1]).fetch(request);
+      }
       throw new HttpError(404, 'INVALID_INPUT', 'Unknown API route.');
     } catch (error: unknown) {
+      if (error instanceof HttpError && [429, 503].includes(error.status))
+        console.info(
+          JSON.stringify({
+            at: Date.now(),
+            operation: 'admission',
+            code: error.code,
+            sizeBucket: 'not-recorded',
+            correlationId: crypto.randomUUID().slice(0, 8),
+          }),
+        );
       return errorResponse(error);
     }
   },

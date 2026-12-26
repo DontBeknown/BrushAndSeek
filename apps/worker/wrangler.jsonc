@@ -13,11 +13,23 @@
   "vars": {
     "ALLOWED_ORIGIN": "https://localhost:8787",
     "UPLOADS_ENABLED": "false",
+    "PLAYER_CAP": "12",
+    "DAILY_REQUESTS": "100000",
+    "DAILY_DURATION": "13000",
+    // Synthetic local budget; staging must use the actual allowance (100000).
+    "DAILY_WRITES": "10000000",
+    "ROOM_CREATION_LIMIT": "5",
+    "SOURCE_ATTEMPT_LIMIT": "30",
+    "STARTS_ENABLED": "true",
   },
   "durable_objects": {
-    "bindings": [{ "name": "ROOMS", "class_name": "RoomObject" }],
+    "bindings": [
+      { "name": "ROOMS", "class_name": "RoomObject" },
+      { "name": "ADMISSION", "class_name": "AdmissionCoordinator" },
+    ],
   },
   "exports": {
     "RoomObject": { "type": "durable-object", "storage": "sqlite" },
+    "AdmissionCoordinator": { "type": "durable-object", "storage": "sqlite" },
   },
 }

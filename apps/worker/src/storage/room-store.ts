@@ -53,6 +53,7 @@ export class RoomSaveError extends Error {
 }
 
 export class RoomStore {
+  private writtenRows = 0;
   constructor(
     private readonly storage: DurableObjectStorage,
     private readonly random?: () => number,
@@ -68,6 +69,9 @@ export class RoomStore {
       absolute_expires_at INTEGER NOT NULL, generation TEXT, idle_warning_for INTEGER,
       absolute_warning_for INTEGER, expired INTEGER NOT NULL DEFAULT 0
     )`);
+    storage.sql.exec(
+      'CREATE TABLE IF NOT EXISTS admission_intents (room_id TEXT NOT NULL, key TEXT PRIMARY KEY, kind TEXT NOT NULL, revision INTEGER NOT NULL)',
+    );
     // Additive migration preserves ticket 01 sessions and their original deadlines.
     this.addColumn('room', 'checkpoint', 'TEXT');
     this.addColumn('room', 'checkpoint_at', 'INTEGER NOT NULL DEFAULT 0');
@@ -93,17 +97,17 @@ export class RoomStore {
   }
 
   private addColumn(table: string, name: string, type: string): void {
-    const columns = this.storage.sql
-      .exec<{ name: string }>(`PRAGMA table_info(${table})`)
-      .toArray();
+    const columns = this.exec<{ name: string }>(
+      `PRAGMA table_info(${table})`,
+    ).toArray();
     if (!columns.some((column) => column.name === name))
-      this.storage.sql.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`);
+      this.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`);
   }
 
   load(): Lobby | null {
-    const row = this.storage.sql
-      .exec<StoredRoom>('SELECT * FROM room WHERE singleton = 1')
-      .toArray()[0];
+    const row = this.exec<StoredRoom>(
+      'SELECT * FROM room WHERE singleton = 1',
+    ).toArray()[0];
     if (!row) return null;
     if (row.checkpoint !== null) {
       const checkpoint: unknown = JSON.parse(row.checkpoint);
@@ -131,48 +135,42 @@ export class RoomStore {
   }
 
   seats(): StoredSeat[] {
-    return this.storage.sql
-      .exec<StoredSeat>('SELECT * FROM seats ORDER BY join_order')
-      .toArray();
+    return this.exec<StoredSeat>(
+      'SELECT * FROM seats ORDER BY join_order',
+    ).toArray();
   }
   upload(matchId: string, slot: number): StoredUpload | null {
     return (
-      this.storage.sql
-        .exec<StoredUpload>(
-          'SELECT * FROM uploads WHERE match_id = ? AND slot = ?',
-          matchId,
-          slot,
-        )
-        .toArray()[0] ?? null
+      this.exec<StoredUpload>(
+        'SELECT * FROM uploads WHERE match_id = ? AND slot = ?',
+        matchId,
+        slot,
+      ).toArray()[0] ?? null
     );
   }
   deleteUploads(matchId: string): void {
-    this.storage.sql.exec('DELETE FROM uploads WHERE match_id = ?', matchId);
+    this.exec('DELETE FROM uploads WHERE match_id = ?', matchId);
   }
   checkpointAt(): number {
     return (
-      this.storage.sql
-        .exec<{ checkpoint_at: number }>(
-          'SELECT checkpoint_at FROM room WHERE singleton = 1',
-        )
-        .toArray()[0]?.checkpoint_at ?? 0
+      this.exec<{ checkpoint_at: number }>(
+        'SELECT checkpoint_at FROM room WHERE singleton = 1',
+      ).toArray()[0]?.checkpoint_at ?? 0
     );
   }
   closureReleased(): boolean {
     return (
-      this.storage.sql
-        .exec<{ closure_released: number }>(
-          'SELECT closure_released FROM room WHERE singleton = 1',
-        )
-        .toArray()[0]?.closure_released === 1
+      this.exec<{ closure_released: number }>(
+        'SELECT closure_released FROM room WHERE singleton = 1',
+      ).toArray()[0]?.closure_released === 1
     );
   }
   finishClosure(lobby: Lobby): void {
     const state = lobby.checkpoint();
     if (!state.closed) throw new Error('Room is still open');
     this.transaction(() => {
-      this.storage.sql.exec('DELETE FROM match_results');
-      this.storage.sql.exec(
+      this.exec('DELETE FROM match_results');
+      this.exec(
         'UPDATE room SET revision = ?, checkpoint = ?, closure_released = 1 WHERE singleton = 1',
         state.revision + 1,
         JSON.stringify({
@@ -186,27 +184,27 @@ export class RoomStore {
   }
   seatByDigest(digest: string): StoredSeat | null {
     return (
-      this.storage.sql
-        .exec<StoredSeat>('SELECT * FROM seats WHERE token_digest = ?', digest)
-        .toArray()[0] ?? null
+      this.exec<StoredSeat>(
+        'SELECT * FROM seats WHERE token_digest = ?',
+        digest,
+      ).toArray()[0] ?? null
     );
   }
   seatById(playerId: string): StoredSeat | null {
     return (
-      this.storage.sql
-        .exec<StoredSeat>('SELECT * FROM seats WHERE player_id = ?', playerId)
-        .toArray()[0] ?? null
+      this.exec<StoredSeat>(
+        'SELECT * FROM seats WHERE player_id = ?',
+        playerId,
+      ).toArray()[0] ?? null
     );
   }
   confirmation(playerId: string, actionId: string): StoredConfirmation | null {
     return (
-      this.storage.sql
-        .exec<StoredConfirmation>(
-          'SELECT * FROM confirmations WHERE player_id = ? AND action_id = ?',
-          playerId,
-          actionId,
-        )
-        .toArray()[0] ?? null
+      this.exec<StoredConfirmation>(
+        'SELECT * FROM confirmations WHERE player_id = ? AND action_id = ?',
+        playerId,
+        actionId,
+      ).toArray()[0] ?? null
     );
   }
 
@@ -216,14 +214,12 @@ export class RoomStore {
     actionId: string,
   ): StoredActionReply | null {
     return (
-      this.storage.sql
-        .exec<StoredActionReply>(
-          'SELECT * FROM action_replies WHERE player_id = ? AND scope = ? AND action_id = ?',
-          playerId,
-          scope,
-          actionId,
-        )
-        .toArray()[0] ?? null
+      this.exec<StoredActionReply>(
+        'SELECT * FROM action_replies WHERE player_id = ? AND scope = ? AND action_id = ?',
+        playerId,
+        scope,
+        actionId,
+      ).toArray()[0] ?? null
     );
   }
 
@@ -238,18 +234,16 @@ export class RoomStore {
   ): void {
     const state = lobby.checkpoint();
     this.transaction(() => {
-      const previous = this.storage.sql
-        .exec<{ revision: number }>(
-          'SELECT revision FROM room WHERE singleton = 1',
-        )
-        .toArray()[0];
+      const previous = this.exec<{ revision: number }>(
+        'SELECT revision FROM room WHERE singleton = 1',
+      ).toArray()[0];
       if (previous && previous.revision > state.revision)
         throw new Error('Stale room save');
       // The result, history in the checkpoint, and action reply share this transaction.
       const match = state.match;
       if (match?.winner && match.endedAt !== null) {
         if (!match.historyRecorded) throw new Error('Outcome history missing');
-        this.storage.sql.exec(
+        this.exec(
           'INSERT INTO match_results VALUES (?, ?, ?, ?) ON CONFLICT(match_id) DO NOTHING',
           match.matchId,
           match.winner,
@@ -259,7 +253,7 @@ export class RoomStore {
           ),
         );
       }
-      this.storage.sql.exec(
+      this.exec(
         'INSERT INTO room (singleton, room_id, host_player_id, revision, checkpoint, checkpoint_at) VALUES (1, ?, ?, ?, ?, ?) ON CONFLICT(singleton) DO UPDATE SET host_player_id = excluded.host_player_id, revision = excluded.revision, checkpoint = excluded.checkpoint, checkpoint_at = excluded.checkpoint_at',
         state.roomId,
         state.hostPlayerId,
@@ -269,7 +263,7 @@ export class RoomStore {
       );
       if (effects.upload) {
         const u = effects.upload;
-        this.storage.sql.exec(
+        this.exec(
           'INSERT INTO uploads VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(match_id, slot) DO UPDATE SET version = excluded.version, width = excluded.width, height = excluded.height, bytes = excluded.bytes',
           u.match_id,
           u.slot,
@@ -279,11 +273,9 @@ export class RoomStore {
           u.bytes,
         );
       }
-      for (const u of this.storage.sql
-        .exec<Pick<StoredUpload, 'match_id' | 'slot' | 'version'>>(
-          'SELECT match_id, slot, version FROM uploads',
-        )
-        .toArray()) {
+      for (const u of this.exec<
+        Pick<StoredUpload, 'match_id' | 'slot' | 'version'>
+      >('SELECT match_id, slot, version FROM uploads').toArray()) {
         const retained =
           !state.closed &&
           state.match &&
@@ -293,7 +285,7 @@ export class RoomStore {
             (p) => p.slot === u.slot && p.presetId === u.version,
           );
         if (!retained)
-          this.storage.sql.exec(
+          this.exec(
             'DELETE FROM uploads WHERE match_id = ? AND slot = ? AND version = ?',
             u.match_id,
             u.slot,
@@ -301,30 +293,27 @@ export class RoomStore {
           );
       }
       if (state.closed) {
-        this.storage.sql.exec('DELETE FROM seats');
-        this.storage.sql.exec('DELETE FROM confirmations');
-        this.storage.sql.exec('DELETE FROM action_replies');
+        this.exec('DELETE FROM seats');
+        this.exec('DELETE FROM confirmations');
+        this.exec('DELETE FROM action_replies');
         return;
       }
       const retained = new Set(state.players.map((player) => player.playerId));
       for (const old of this.seats())
         if (!retained.has(old.player_id)) {
-          this.storage.sql.exec(
+          this.exec(
             'DELETE FROM confirmations WHERE player_id = ?',
             old.player_id,
           );
-          this.storage.sql.exec(
+          this.exec(
             'DELETE FROM action_replies WHERE player_id = ?',
             old.player_id,
           );
-          this.storage.sql.exec(
-            'DELETE FROM seats WHERE player_id = ?',
-            old.player_id,
-          );
+          this.exec('DELETE FROM seats WHERE player_id = ?', old.player_id);
         }
       for (const seat of seats)
         if (retained.has(seat.player_id))
-          this.storage.sql.exec(
+          this.exec(
             `INSERT INTO seats
       (player_id, display_name, join_order, token_digest, idle_expires_at, absolute_expires_at, generation, idle_warning_for, absolute_warning_for, expired)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(player_id) DO UPDATE SET
@@ -343,7 +332,7 @@ export class RoomStore {
           );
       const confirmation = effects.confirmation;
       if (confirmation)
-        this.storage.sql.exec(
+        this.exec(
           'INSERT INTO confirmations VALUES (?, ?, ?, ?)',
           confirmation.player_id,
           confirmation.action_id,
@@ -352,7 +341,7 @@ export class RoomStore {
         );
       if (effects.reply) {
         const reply = effects.reply;
-        this.storage.sql.exec(
+        this.exec(
           'INSERT INTO action_replies VALUES (?, ?, ?, ?, ?)',
           reply.player_id,
           reply.scope,
@@ -362,6 +351,41 @@ export class RoomStore {
         );
       }
     });
+  }
+  private exec<
+    T extends Record<string, SqlStorageValue> = Record<string, SqlStorageValue>,
+  >(query: string, ...bindings: SqlStorageValue[]): SqlStorageCursor<T> {
+    const cursor = this.storage.sql.exec<T>(query, ...bindings);
+    this.writtenRows += cursor.rowsWritten;
+    return cursor;
+  }
+  written(): number {
+    return this.writtenRows;
+  }
+  admissionIntents() {
+    return this.exec<{
+      room_id: string;
+      key: string;
+      kind: string;
+      revision: number;
+    }>('SELECT * FROM admission_intents').toArray();
+  }
+  reserveIntent(
+    roomId: string,
+    key: string,
+    kind: 'seat' | 'match',
+    revision: number,
+  ): void {
+    this.exec(
+      'INSERT INTO admission_intents VALUES (?, ?, ?, ?)',
+      roomId,
+      key,
+      kind,
+      revision,
+    );
+  }
+  clearIntent(key: string): void {
+    this.exec('DELETE FROM admission_intents WHERE key = ?', key);
   }
   private transaction(operation: () => void): void {
     try {

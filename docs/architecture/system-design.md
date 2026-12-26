@@ -233,3 +233,9 @@ Each row models one room layout at 20 incoming messages per second per player. T
 4. Project a full day from observed traffic, including overhead. Raise the cap only when every tracked daily quota stays below 80% and all gameplay checks pass. If a check fails, keep the previous cap, identify the limiting resource and repeat the failed scenario.
 
 Record the date, room layout, peak players, run duration, devices, networks, frame times, latency percentiles, errors and quota deltas for each run. Report the highest passing tested load separately from daily session estimates.
+
+### Local admission implementation (ticket 17)
+
+The SQLite coordinator serializes reservations by stable seat/Match keys, preserves live holds across UTC rollover and reconciles cumulative room meters every five seconds or at a reservation change. Room-side persisted intents compensate failed local commits or uncertain RPC acknowledgments; closure tombstones prevent late resurrection. Repeated and older meter reports cannot reduce usage. Estimated requests include HTTP, socket equivalents and coordinator calls; duration uses elapsed room lifetime at 128 MiB, and writes count room SQL plus coordinator overhead. Reconcile these estimates with provider usage before release.
+
+Completion reserves 420 seconds of request/duration traffic and 300 seconds of high-rate Hider writes and a conservative upper bound on the current immediate-save write pattern. A six-seat Match projects 264,200 row writes, exceeding the documented 100,000 daily allowance. The local config uses a synthetic 10,000,000-write budget for regression tests; it is not a release budget. Staging must retain the actual allowance and deny unsafe starts until persistence is optimized and measured. Daily 15-player-hour qualification has not passed. Cap stays 12; uploads stay disabled.

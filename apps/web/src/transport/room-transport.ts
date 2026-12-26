@@ -89,7 +89,10 @@ export class HttpRoomTransport implements RoomTransport {
       const parsed = httpErrorSchema.safeParse(body);
       throw new Error(
         parsed.success
-          ? parsed.data.error.message
+          ? parsed.data.error.message +
+              (parsed.data.error.retryAfterMs
+                ? ` Try again in ${Math.ceil(parsed.data.error.retryAfterMs / 1000)} seconds.`
+                : '')
           : 'Could not reach the room. Try again.',
       );
     }

@@ -228,9 +228,7 @@ it.each([2, 6])(
         state.storage.sql.exec('SELECT * FROM match_results').toArray(),
       ).toHaveLength(count === 2 ? 1 : 0);
       if (count === 2)
-        await expect(state.storage.getAlarm()).resolves.toBeGreaterThan(
-          at + 96001,
-        );
+        await expect(state.storage.getAlarm()).resolves.toBe(at + 96001);
     });
     for (const frame of raw)
       expect(frame).not.toMatch(

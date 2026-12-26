@@ -8,6 +8,7 @@ export default defineConfig({
     }),
   ],
   test: {
+    setupFiles: ['./apps/worker/test/setup.ts'],
     include: ['apps/worker/test/**/*.test.ts'],
   },
 });

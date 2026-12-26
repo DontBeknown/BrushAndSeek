@@ -16,7 +16,7 @@ export default defineConfig({
   },
   webServer: {
     command:
-      'npm run build:web && wrangler dev --config apps/worker/wrangler.jsonc --persist-to .wrangler/e2e --log-level error',
+      'npm run build:web && wrangler dev --config apps/worker/wrangler.jsonc --persist-to .wrangler/e2e --log-level error --var PLAYER_CAP:90 --var ROOM_CREATION_LIMIT:1000 --var SOURCE_ATTEMPT_LIMIT:1000',
     url: 'https://localhost:8787',
     ignoreHTTPSErrors: true,
     reuseExistingServer: false,

@@ -220,12 +220,14 @@ export const errorSchema = z.object({
     'OUT_OF_BOUNDS',
     'SEQ_GAP',
     'RATE_LIMITED',
+    'CAPACITY_LIMIT',
     'UNAVAILABLE',
     'TOO_LARGE',
     'UNSUPPORTED_MEDIA',
   ]),
   message: z.string(),
   expectedSeq: z.number().int().positive().optional(),
+  retryAfterMs: z.number().int().positive().optional(),
 });
 export type WireError = z.infer<typeof errorSchema>;
 export const httpErrorSchema = z.object({ error: errorSchema });
