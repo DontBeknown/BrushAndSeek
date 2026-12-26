@@ -6,11 +6,251 @@ import {
 } from 'cloudflare:test';
 import { afterEach, expect, it, vi } from 'vitest';
 import { PRESETS } from '@brush-and-seek/protocol';
-import { origin, connect } from './guests';
+import { origin, connect, joinGuest } from './guests';
 import { RoomStore, RoomSaveError } from '../src/storage/room-store';
 
 afterEach(() => vi.restoreAllMocks());
 import { at, command, sync, fixture } from './match-fixture';
+
+async function closeAll(f: Awaited<ReturnType<typeof fixture>>) {
+  for (const c of f.connections) c.socket.close(1000);
+  await expect
+    .poll(() =>
+      runInDurableObject(
+        f.stub,
+        (_instance, state) =>
+          new RoomStore(state.storage, () => 0, PRESETS)
+            .load()!
+            .checkpoint()
+            .players.filter((p) => p.connected).length,
+      ),
+    )
+    .toBe(0);
+}
+
+it('15: a failed last-disconnect save retries closure using the surviving sockets', async () => {
+  const f = await fixture();
+  vi.spyOn(Date, 'now').mockReturnValue(at + 220150);
+  await runDurableObjectAlarm(f.stub);
+  await runInDurableObject(f.stub, (_instance, state) => {
+    state.storage.sql.exec(
+      "CREATE TRIGGER fail_close BEFORE UPDATE ON room WHEN json_extract(NEW.checkpoint, '$.closed') = 1 BEGIN SELECT RAISE(ABORT, 'injected close failure'); END",
+    );
+  });
+  for (const c of f.connections) c.socket.close(1000);
+  await expect
+    .poll(() =>
+      runInDurableObject(f.stub, (_instance, state) =>
+        state.storage.getAlarm(),
+      ),
+    )
+    .toBe(at + 221150);
+  await runInDurableObject(f.stub, (_instance, state) => {
+    expect(
+      new RoomStore(state.storage, () => 0, PRESETS).load()!.checkpoint()
+        .closed,
+    ).toBe(false);
+    state.storage.sql.exec('DROP TRIGGER fail_close');
+  });
+  vi.spyOn(Date, 'now').mockReturnValue(at + 221150);
+  await runDurableObjectAlarm(f.stub);
+  await runInDurableObject(f.stub, (_instance, state) => {
+    expect(
+      new RoomStore(state.storage, () => 0, PRESETS).closureReleased(),
+    ).toBe(true);
+  });
+});
+
+it.each([2, 6])(
+  '15: %i seats close after the full empty Reveal, release once and erase private data',
+  async (count) => {
+    const f = await fixture(count);
+    let releases = 0;
+    await runInDurableObject(f.stub, (instance, state) => {
+      Object.assign(instance, {
+        releaseReservation: async (roomId: string) => {
+          expect(roomId).toBe(f.guests[0]!.seat.roomId);
+          expect(await state.storage.getAlarm()).toBe(Date.now() + 1000);
+          const store = new RoomStore(state.storage, () => 0, PRESETS);
+          expect(
+            store
+              .load()!
+              .checkpoint()
+              .players.every((p) => p.completedMatches === 1),
+          ).toBe(true);
+          expect(
+            state.storage.sql.exec('SELECT * FROM match_results').toArray(),
+          ).toHaveLength(1);
+          expect(store.seats()).toEqual([]);
+          releases++;
+        },
+      });
+    });
+    vi.spyOn(Date, 'now').mockReturnValue(at + 210151);
+    await runDurableObjectAlarm(f.stub);
+    vi.spyOn(Date, 'now').mockReturnValue(at + 218000);
+    await closeAll(f);
+    vi.spyOn(Date, 'now').mockReturnValue(at + 220149);
+    await runDurableObjectAlarm(f.stub);
+    expect(releases).toBe(0);
+    vi.spyOn(Date, 'now').mockReturnValue(at + 220150);
+    await runDurableObjectAlarm(f.stub);
+    await runDurableObjectAlarm(f.stub);
+    expect(releases).toBe(1);
+    for (const cookie of [undefined, f.guests[0]!.cookie]) {
+      const response = await joinGuest(
+        f.guests[0]!.seat.roomId,
+        'Return',
+        cookie,
+      );
+      expect(response.status).toBe(404);
+      expect(await response.json()).toMatchObject({
+        error: { code: 'ROOM_NOT_FOUND' },
+      });
+    }
+    await runInDurableObject(f.stub, async (_instance, state) => {
+      const store = new RoomStore(state.storage, () => 0, PRESETS);
+      expect(store.load()!.checkpoint()).toMatchObject({
+        closed: true,
+        players: [],
+        match: null,
+      });
+      for (const table of [
+        'seats',
+        'confirmations',
+        'action_replies',
+        'match_results',
+      ])
+        expect(
+          state.storage.sql.exec('SELECT COUNT(*) AS n FROM ' + table).one().n,
+        ).toBe(0);
+      expect(store.closureReleased()).toBe(true);
+      expect(await state.storage.getAlarm()).toBeNull();
+    });
+  },
+);
+
+it('15: a return during Reveal preserves the occupied result until its last disconnect', async () => {
+  const f = await fixture();
+  vi.spyOn(Date, 'now').mockReturnValue(at + 210151);
+  await runDurableObjectAlarm(f.stub);
+  vi.spyOn(Date, 'now').mockReturnValue(at + 218000);
+  await closeAll(f);
+  vi.spyOn(Date, 'now').mockReturnValue(at + 220149);
+  const returned = await connect(f.guests[0]!);
+  expect(await sync(returned)).toMatchObject({
+    winner: 'hiders',
+    deadlineAt: at + 220150,
+    room: { phase: 'reveal' },
+  });
+  vi.spyOn(Date, 'now').mockReturnValue(at + 220150);
+  await runDurableObjectAlarm(f.stub);
+  expect((await sync(returned)).room.phase).toBe('complete');
+  returned.socket.close(1000);
+  await expect
+    .poll(() =>
+      runInDurableObject(f.stub, (_instance, state) =>
+        new RoomStore(state.storage, () => 0, PRESETS).closureReleased(),
+      ),
+    )
+    .toBe(true);
+});
+
+it('15: direct Seeker victory closes on last disconnect with Host grace pending', async () => {
+  const f = await fixture(),
+    seeker = f.connections[f.seekers[0]!]!;
+  vi.spyOn(Date, 'now').mockReturnValue(at + 90000);
+  await runDurableObjectAlarm(f.stub);
+  const target = (await sync(seeker)).hiders[0]!;
+  await command(seeker, {
+    type: 'seeker.view',
+    id: 'closure-view',
+    matchId: f.matchId,
+    data: { slot: target.slot },
+  });
+  seeker.socket.send(
+    JSON.stringify({
+      type: 'seeker.guess',
+      id: 'closure-find',
+      matchId: f.matchId,
+      data: { slot: target.slot, x: target.x, y: target.y },
+    }),
+  );
+  expect(await seeker.next('guess.result', 'closure-find')).toMatchObject({
+    data: { outcome: 'find' },
+  });
+  f.connections[0]!.socket.close(1000);
+  await expect
+    .poll(
+      async () => (await sync(f.connections[1]!)).room.players[0]!.connected,
+    )
+    .toBe(false);
+  await runInDurableObject(f.stub, (_instance, state) => {
+    expect(
+      new RoomStore(state.storage, () => 0, PRESETS).load()!.checkpoint()
+        .hostUntil,
+    ).not.toBeNull();
+  });
+  f.connections[1]!.socket.close(1000);
+  await expect
+    .poll(() =>
+      runInDurableObject(f.stub, (_instance, state) =>
+        new RoomStore(state.storage, () => 0, PRESETS).closureReleased(),
+      ),
+    )
+    .toBe(true);
+});
+
+it('15: an uncertain reservation release retries idempotently before deleting the committed outcome', async () => {
+  const f = await fixture(),
+    applied = new Set<string>();
+  let retry = false,
+    calls = 0;
+  await runInDurableObject(f.stub, (instance) => {
+    Object.assign(instance, {
+      releaseReservation: async (roomId: string) => {
+        calls++;
+        applied.add(roomId);
+        if (!retry) throw Error('Release acknowledgement lost');
+      },
+    });
+  });
+  vi.spyOn(Date, 'now').mockReturnValue(at + 210151);
+  await runDurableObjectAlarm(f.stub);
+  vi.spyOn(Date, 'now').mockReturnValue(at + 218000);
+  await closeAll(f);
+  vi.spyOn(Date, 'now').mockReturnValue(at + 220150);
+  await runDurableObjectAlarm(f.stub);
+  await runInDurableObject(f.stub, async (_instance, state) => {
+    const store = new RoomStore(state.storage, () => 0, PRESETS);
+    expect(store.load()!.checkpoint()).toMatchObject({
+      closed: true,
+      match: { winner: 'hiders' },
+    });
+    expect(store.seats()).toEqual([]);
+    expect(store.closureReleased()).toBe(false);
+    expect(
+      state.storage.sql.exec('SELECT * FROM match_results').toArray(),
+    ).toHaveLength(1);
+    expect(await state.storage.getAlarm()).toBe(at + 221150);
+  });
+  const denied = await joinGuest(f.guests[0]!.seat.roomId, 'Late');
+  expect(denied.status).toBe(404);
+  await denied.arrayBuffer();
+  retry = true;
+  vi.spyOn(Date, 'now').mockReturnValue(at + 221150);
+  await runDurableObjectAlarm(f.stub);
+  const completedCalls = calls;
+  await runDurableObjectAlarm(f.stub);
+  expect(applied.size).toBe(1);
+  expect(calls).toBe(completedCalls);
+  await runInDurableObject(f.stub, async (_instance, state) => {
+    const store = new RoomStore(state.storage, () => 0, PRESETS);
+    expect(store.closureReleased()).toBe(true);
+    expect(store.load()!.checkpoint().match).toBeNull();
+    expect(await state.storage.getAlarm()).toBeNull();
+  });
+});
 
 it.each([2, 6])(
   'I07: %i guests finish once, recover results and rematch with the same authenticated seats',

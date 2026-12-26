@@ -549,6 +549,19 @@ export class RoomObject extends DurableObject<Env> {
   }
 
   private async schedule(lobby: Lobby): Promise<void> {
+    if (lobby.checkpoint().closed) {
+      if (!this.store.closureReleased()) {
+        await this.ctx.storage.setAlarm(Date.now() + 1000);
+        try {
+          await this.releaseReservation(lobby.checkpoint().roomId);
+        } catch {
+          return;
+        }
+        this.store.finishClosure(lobby);
+      }
+      await this.ctx.storage.deleteAlarm();
+      return;
+    }
     const deadlines: number[] = [];
     if (lobby.checkpoint().match?.winner === null)
       deadlines.push(this.store.checkpointAt() + 5000);
@@ -572,6 +585,10 @@ export class RoomObject extends DurableObject<Env> {
     }
   }
 
+  private async releaseReservation(_roomId: string): Promise<void> {
+    // shortcut: no reservations exist before ticket 17; wire its idempotent release here when added.
+  }
+
   override alarm(): Promise<void> {
     return this.serialized(async () => {
       const lobby = this.store.load();
@@ -589,6 +606,7 @@ export class RoomObject extends DurableObject<Env> {
         await operation();
       } catch (error: unknown) {
         if (!(error instanceof RoomSaveError)) throw error;
+        this.recovering = true;
         socket?.close(1011, 'Could not save room. Reconnect to restore state.');
         await this.ctx.storage.setAlarm(Date.now() + 1000);
       }

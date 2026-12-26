@@ -306,8 +306,8 @@ export class Lobby {
           this.currentMatch = null;
           for (const player of this.state.players)
             player.seatUntil = player.connected ? null : dueAt + SEAT_GRACE_MS;
-          this.retainEmpty(dueAt);
         }
+        this.retainEmpty(dueAt);
       }
     }
   }
@@ -407,7 +407,11 @@ export class Lobby {
     return seat;
   }
   private retainEmpty(at: number): void {
-    if (this.currentMatch) return;
+    if (this.currentMatch) {
+      if (this.currentMatch.phase === 'complete' && !this.connected().length)
+        this.close();
+      return;
+    }
     if (this.connected().length === 0) {
       this.state.emptyUntil ??= at + EMPTY_GRACE_MS;
       for (const player of this.state.players) player.seatUntil = null;
@@ -415,7 +419,7 @@ export class Lobby {
   }
   private close(): void {
     this.state.closed = true;
-    this.state.players = [];
+    if (!this.currentMatch) this.state.players = [];
     this.state.hostPlayerId = null;
     this.state.hostUntil = null;
     this.state.emptyUntil = null;
@@ -614,6 +618,7 @@ export class Lobby {
       return match.guess(actor, guess, timing, receiptAt);
     } finally {
       this.recordHistory();
+      this.retainEmpty(receiptAt);
       if (match.revision !== revision) this.state.revision++;
     }
   }

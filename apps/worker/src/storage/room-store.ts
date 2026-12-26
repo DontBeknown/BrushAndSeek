@@ -63,6 +63,7 @@ export class RoomStore {
     // Additive migration preserves ticket 01 sessions and their original deadlines.
     this.addColumn('room', 'checkpoint', 'TEXT');
     this.addColumn('room', 'checkpoint_at', 'INTEGER NOT NULL DEFAULT 0');
+    this.addColumn('room', 'closure_released', 'INTEGER NOT NULL DEFAULT 0');
     this.addColumn('seats', 'idle_warning_for', 'INTEGER');
     this.addColumn('seats', 'absolute_warning_for', 'INTEGER');
     this.addColumn('seats', 'expired', 'INTEGER NOT NULL DEFAULT 0');
@@ -131,6 +132,32 @@ export class RoomStore {
         )
         .toArray()[0]?.checkpoint_at ?? 0
     );
+  }
+  closureReleased(): boolean {
+    return (
+      this.storage.sql
+        .exec<{ closure_released: number }>(
+          'SELECT closure_released FROM room WHERE singleton = 1',
+        )
+        .toArray()[0]?.closure_released === 1
+    );
+  }
+  finishClosure(lobby: Lobby): void {
+    const state = lobby.checkpoint();
+    if (!state.closed) throw new Error('Room is still open');
+    this.transaction(() => {
+      this.storage.sql.exec('DELETE FROM match_results');
+      this.storage.sql.exec(
+        'UPDATE room SET revision = ?, checkpoint = ?, closure_released = 1 WHERE singleton = 1',
+        state.revision + 1,
+        JSON.stringify({
+          ...state,
+          revision: state.revision + 1,
+          players: [],
+          match: null,
+        }),
+      );
+    });
   }
   seatByDigest(digest: string): StoredSeat | null {
     return (
@@ -214,6 +241,12 @@ export class RoomStore {
         JSON.stringify(state),
         Date.now(),
       );
+      if (state.closed) {
+        this.storage.sql.exec('DELETE FROM seats');
+        this.storage.sql.exec('DELETE FROM confirmations');
+        this.storage.sql.exec('DELETE FROM action_replies');
+        return;
+      }
       const retained = new Set(state.players.map((player) => player.playerId));
       for (const old of this.seats())
         if (!retained.has(old.player_id)) {

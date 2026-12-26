@@ -269,6 +269,8 @@ Ticket 14 retains immediate per-action saves in addition to the five-second safe
 
 ## Errors and limits
 
+Ticket 15 closes an unoccupied completed room immediately, including during Host grace, and invalidates its guest sessions. For Hider victory, closure waits until the original ten-second Reveal ends. A return before that deadline preserves the result while occupied. New and returning joins to a closed room receive HTTP 404 with `ROOM_NOT_FOUND`, including while reservation release is retrying. No closure phase or new event is introduced. An Empty Lobby instead retains its five-minute seat recovery window. Cleanup retains the committed outcome privately until idempotent reservation release succeeds, then removes it and leaves a closed-room tombstone.
+
 HTTP failures return `{error: Error}`. Socket failures use `error` with the same Error object in data. Error is `{code, message, retryAfterMs?, expectedSeq?}`. Branch on code. For example, an early second guess returns
 
 ```json

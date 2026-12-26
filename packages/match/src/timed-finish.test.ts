@@ -2,6 +2,41 @@ import { expect, it } from 'vitest';
 import { Lobby } from './lobby';
 import { presets } from './selection-fixtures';
 
+it.each([-1, 0, 1])(
+  '15: empty Reveal closes only at its original expiry offset %i, despite Host grace',
+  (offset) => {
+    const lobby = fixture();
+    lobby.advanceTo(213151);
+    lobby.disconnect('a', 220000);
+    lobby.disconnect('b', 220000);
+    lobby.advanceTo(223150 + offset);
+    expect(lobby.checkpoint().closed).toBe(offset >= 0);
+    expect(lobby.checkpoint().match!.winner).toBe('hiders');
+    expect(
+      lobby.checkpoint().players.every((p) => p.completedMatches === 1),
+    ).toBe(true);
+    if (offset >= 0) expect(lobby.nextDeadline()).toBeNull();
+  },
+);
+
+it('15: return during Reveal keeps the result until the last completed-room disconnect', () => {
+  const lobby = fixture();
+  lobby.advanceTo(213151);
+  lobby.disconnect('a', 220000);
+  lobby.disconnect('b', 220000);
+  lobby.connect('b', 223149);
+  lobby.advanceTo(223150);
+  expect(lobby.checkpoint().closed).toBe(false);
+  expect(lobby.matchViewFor('b').winner).toBe('hiders');
+  lobby.disconnect('b', 223151);
+  expect(lobby.checkpoint().closed).toBe(true);
+  expect(lobby.checkpoint().hostUntil).toBeNull();
+  const revision = lobby.checkpoint().revision;
+  lobby.disconnect('b', 223152);
+  expect(lobby.checkpoint().revision).toBe(revision);
+  expect(() => lobby.connect('a', 223152)).toThrow('ROOM_CLOSED');
+});
+
 it('U09: seeded six-seat finish withholds settlement from an unready Seeker and releases survivors during Reveal', () => {
   let seed = 505;
   const lobby = new Lobby(

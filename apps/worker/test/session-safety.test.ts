@@ -354,6 +354,7 @@ it.each([0, 1])(
     const privateRows = await runInDurableObject(
       env.ROOMS.getByName(host.seat.roomId),
       (_instance, state) => ({
+        released: new RoomStore(state.storage).closureReleased(),
         seats: state.storage.sql
           .exec<{ total: number }>('SELECT COUNT(*) AS total FROM seats')
           .one().total,
@@ -364,7 +365,7 @@ it.each([0, 1])(
           .one().total,
       }),
     );
-    expect(privateRows).toEqual({ seats: 0, replies: 0 });
+    expect(privateRows).toEqual({ seats: 0, replies: 0, released: true });
     await alarm(host);
   },
 );
