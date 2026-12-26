@@ -305,6 +305,7 @@ body.game-screen .flyout :focus-visible {
   }
   body.game-screen .rail {
     flex-direction: row;
+    flex-wrap: nowrap;
     gap: 0;
     padding: 3px;
   }
@@ -467,6 +468,12 @@ body.game-screen .rail :is([aria-pressed='true'], [aria-expanded='true']) {
 body.game-screen .paint-cursor {
   position: absolute;
   pointer-events: none;
+  background: radial-gradient(
+    circle,
+    white 1px,
+    #173544 1.5px,
+    transparent 2px
+  );
   border: 1px solid white;
   box-shadow: 0 0 0 1px #173544;
   border-radius: 50%;
@@ -579,18 +586,17 @@ body.game-screen [data-slot].switching::after {
   }
 }
 
-body.game-screen .palette [data-dropper] {
-  display: block;
-  width: 100%;
-  background: #dceadd;
-  color: #193e46;
-  border: 1px solid #28746b;
-  padding: 5px;
-  min-height: 36px;
+body.game-screen .gameplay-canvas:has(.paint-cursor:not([hidden])) canvas {
+  cursor: none;
 }
-body.game-screen .palette [data-dropper][aria-pressed='true'] {
-  background: #193e46;
-  color: #faf5e7;
+body.game-screen canvas[data-tool='move'] {
+  cursor: move;
+}
+@media (max-width: 375px) {
+  body.game-screen .rail button {
+    width: min(44px, calc((100vw - 24px) / 8));
+    padding: 6px;
+  }
 }
 body.game-screen canvas[data-tool='dropper'] {
   cursor: crosshair;

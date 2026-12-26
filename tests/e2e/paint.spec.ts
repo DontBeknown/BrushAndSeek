@@ -135,10 +135,21 @@ for (const count of [2, 6])
             exact: true,
           })
           .click();
-        await page.getByLabel('Brush size').fill('25');
+        const size = page.getByLabel('Brush size');
+        const cursor = page.locator('.paint-cursor');
+        await size.fill('50');
+        await panel.hover();
+        await expect(cursor).toBeVisible();
+        await expect(panel).toHaveCSS('cursor', 'none');
+        const large = (await cursor.boundingBox())!.width;
+        await size.fill('25');
+        await panel.hover();
+        expect((await cursor.boundingBox())!.width).toBeCloseTo(large / 2, 1);
         await page.getByLabel('Brush opacity').fill('50');
         await page.getByLabel('Brush color').fill('#547a39');
-        const dropper = page.getByRole('button', { name: 'Pick color' });
+        const dropper = page
+          .getByRole('group', { name: 'Hider tools' })
+          .getByRole('button', { name: 'Pick color' });
         await dropper.click();
         await expect(dropper).toHaveAttribute('aria-pressed', 'true');
         const palette = page.locator('#brush-palette');

@@ -70,10 +70,9 @@ export class GameplayPanel {
     const dropper = document.createElement('button');
     dropper.type = 'button';
     dropper.dataset.dropper = '';
-    dropper.textContent = 'Pick color';
+    dropper.setAttribute('aria-label', 'Pick color');
     dropper.title = 'Pick a color from the picture';
     dropper.setAttribute('aria-pressed', 'false');
-    palette.querySelector('h3')!.after(dropper);
     tools.replaceChildren();
     const rail = document.createElement('div');
     rail.className = 'rail';
@@ -83,6 +82,9 @@ export class GameplayPanel {
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="' +
       path +
       '"/></svg>';
+    dropper.innerHTML = icon(
+      'm13 7 5 5M14 8l5-5a2.1 2.1 0 0 1 3 3l-5 5M13 8 4 17l-1 4 4-1 9-9',
+    );
     brush.innerHTML = icon(
       'M14 4 5 15l4 4L20 8q3-4 0-5t-6 1M5 15q-5 0-4 7 6 1 8-3',
     );
@@ -213,7 +215,7 @@ export class GameplayPanel {
     client.subscribe(() => {
       if (!client.canMove()) stopSpin();
     });
-    rail.append(brush, eraser, color, move, poseButton, flip, zoom);
+    rail.append(brush, eraser, color, dropper, move, poseButton, flip, zoom);
     for (const b of rail.querySelectorAll('button')) b.classList.add('tool');
     tools.append(rail, palette, pose);
     for (const [button, flyout] of [

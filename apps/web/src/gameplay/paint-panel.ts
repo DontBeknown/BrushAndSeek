@@ -19,6 +19,7 @@ export class PaintPanel {
   private eraserSize = 10;
   private readonly resize: ResizeObserver;
   private readonly cursor: HTMLElement;
+  private pointerInside = false;
   private previewZoom = 1;
   private updatePreview = () => {};
   private picture = { width: 960, height: 540 };
@@ -52,6 +53,7 @@ export class PaintPanel {
       brush.setAttribute('aria-pressed', String(!erase));
       eraser.setAttribute('aria-pressed', String(erase));
       preview();
+      this.updateCursor();
     };
     const options = { signal: this.abort.signal };
     dropper.addEventListener(
@@ -66,17 +68,6 @@ export class PaintPanel {
           brush.setAttribute('aria-pressed', 'false');
           this.cursor.hidden = true;
         }
-      },
-      options,
-    );
-    tools.addEventListener(
-      'click',
-      () => {
-        if (
-          canvas.dataset.tool === 'dropper' &&
-          dropper.closest<HTMLElement>('.palette')!.hidden
-        )
-          select(false);
       },
       options,
     );
@@ -149,11 +140,8 @@ export class PaintPanel {
     canvas.addEventListener(
       'pointermove',
       (e) => {
-        this.cursor.hidden =
-          !client.canPaint() ||
-          !this.transform ||
-          canvas.dataset.tool === 'move' ||
-          canvas.dataset.tool === 'dropper';
+        this.pointerInside = true;
+        this.updateCursor();
         const bounds = canvas.parentElement!.getBoundingClientRect();
         this.cursor.style.left = e.clientX - bounds.left + 'px';
         this.cursor.style.top = e.clientY - bounds.top + 'px';
@@ -163,6 +151,7 @@ export class PaintPanel {
     canvas.addEventListener(
       'pointerleave',
       () => {
+        this.pointerInside = false;
         this.cursor.hidden = true;
       },
       options,
@@ -350,7 +339,16 @@ export class PaintPanel {
       this.picture = { width, height };
       this.updatePreview();
     }
-    if (!h || !this.client.canPaint()) this.cursor.hidden = true;
+    this.updateCursor();
+  }
+  private updateCursor(): void {
+    const tool = this.canvas.dataset.tool;
+    const hidden =
+      !this.pointerInside ||
+      !this.transform ||
+      (tool !== 'brush' && tool !== 'eraser') ||
+      !this.client.canPaint();
+    if (this.cursor.hidden !== hidden) this.cursor.hidden = hidden;
   }
   destroy(): void {
     this.stop();
