@@ -100,7 +100,7 @@ Numbers identify tickets. **Blocked by** lists only direct prerequisites. Start 
 
 ### Cloudflare release tickets
 
-[Ticket 18](../implementation/18-playtest-verification.md) remains on hold for staging. Its local checks and [ticket 17](../implementation/17-admission-abuse-limits.md) provide the starting point. The local tracker numbers 01–08 correspond to plan tickets 19–26. [19 measured both layouts](../implementation/19-room-writes.md). Tickets 20 and 21 can proceed independently.
+[Ticket 18](../implementation/18-playtest-verification.md) remains on hold for staging. Its local checks and [ticket 17](../implementation/17-admission-abuse-limits.md) provide the starting point. The local tracker numbers 01–08 correspond to plan tickets 19–26. [19 measured both layouts](../implementation/19-room-writes.md). [21 packaged staging locally](../implementation/21-staging-package.md). Deployment still depends on ticket 20.
 
 | # | Ticket | Blocked by | What players or testers can verify |
 | --- | --- | --- | --- |

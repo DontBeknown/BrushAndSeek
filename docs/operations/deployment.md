@@ -2,7 +2,7 @@
 
 **Proposed first playtest deployment.** One Cloudflare Worker serves the built browser, routes HTTPS and upgrades WebSockets on one origin. Each lobby uses one SQLite-backed RoomObject across rematches. A separate AdmissionCoordinator serializes capacity reservations. See the [architecture](../architecture/architecture.md), [workspace plan](../development/project-structure.md) and [release tests](test-plan.md).
 
-Ticket 01 now includes local Wrangler configuration, browser builds and automated checks; see [README.md](../../README.md). The staging/production configuration and release commands below remain proposed. No deployed Cloudflare resources, credentials or release workflows are included.
+Ticket 01 now includes local Wrangler configuration, browser builds and automated checks; see [README.md](../../README.md). Ticket 21 adds a [staging package](../implementation/21-staging-package.md). Live release jobs and production configuration remain proposed. No deployed Cloudflare resources, credentials or release workflows are included.
 
 ## Environments
 
@@ -20,46 +20,16 @@ Separate namespaces isolate game data. If environments share a Cloudflare accoun
 
 Use one complete config per target under `apps/worker/`. Reserve `wrangler.jsonc` for local development, with `wrangler.staging.jsonc` and `wrangler.production.jsonc` for releases. Keep scripts explicit about the config path. This avoids depending on binding inheritance across [Wrangler environments](https://developers.cloudflare.com/workers/wrangler/environments/).
 
-Example staging config, relative to `apps/worker/`. Replace the example domain with a controlled hostname, configure its route and verify the pinned compatibility date with the selected Wrangler release. The example assumes the hostname belongs to a configured Cloudflare zone.
+### Prepare tester-only staging
 
-```json
-{
-  "name": "brush-and-seek-staging",
-  "main": "src/index.ts",
-  "compatibility_date": "2026-09-28",
-  "workers_dev": false,
-  "preview_urls": false,
-  "routes": [
-    { "pattern": "staging.example.com", "custom_domain": true }
-  ],
-  "assets": {
-    "directory": "../web/dist",
-    "run_worker_first": ["/api/*"]
-  },
-  "vars": {
-    "APP_ENV": "staging",
-    "ALLOWED_ORIGIN": "https://staging.example.com",
-    "PLAYER_CAP": "12",
-    "UPLOADS_ENABLED": "false",
-    "STARTS_ENABLED": "true",
-    "DAILY_REQUESTS": "100000",
-    "DAILY_DURATION": "13000",
-    "DAILY_WRITES": "100000",
-    "ROOM_CREATION_LIMIT": "5",
-    "SOURCE_ATTEMPT_LIMIT": "30"
-  },
-  "durable_objects": {
-    "bindings": [
-      { "name": "ROOMS", "class_name": "RoomObject" },
-      { "name": "ADMISSION", "class_name": "AdmissionCoordinator" }
-    ]
-  },
-  "exports": {
-    "RoomObject": { "type": "durable-object", "storage": "sqlite" },
-    "AdmissionCoordinator": { "type": "durable-object", "storage": "sqlite" }
-  }
-}
-```
+Run `npm run build:staging` at the repository root. It checks [the staging config](../../apps/worker/wrangler.staging.jsonc), prints the source HEAD and browser digest, then runs Wrangler in dry-run mode. It never deploys. Local and staging storage are separate. The staging entry point guards all requests, including static files.
+
+1. In **Workers & Pages**, verify the account subdomain is `enezor0612.workers.dev`. The staging Worker name gives the exact hostname `brush-and-seek-staging.enezor0612.workers.dev`. No custom domain or DNS change is required for [workers.dev](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/).
+2. In **Zero Trust → Access → Applications**, add a **Self-hosted** application for this exact public hostname with no path restriction. Allow only intended testers. Follow [hostname-based Access](https://developers.cloudflare.com/workers/configuration/cloudflare-access/). Worker-level policies block WebSocket upgrades. Never bypass Access or trust a client-supplied identity header.
+3. Verify the intended account through `npx wrangler whoami` after local sign-in with `npx wrangler login`. Keep authentication details private. Check account limits and outstanding usage before allocating a budget.
+4. Ticket 22 requires ticket 20 and staging verification. Keep starts and uploads disabled in the packaging baseline. After approval of the write budget, update the start gate and its package assertion together. Verify signed-out denial and authenticated WebSocket upgrades before sharing the URL. Keep uploads disabled through ticket 25 qualification.
+
+### Worker configuration checks
 
 - Export the Worker request handler and both named classes from `src/index.ts`. Validate string flags and integer caps at startup. Fail closed on missing or invalid configuration. Use [Worker-first routing](https://developers.cloudflare.com/workers/static-assets/routing/worker-script/) for the protocol paths. An unknown protocol route must return a JSON error, never the browser shell.
 - Use the [declarative class exports](https://developers.cloudflare.com/durable-objects/reference/durable-objects-migrations/) supported by the pinned toolchain. Check the installed Wrangler schema before deploying. Do not combine this declaration with the legacy migrations array. Keep class names and namespaces stable across releases.
@@ -103,9 +73,7 @@ npm run test:unit
 npm run test:worker
 npm run build
 npm run test:e2e
-cd apps/worker
-npm exec -- wrangler deploy --dry-run --config wrangler.staging.jsonc
-npm exec -- wrangler deploy --dry-run --config wrangler.production.jsonc
+npm run build:staging
 ```
 
 Run only the selected release job from `apps/worker/` with the corresponding credentials. Staging uses `npm exec -- wrangler deploy --config wrangler.staging.jsonc`. The protected production job uses `npm exec -- wrangler deploy --config wrangler.production.jsonc`. Capture the deployed version ID. A successful dry run verifies packaging only.

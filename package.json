@@ -24,6 +24,7 @@
     "test:unit": "vitest run --config vitest.config.ts",
     "test:worker": "vitest run --config apps/worker/vitest.config.ts",
     "build:web": "vite build --config apps/web/vite.config.ts",
+    "build:staging": "npm run build:web && node tests/dev/staging-package.ts && wrangler deploy --dry-run --config apps/worker/wrangler.staging.jsonc --outdir dist/staging",
     "build": "npm run build:web && wrangler deploy --dry-run --config apps/worker/wrangler.jsonc --outdir dist/worker",
     "test:e2e": "playwright test",
     "test:load": "node tests/load/room-driver.ts"

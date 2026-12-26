@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately).
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Dry-run the browser and Worker bundle with both SQLite classes, migrations, real limits, cap 12 or lower and uploads off.
-- [ ] Reject local or placeholder deployment targets and missing limits. Record revision and artifact digest without credentials.
+- [x] Dry-run the browser and Worker bundle with both SQLite classes, migrations, real limits, cap 12 or lower and uploads off.
+- [x] Reject local or placeholder deployment targets and missing limits. Record revision and artifact digest without credentials.
