@@ -4,14 +4,14 @@
 
 ## How to run the suites
 
-The unit, integration and multiplayer root scripts now exist for the implemented Lobby/session tickets. Load tooling and physical-device checks remain planned. Give each run a build revision, fixture version and reproducible random seed where randomness affects outcomes. Use synthetic pictures and disposable guests.
+The unit, integration and multiplayer root scripts now exist for the implemented Lobby/session tickets. Controlled load tooling is implemented; staging load and physical-device checks remain unrun. See [ticket 18 evidence and required next steps](../implementation/18-playtest-verification.md). Give each run a build revision, fixture version and reproducible random seed where randomness affects outcomes. Use synthetic pictures and disposable guests.
 
 | Suite | Proposed command | Where and when |
 | --- | --- | --- |
 | Unit | `npm run test:unit` | Vitest in Node on every change. Drive public module interfaces with fake time and deterministic draws. |
 | Integration | `npm run test:worker` | [Workers Vitest integration](https://developers.cloudflare.com/workers/testing/vitest-integration/) with isolated local Durable Objects and SQLite on every change. |
 | Multiplayer | `npm run test:e2e` | Playwright against the built client and local Worker on each pull request. Repeat a smoke subset on staging. |
-| Load | `npm run test:load -- --target staging --players 12 --room-size 6 --seconds 900` | Explicit staging runs only. Require an allowed target, budget check and stop control. |
+| Load | `npm run test:load -- --self-test` then the explicit staging command in the ticket 18 record | Explicit staging runs only. Require an allowed target, budget check and stop control. |
 | Mobile | Physical-device checklist below | Before increasing the cap and after changes to input, rendering, textures or network timing. |
 
 Start with a 1 Seeker / 1 Hider fixture and a 2 Seeker / 4 Hider fixture. Include portrait, landscape, square and high-detail backgrounds. Exercise four presets, four validated uploads and a mixed set. For protocol cases record the expected decisions and authorized recipient views. Inspect the actual frames as well as the UI.

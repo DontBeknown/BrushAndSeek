@@ -23,7 +23,8 @@
     "test:worker": "vitest run --config apps/worker/vitest.config.ts",
     "build:web": "vite build --config apps/web/vite.config.ts",
     "build": "npm run build:web && wrangler deploy --dry-run --config apps/worker/wrangler.jsonc --outdir dist/worker",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:load": "node tests/load/room-driver.ts"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "1.13.0",

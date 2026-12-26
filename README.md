@@ -46,4 +46,6 @@ The [ticket 01](docs/implementation/01-guest-lobby.md), [ticket 02](docs/impleme
 
 Idle sessions expire after 30 minutes; the private **Stay Connected** prompt appears two minutes before expiry and extends only that player's idle deadline. The six-hour absolute deadline remains fixed. Another tab replaces this tab until you choose **Resume here**. Admission now reserves seats and projected Match cost globally, with retry feedback and per-source/seat limits. The local write allowance is synthetic; staging must use actual provider limits. This build is for local evaluation, not a public playtest deployment.
 
+The [ticket 18 record](docs/implementation/18-playtest-verification.md) contains combined local verification, the controlled load command and remaining release steps. Run `npm run test:load -- --self-test` to verify load controls without network access. Staging qualification is held on the write-budget projection and unrun device/load/rollback gates.
+
 See the [implementation plan](docs/development/implementation.md) for the remaining tickets and [project structure](docs/development/project-structure.md) for package responsibilities.
