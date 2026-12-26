@@ -663,10 +663,11 @@ export class RoomObject extends DurableObject<Env> {
   }
 
   private async settle(lobby: Lobby, at: number): Promise<void> {
-    const before = lobby.checkpoint().revision;
+    const { revision: before, match } = lobby.checkpoint();
+    const deadlineDue = (lobby.nextDeadline() ?? Infinity) <= at;
     const oldPhase = lobby.phase;
     const oldMatch = lobby.matchId;
-    const hadWinner = lobby.checkpoint().match?.winner ?? null;
+    const hadWinner = match?.winner ?? null;
     const seats = this.store.seats();
     const expiring = seats
       .filter((seat) => !seat.expired && expiryOf(seat) <= at)
@@ -698,7 +699,14 @@ export class RoomObject extends DurableObject<Env> {
       }
       if (changed) warned.push(seat);
     }
-    this.store.commit(lobby, seats);
+    // A read or duplicate between deadlines needs no new checkpoint.
+    if (
+      deadlineDue ||
+      expiring.length ||
+      warned.length ||
+      (match?.winner === null && at >= this.store.checkpointAt() + 5000)
+    )
+      this.store.commit(lobby, seats);
     await this.schedule(lobby);
     for (const seat of expiring)
       for (const socket of this.ctx.getWebSockets(seat.player_id))

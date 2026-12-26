@@ -318,7 +318,9 @@ export class RoomStore {
       (player_id, display_name, join_order, token_digest, idle_expires_at, absolute_expires_at, generation, idle_warning_for, absolute_warning_for, expired)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(player_id) DO UPDATE SET
       generation = excluded.generation, idle_expires_at = excluded.idle_expires_at,
-      idle_warning_for = excluded.idle_warning_for, absolute_warning_for = excluded.absolute_warning_for, expired = excluded.expired`,
+      idle_warning_for = excluded.idle_warning_for, absolute_warning_for = excluded.absolute_warning_for, expired = excluded.expired
+      WHERE (generation, idle_expires_at, idle_warning_for, absolute_warning_for, expired)
+        IS NOT (excluded.generation, excluded.idle_expires_at, excluded.idle_warning_for, excluded.absolute_warning_for, excluded.expired)`,
             seat.player_id,
             seat.display_name,
             seat.join_order,

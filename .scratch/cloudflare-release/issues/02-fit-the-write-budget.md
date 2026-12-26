@@ -4,7 +4,9 @@
 
 **Blocked by:** 01 Measure room writes (plan 19).
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
-- [ ] Remove redundant writes and measure both layouts at default and maximum durations. Include alarms, indexes, retries, coordinator traffic and cleanup.
+- [x] Skip redundant room and seat writes. Replay a duplicate update between deadlines without any SQLite writes.
+
+- [ ] Measure both layouts at default and maximum durations. Include alarms, indexes, retries, coordinator traffic and cleanup.
 - [ ] Preserve stale-save rejection, atomic results and deduplication through eviction. Deny starts when projected usage crosses the configured threshold.

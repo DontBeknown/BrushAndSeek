@@ -37,11 +37,16 @@ it.each([2, 6])(
       for (const hider of hiders) await command(hider, update(seq));
     }
     const after = await written();
-    await command(hiders[0]!, update(20));
+    const first = hiders[0]!;
+    const original = first.frames.find(
+      (frame) => frame.type === 'action.ack' && frame.replyTo === 'update-20',
+    );
+    first.frames.length = 0;
+    expect(await command(first, update(20))).toEqual(original);
     const retry = (await written()) - after;
     const active = after - before;
     expect(active).toBeGreaterThan(0);
-    expect(active).toBeLessThanOrEqual(count === 2 ? 160 : 1280);
-    expect(retry).toBeLessThanOrEqual(count + 1);
+    expect(active).toBeLessThanOrEqual(count === 2 ? 100 : 340);
+    expect(retry).toBe(0);
   },
 );

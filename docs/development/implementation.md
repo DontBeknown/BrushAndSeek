@@ -113,7 +113,7 @@ Numbers identify tickets. **Blocked by** lists only direct prerequisites. Start 
 | 25 | [Qualify custom pictures](../../.scratch/cloudflare-release/issues/07-qualify-custom-pictures.md) | 22 | Allow private uploads only where the staged decoder and access controls have passed. |
 | 26 | [Release preset matches](../../.scratch/cloudflare-release/issues/08-release-preset-matches.md) | 23, 24 | Promote the tested preset build to a protected production target at the last passing cap. |
 
-Use the [deployment runbook](../operations/deployment.md) and [release gates](../operations/test-plan.md#load-and-release-gates). Keep the preset release independent of upload qualification. Record the tested revision, observed limits and any failed gate before promotion.
+[20 reduced redundant writes](../implementation/20-write-budget.md) but the daily budget remains unqualified. Use the [deployment runbook](../operations/deployment.md) and [release gates](../operations/test-plan.md#load-and-release-gates). Keep the preset release independent of upload qualification. Record the tested revision, observed limits and any failed gate before promotion.
 
 ### Integration checkpoints
 
