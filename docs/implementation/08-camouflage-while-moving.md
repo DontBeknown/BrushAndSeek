@@ -36,3 +36,13 @@ Base `ebec834`. Brush dabs now visit nearby 16-unit tiles of the inverse pose ma
 A local Node benchmark ran 50 synthetic strokes per warmed Pose with 6% brush size and 33% opacity. Mean append plus pose projection per Pose fell from 10.1–12.8 ms to 1.2–1.8 ms with identical combined pixel output. A separate local headless Chromium sample with three isolated guests, one Seeker and two moving and painting Hiders, recorded 146 animation frame intervals over four seconds on one Hider. Median was 33.3 ms and p95 was 33.4 ms. These are local measurements. Physical device FPS and long-session performance remain open.
 
 Lint, types, build, 251 unit and 132 Worker cases passed. On an isolated port, 52 focused browser checks passed in parallel. The combined two- and six-seat scenario timed out on a pose change during that run and passed with the usual single worker. It completed both rematches with seven answered guesses. Roles were discovered from live assignments. No staging changes.
+
+## Drag and palette follow-up
+
+Base `cc907a0`, tickets 07–08. An eight-second Worker regression starts a standing, right-facing Hider at a deterministic position and sends 160 drag updates 50 ms apart toward the upper corners. Before the fix, rounding at contact produced an invalid placement on SQLite restore and the socket stopped receiving acknowledgments. Movement now clamps the final normalized position. Older saves within 1e-12 of the edge snap to it during restore. The same socket reaches sequence 161.
+
+The Sketchbook UI04 palette stays open while painting. It sits beside the picture on desktop and below the tools on portrait phones. Pick color samples one background pixel through the zoom-aware picture transform and returns to Brush without emitting paint. The existing color control and Escape dismiss the palette. Checked the desktop and phone layouts against the Hider scene with synthetic presets in two- and six-seat fixtures at widths 1366, 375, 812 and 768. Local captures use `test-results/ui-04/brush-{count}-{width}.png`.
+
+Forward samples supplement the existing v1 inverse footprint where edges and overlapping surfaces lost coverage. A dab blends each atlas texel once. An opaque sweep previously missed 56 to 810 visible pixels depending on Pose. It now covers all visible pixels in each of the five Poses. Replay uses the same mapping and corrected footprint, so older strokes may fill previously white gaps. No protocol or asset changes.
+
+Local checks passed for 256 unit tests, 133 Worker tests, lint, typecheck, build and 20 focused browser cases covering paint, Pose changes, switches and transforms. Physical devices and remote networks were not tested.

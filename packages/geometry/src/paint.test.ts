@@ -97,3 +97,24 @@ it('reuses the display buffer and clears the previous pose on redraw', () => {
   expect(posePixels(atlas, 'crouching', buffer) === buffer).toBe(true);
   expect(buffer).toEqual(posePixels(atlas, 'crouching'));
 });
+it.each(POSES)(
+  'paints every visible pixel of %s including joints and edges',
+  (drawingPose) => {
+    const texture = new PaintTexture();
+    for (let y = 0; y <= 256; y += 32)
+      texture.append([
+        {
+          ...dot,
+          drawingPose,
+          opacity: 1,
+          size: 1,
+          points: [paintPoint(0, y), paintPoint(256, y)],
+        },
+      ]);
+    const pixels = posePixels(texture, drawingPose);
+    let missed = 0;
+    for (let i = 0; i < pixels.length; i += 4)
+      if (pixels[i + 3] && pixels[i]) missed++;
+    expect(missed).toBe(0);
+  },
+);

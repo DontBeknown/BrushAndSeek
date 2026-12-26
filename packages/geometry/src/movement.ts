@@ -81,5 +81,9 @@ export function moveHip(
     dx = remaining.x;
     dy = remaining.y;
   }
-  return { x: x / width, y: y / height };
+  // Pixel-space contacts can round just outside the normalized checkpoint bounds.
+  return {
+    x: Math.max(bounds.minX, Math.min(bounds.maxX, x / width)),
+    y: Math.max(bounds.minY, Math.min(bounds.maxY, y / height)),
+  };
 }

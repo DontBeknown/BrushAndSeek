@@ -38,7 +38,10 @@ export class PaintPanel {
     canvas.parentElement!.append(this.cursor);
     const brush = tools.querySelector<HTMLButtonElement>('[data-brush]')!,
       eraser = tools.querySelector<HTMLButtonElement>('[data-eraser]')!;
+    const dropper = tools.querySelector<HTMLButtonElement>('[data-dropper]')!;
+    const color = tools.querySelector<HTMLInputElement>('[data-paint-color]')!;
     const select = (erase: boolean) => {
+      dropper.setAttribute('aria-pressed', 'false');
       const size = tools.querySelector<HTMLInputElement>('[data-paint-size]')!;
       if (this.erasing) this.eraserSize = Number(size.value);
       else this.paintSize = Number(size.value);
@@ -51,10 +54,37 @@ export class PaintPanel {
       preview();
     };
     const options = { signal: this.abort.signal };
+    dropper.addEventListener(
+      'click',
+      () => {
+        const picking = canvas.dataset.tool === 'dropper';
+        this.stop();
+        select(false);
+        if (!picking) {
+          canvas.dataset.tool = 'dropper';
+          dropper.setAttribute('aria-pressed', 'true');
+          brush.setAttribute('aria-pressed', 'false');
+          this.cursor.hidden = true;
+        }
+      },
+      options,
+    );
+    tools.addEventListener(
+      'click',
+      () => {
+        if (
+          canvas.dataset.tool === 'dropper' &&
+          dropper.closest<HTMLElement>('.palette')!.hidden
+        )
+          select(false);
+      },
+      options,
+    );
     tools.querySelector('[data-move]')!.addEventListener(
       'click',
       () => {
         this.stop();
+        dropper.setAttribute('aria-pressed', 'false');
         canvas.dataset.tool = 'move';
         this.cursor.hidden = true;
         brush.setAttribute('aria-pressed', 'false');
@@ -70,6 +100,8 @@ export class PaintPanel {
     window.addEventListener(
       'keydown',
       (e) => {
+        if (e.key === 'Escape' && canvas.dataset.tool === 'dropper')
+          select(false);
         if (
           e.target instanceof HTMLInputElement ||
           e.target instanceof HTMLTextAreaElement ||
@@ -120,7 +152,8 @@ export class PaintPanel {
         this.cursor.hidden =
           !client.canPaint() ||
           !this.transform ||
-          canvas.dataset.tool === 'move';
+          canvas.dataset.tool === 'move' ||
+          canvas.dataset.tool === 'dropper';
         const bounds = canvas.parentElement!.getBoundingClientRect();
         this.cursor.style.left = e.clientX - bounds.left + 'px';
         this.cursor.style.top = e.clientY - bounds.top + 'px';
@@ -142,9 +175,8 @@ export class PaintPanel {
       swatch.addEventListener(
         'click',
         () => {
-          tools.querySelector<HTMLInputElement>('[data-paint-color]')!.value =
-            swatch.dataset.color!;
-          preview();
+          color.value = swatch.dataset.color!;
+          select(false);
         },
         options,
       );
@@ -160,6 +192,45 @@ export class PaintPanel {
         )
           return;
         e.preventDefault();
+        if (canvas.dataset.tool === 'dropper') {
+          const image = client.background(this.transform.slot);
+          const point = this.worldPoint(e);
+          if (
+            !image ||
+            point.x < 0 ||
+            point.x > 1 ||
+            point.y < 0 ||
+            point.y > 1
+          )
+            return;
+          const sample = document.createElement('canvas');
+          sample.width = sample.height = 1;
+          const ctx = sample.getContext('2d')!;
+          ctx.drawImage(
+            image,
+            Math.min(
+              image.naturalWidth - 1,
+              Math.floor(point.x * image.naturalWidth),
+            ),
+            Math.min(
+              image.naturalHeight - 1,
+              Math.floor(point.y * image.naturalHeight),
+            ),
+            1,
+            1,
+            0,
+            0,
+            1,
+            1,
+          );
+          color.value =
+            '#' +
+            Array.from(ctx.getImageData(0, 0, 1, 1).data.slice(0, 3), (c) =>
+              c.toString(16).padStart(2, '0'),
+            ).join('');
+          select(false);
+          return;
+        }
         this.pointerId = e.pointerId;
         canvas.setPointerCapture(e.pointerId);
         this.gesture = new PaintGesture(
@@ -226,7 +297,10 @@ export class PaintPanel {
           ':' +
           (own.switchRevision ?? 0)
         : '';
-      if (poseKey !== nextKey) this.stop(false);
+      if (poseKey !== nextKey) {
+        this.stop(false);
+        if (canvas.dataset.tool === 'dropper') select(false);
+      }
       poseKey = nextKey;
       if (!client.canPaint()) this.stop(false);
     });

@@ -85,6 +85,12 @@ function inversePose(pose: Pose): Float32Array[] {
   if (cached) return cached;
   const entries = Array.from({ length: stride * stride }, (): number[] => []),
     parts = surfaces(pose);
+  function add(index: number, x: number, y: number) {
+    entries[
+      Math.floor(Math.fround(y) / tile) * stride +
+        Math.floor(Math.fround(x) / tile)
+    ]!.push(index, x, y);
+  }
   for (const [i, part] of parts.entries()) {
     const [ax, ay, bx, by, r] = part,
       length = Math.hypot(bx - ax, by - ay);
@@ -101,12 +107,14 @@ function inversePose(pose: Pose): Float32Array[] {
           y = ay + along * dy - across * dx;
         const uv = uvAt(pose, x, y);
         const index = (top + row) * 512 + left + col;
-        if (uv === index)
-          entries[
-            Math.floor(Math.fround(y) / tile) * stride +
-              Math.floor(Math.fround(x) / tile)
-          ]!.push(index, x, y);
+        if (uv === index) add(index, x, y);
       }
+  }
+  // At joints and rounded edges the inverse center can fall on a different limb.
+  const map = poseMap(pose);
+  for (let i = 0; i < map.length; i++) {
+    if (map[i]! >= 0)
+      add(map[i]!, ((i % 512) + 0.5) / 2, (Math.floor(i / 512) + 0.5) / 2);
   }
   const result = entries.map((bin) => new Float32Array(bin));
   inverseMaps.set(pose, result);
@@ -123,6 +131,9 @@ function poseMap(pose: Pose): Int32Array {
   }
   return map;
 }
+// One synchronous dab can reach a texel through several samples. Blend it once.
+let lastDab: Uint32Array | undefined;
+let dabId = 0;
 export class PaintTexture {
   readonly pixels = new Uint8ClampedArray(512 * 512 * 4).fill(255);
   private previous: { id: string; point: [number, number] } | null = null;
@@ -164,9 +175,11 @@ export class PaintTexture {
     const radius = diameter / 2,
       inverse = inversePose(s.drawingPose);
     const color = [1, 3, 5].map((i) => parseInt(s.color.slice(i, i + 2), 16));
-    // Visit each covered atlas texel through the drawing Pose's inverse map.
-    // Forward point samples leave unpainted holes when another Pose reads
-    // between them; an inverse footprint covers those texels exactly once.
+    lastDab ??= new Uint32Array(512 * 512);
+    if (++dabId > 0xffffffff) {
+      lastDab.fill(0);
+      dabId = 1;
+    }
     for (
       let row = Math.max(0, Math.floor((y - radius) / tile));
       row <= Math.min(stride - 1, Math.floor((y + radius) / tile));
@@ -180,8 +193,10 @@ export class PaintTexture {
         const bin = inverse[row * stride + col]!;
         for (let i = 0; i < bin.length; i += 3) {
           const uv = bin[i]!;
+          if (lastDab[uv] === dabId) continue;
           if ((bin[i + 1]! - x) ** 2 + (bin[i + 2]! - y) ** 2 > radius ** 2)
             continue;
+          lastDab[uv] = dabId;
           for (let c = 0; c < 3; c++)
             this.pixels[uv * 4 + c] = Math.round(
               this.pixels[uv * 4 + c]! * (1 - s.opacity) +

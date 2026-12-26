@@ -578,3 +578,60 @@ body.game-screen [data-slot].switching::after {
     font-size: 18px;
   }
 }
+
+body.game-screen .palette [data-dropper] {
+  display: block;
+  width: 100%;
+  background: #dceadd;
+  color: #193e46;
+  border: 1px solid #28746b;
+  padding: 5px;
+  min-height: 36px;
+}
+body.game-screen .palette [data-dropper][aria-pressed='true'] {
+  background: #193e46;
+  color: #faf5e7;
+}
+body.game-screen canvas[data-tool='dropper'] {
+  cursor: crosshair;
+}
+/* Leave the whole picture reachable while the palette stays open. */
+@media (min-width: 761px) and (min-height: 551px),
+  (orientation: landscape) and (max-height: 550px) {
+  body.game-screen
+    .studio:has(.paint-tools:not([hidden]) .palette:not([hidden])) {
+    width: min(calc(100% - 320px), calc((100svh - 155px) * 16 / 9));
+    margin-left: 284px;
+  }
+  body.game-screen .paint-tools .palette {
+    left: auto;
+    right: 100%;
+    width: 195px;
+    max-height: 80svh;
+    overflow: auto;
+  }
+  body.game-screen .palette .paint-swatches {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+@media (orientation: landscape) and (max-height: 550px) {
+  body.game-screen .palette h3 {
+    display: none;
+  }
+  body.game-screen .palette .paint-swatches button {
+    margin: 2px auto;
+  }
+  body.game-screen .gameplay-content:has(.palette:not([hidden])) .film {
+    margin-left: 150px;
+    max-width: calc(100% - 150px);
+  }
+}
+@media (max-width: 760px) and (orientation: portrait),
+  (max-width: 760px) and (min-height: 551px) {
+  body.game-screen .paint-tools .palette {
+    position: static;
+    translate: none;
+    margin: 4px auto;
+    max-height: 34svh;
+  }
+}

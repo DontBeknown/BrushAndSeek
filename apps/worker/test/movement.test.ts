@@ -1,5 +1,9 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { runDurableObjectAlarm, evictDurableObject } from 'cloudflare:test';
+import {
+  runDurableObjectAlarm,
+  evictDurableObject,
+  runInDurableObject,
+} from 'cloudflare:test';
 import { at, fixture, command, sync } from './match-fixture';
 import { connect } from './guests';
 afterEach(() => vi.restoreAllMocks());
@@ -56,3 +60,32 @@ it.each([2, 6])(
     expect((await sync(replacement)).hiders).toEqual(stopped);
   },
 );
+it('keeps the original socket during sustained drags into picture corners', async () => {
+  const f = await fixture();
+  const hider = f.connections.find((_, i) => !f.seekers.includes(i))!;
+  await runInDurableObject(f.stub, (_instance, state) => {
+    state.storage.sql.exec(`UPDATE room SET checkpoint = json_set(checkpoint,
+      '$.match.hiders[0].pose','standing','$.match.hiders[0].facing','right',
+      '$.match.hiders[0].x',0.5,'$.match.hiders[0].y',0.101)`);
+  });
+  let closed = false;
+  hider.socket.addEventListener('close', () => {
+    closed = true;
+  });
+  for (let seq = 1; seq <= 160; seq++) {
+    vi.spyOn(Date, 'now').mockReturnValue(at + seq * 50);
+    await command(hider, {
+      type: 'hider.update',
+      matchId: f.matchId,
+      id: 'drag-' + seq,
+      data: {
+        seq,
+        move: [0, 0],
+        dragTarget: [seq <= 80 ? 0 : 1, 0],
+        strokes: [],
+      },
+    });
+  }
+  expect((await sync(hider)).self.nextSeq).toBe(161);
+  expect(closed).toBe(false);
+}, 20000);

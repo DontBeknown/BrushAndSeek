@@ -481,6 +481,11 @@ export class Match {
         picture.height,
         hider.spinAngle,
       );
+      // Recover older edge contacts only within floating-point roundoff.
+      const x = Math.max(bounds.minX, Math.min(bounds.maxX, hider.x));
+      const y = Math.max(bounds.minY, Math.min(bounds.maxY, hider.y));
+      if (Math.abs(x - hider.x) <= 1e-12) hider.x = x;
+      if (Math.abs(y - hider.y) <= 1e-12) hider.y = y;
       if (
         hider.x < bounds.minX ||
         hider.x > bounds.maxX ||

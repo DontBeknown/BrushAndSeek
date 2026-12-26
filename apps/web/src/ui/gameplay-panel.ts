@@ -67,6 +67,13 @@ export class GameplayPanel {
     eraser.remove();
     actions.remove();
     palette.append(...Array.from(tools.childNodes));
+    const dropper = document.createElement('button');
+    dropper.type = 'button';
+    dropper.dataset.dropper = '';
+    dropper.textContent = 'Pick color';
+    dropper.title = 'Pick a color from the picture';
+    dropper.setAttribute('aria-pressed', 'false');
+    palette.querySelector('h3')!.after(dropper);
     tools.replaceChildren();
     const rail = document.createElement('div');
     rail.className = 'rail';
@@ -229,8 +236,7 @@ export class GameplayPanel {
       }
     });
     canvas.addEventListener('pointerdown', () => {
-      palette.hidden = pose.hidden = true;
-      color.setAttribute('aria-expanded', 'false');
+      pose.hidden = true;
       poseButton.setAttribute('aria-expanded', 'false');
     });
     root.querySelector('[data-movement]')!.remove();

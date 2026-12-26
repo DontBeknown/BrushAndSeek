@@ -138,16 +138,24 @@ for (const count of [2, 6])
         await page.getByLabel('Brush size').fill('25');
         await page.getByLabel('Brush opacity').fill('50');
         await page.getByLabel('Brush color').fill('#547a39');
+        const dropper = page.getByRole('button', { name: 'Pick color' });
+        await dropper.click();
+        await expect(dropper).toHaveAttribute('aria-pressed', 'true');
+        const palette = page.locator('#brush-palette');
+        expect(
+          await palette.evaluate((el) => el.scrollWidth <= el.clientWidth),
+        ).toBe(true);
+        await panel.click();
+        await expect(dropper).toHaveAttribute('aria-pressed', 'false');
+        await expect(page.getByLabel('Brush color')).not.toHaveValue('#547a39');
+        expect(
+          sent.some((a) => a.type === 'hider.update' && a.data.strokes.length),
+        ).toBe(false);
+        const picked = await page.getByLabel('Brush color').inputValue();
         await page.screenshot({
           fullPage: true,
           path: `test-results/ui-04/brush-${count}-${width}.png`,
         });
-        await page
-          .getByRole('button', {
-            name: 'Color and brush settings',
-            exact: true,
-          })
-          .click();
         await panel.scrollIntoViewIfNeeded();
         const box = (await panel.boundingBox())!;
         await page
@@ -163,6 +171,7 @@ for (const count of [2, 6])
           steps: 8,
         });
         await page.mouse.up();
+        await expect(dropper).toBeVisible();
         await expect
           .poll(
             () =>
@@ -176,7 +185,7 @@ for (const count of [2, 6])
           .filter((a) => a.type === 'hider.update')
           .flatMap((a) => a.data.strokes);
         expect(paint[0]).toMatchObject({
-          color: '#547a39',
+          color: picked,
           size: 0.25,
           opacity: 0.5,
         });
