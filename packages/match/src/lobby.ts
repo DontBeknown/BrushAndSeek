@@ -633,6 +633,12 @@ export class Lobby {
   takeSoundCues() {
     return this.currentMatch?.takeSoundCues() ?? [];
   }
+  setUpload(actor: string, slot: number, asset: Preset, at: number) {
+    this.advanceTo(at);
+    const result = this.requireMatch().setUpload(actor, slot, asset, at);
+    this.state.revision++;
+    return result;
+  }
   matchViewFor(playerId: string) {
     const room = this.viewFor(playerId);
     const match = this.currentMatch?.viewFor(playerId);

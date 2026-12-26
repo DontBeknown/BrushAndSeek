@@ -46,14 +46,28 @@ export const PRESETS = [
   },
 ] as const;
 export const presetRequestSchema = z.strictObject({ presetId: presetIdSchema });
-export const pictureSchema = z.object({
-  slot: slotSchema,
-  kind: z.literal('preset'),
-  url: z.string().regex(/^\/presets\/(?:v1\/[a-z]+\.svg|v2\/[a-z]+\.png)$/),
-  width: z.number().int().positive(),
-  height: z.number().int().positive(),
-});
+export const pictureSchema = z.discriminatedUnion('kind', [
+  z.object({
+    slot: slotSchema,
+    kind: z.literal('preset'),
+    url: z.string().regex(/^\/presets\/(?:v1\/[a-z]+\.svg|v2\/[a-z]+\.png)$/),
+    width: z.number().int().positive(),
+    height: z.number().int().positive(),
+  }),
+  z.object({
+    slot: slotSchema,
+    kind: z.literal('upload'),
+    url: z
+      .string()
+      .regex(
+        /^\/api\/v1\/rooms\/[A-Z0-9]{4,32}\/matches\/[\w-]+\/pictures\/[1-4]\?v=[\w-]+$/,
+      ),
+    width: z.number().int().min(1).max(1600),
+    height: z.number().int().min(1).max(1600),
+  }),
+]);
 export type Picture = z.infer<typeof pictureSchema>;
+export const featuresSchema = z.strictObject({ uploadsEnabled: z.boolean() });
 
 export const guestRequestSchema = z.strictObject({
   displayName: z

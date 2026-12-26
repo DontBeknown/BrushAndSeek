@@ -152,3 +152,104 @@ for (const width of [1366, 375])
       path: `test-results/ui-03/picker-${width}.png`,
     });
   });
+
+for (const width of [1366, 375])
+  test(
+    '16: serial custom picture upload at ' + width + 'px',
+    async ({ page }) => {
+      await page.setViewportSize({ width, height: width === 375 ? 812 : 768 });
+      await page.route('**/api/v1/config', (r) =>
+        r.fulfill({ json: { uploadsEnabled: true } }),
+      );
+      const view = searchView(2);
+      view.room.phase = 'selection';
+      view.hiders = [];
+      view.readyIds = [];
+      view.searchStartedAt = null;
+      let emit: () => void = () => {},
+        revision = 1,
+        uploads = 0;
+      await page.routeWebSocket('**/socket', (socket) => {
+        emit = () =>
+          socket.send(
+            JSON.stringify({
+              type: 'state.snapshot',
+              matchId: 'visual',
+              revision: revision++,
+              serverAt: Date.now(),
+              data: view,
+            }),
+          );
+        socket.onMessage(() => emit());
+        emit();
+      });
+      await page.route(
+        '**/api/v1/rooms/TESTROOM/matches/visual/pictures/1',
+        async (route) => {
+          const request = route.request();
+          expect(request.headers()['content-type']).toBe('image/webp');
+          expect(request.postDataBuffer()!.length).toBeLessThanOrEqual(1048576);
+          uploads++;
+          const picture = {
+            slot: 1,
+            kind: 'upload' as const,
+            url: '/api/v1/rooms/TESTROOM/matches/visual/pictures/1?v=fixture',
+            width: 32,
+            height: 24,
+          };
+          view.pictures[0] = picture;
+          await route.fulfill({ json: picture });
+        },
+      );
+      let previewReads = 0;
+      await page.route('**/pictures/1?v=fixture', (r) => {
+        previewReads++;
+        return r.fulfill({
+          contentType: 'image/webp',
+          path: 'apps/worker/test/fixtures/still.webp',
+        });
+      });
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.goto('/?room=TESTROOM');
+      const input = page.getByLabel('Upload picture', { exact: true });
+      await expect(input).toBeEnabled();
+      await expect(
+        page.getByText('Other players can keep copies.', { exact: false }),
+      ).toBeVisible();
+      await input.setInputFiles('apps/worker/test/fixtures/still.webp');
+      await expect(
+        page.getByRole('button', { name: 'Picture 1 · Remove' }),
+      ).toBeVisible();
+      expect(uploads).toBe(1);
+      await page
+        .locator('[data-upload-previews] img')
+        .evaluate((image) => image.setAttribute('data-identity', 'same'));
+      view.pictures = view.pictures.slice(0, 3);
+      view.filledSlots = [1, 2, 3];
+      emit();
+      emit();
+      await expect(page.locator('#confirm-pictures')).toContainText('3/4');
+      await expect(page.locator('[data-upload-previews] img')).toHaveAttribute(
+        'data-identity',
+        'same',
+      );
+      emit();
+      await expect
+        .poll(() =>
+          page
+            .locator('[data-upload-previews] img')
+            .evaluate((image: HTMLImageElement) => image.naturalWidth),
+        )
+        .toBe(32);
+      expect(previewReads).toBe(1);
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBe(true);
+      await page.screenshot({
+        fullPage: true,
+        path: 'test-results/ticket-16/upload-' + width + '.png',
+      });
+    },
+  );

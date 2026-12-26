@@ -16,6 +16,13 @@ export type SocketHandlers = {
   close: (code: number) => void;
 };
 export interface RoomTransport {
+  uploadPicture(
+    roomId: string,
+    matchId: string,
+    slot: number,
+    bytes: Blob,
+    signal?: AbortSignal,
+  ): Promise<Picture>;
   create(displayName: string): Promise<Seat>;
   join(roomId: string, displayName: string): Promise<Seat>;
   leave(roomId: string): Promise<void>;
@@ -34,6 +41,26 @@ export type RoomConnection = {
 };
 
 export class HttpRoomTransport implements RoomTransport {
+  async uploadPicture(
+    roomId: string,
+    matchId: string,
+    slot: number,
+    bytes: Blob,
+    signal?: AbortSignal,
+  ): Promise<Picture> {
+    const response = await fetch(
+      `/api/v1/rooms/${encodeURIComponent(roomId)}/matches/${encodeURIComponent(matchId)}/pictures/${slot}`,
+      {
+        method: 'PUT',
+        credentials: 'same-origin',
+        cache: 'no-store',
+        headers: { 'Content-Type': 'image/webp' },
+        body: bytes,
+        ...(signal ? { signal } : {}),
+      },
+    );
+    return pictureSchema.parse(await this.readResponse(response));
+  }
   create(displayName: string): Promise<Seat> {
     return this.post('/api/v1/rooms', displayName);
   }

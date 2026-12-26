@@ -26,6 +26,14 @@ export type StoredActionReply = {
   request_json: string;
   reply_json: string;
 };
+export type StoredUpload = {
+  match_id: string;
+  slot: number;
+  version: string;
+  width: number;
+  height: number;
+  bytes: ArrayBuffer;
+};
 type StoredRoom = {
   room_id: string;
   host_player_id: string | null;
@@ -79,6 +87,9 @@ export class RoomStore {
       match_id TEXT PRIMARY KEY, winner TEXT NOT NULL, ended_at INTEGER NOT NULL,
       assignments_json TEXT NOT NULL
     )`);
+    storage.sql.exec(
+      'CREATE TABLE IF NOT EXISTS uploads (match_id TEXT NOT NULL, slot INTEGER NOT NULL, version TEXT NOT NULL, width INTEGER NOT NULL, height INTEGER NOT NULL, bytes BLOB NOT NULL, PRIMARY KEY(match_id, slot))',
+    );
   }
 
   private addColumn(table: string, name: string, type: string): void {
@@ -123,6 +134,20 @@ export class RoomStore {
     return this.storage.sql
       .exec<StoredSeat>('SELECT * FROM seats ORDER BY join_order')
       .toArray();
+  }
+  upload(matchId: string, slot: number): StoredUpload | null {
+    return (
+      this.storage.sql
+        .exec<StoredUpload>(
+          'SELECT * FROM uploads WHERE match_id = ? AND slot = ?',
+          matchId,
+          slot,
+        )
+        .toArray()[0] ?? null
+    );
+  }
+  deleteUploads(matchId: string): void {
+    this.storage.sql.exec('DELETE FROM uploads WHERE match_id = ?', matchId);
   }
   checkpointAt(): number {
     return (
@@ -208,6 +233,7 @@ export class RoomStore {
     effects: {
       confirmation?: StoredConfirmation;
       reply?: StoredActionReply;
+      upload?: StoredUpload;
     } = {},
   ): void {
     const state = lobby.checkpoint();
@@ -241,6 +267,39 @@ export class RoomStore {
         JSON.stringify(state),
         Date.now(),
       );
+      if (effects.upload) {
+        const u = effects.upload;
+        this.storage.sql.exec(
+          'INSERT INTO uploads VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(match_id, slot) DO UPDATE SET version = excluded.version, width = excluded.width, height = excluded.height, bytes = excluded.bytes',
+          u.match_id,
+          u.slot,
+          u.version,
+          u.width,
+          u.height,
+          u.bytes,
+        );
+      }
+      for (const u of this.storage.sql
+        .exec<Pick<StoredUpload, 'match_id' | 'slot' | 'version'>>(
+          'SELECT match_id, slot, version FROM uploads',
+        )
+        .toArray()) {
+        const retained =
+          !state.closed &&
+          state.match &&
+          !['complete', 'abandoned'].includes(state.match.phase) &&
+          state.match.matchId === u.match_id &&
+          state.match.pictures.some(
+            (p) => p.slot === u.slot && p.presetId === u.version,
+          );
+        if (!retained)
+          this.storage.sql.exec(
+            'DELETE FROM uploads WHERE match_id = ? AND slot = ? AND version = ?',
+            u.match_id,
+            u.slot,
+            u.version,
+          );
+      }
       if (state.closed) {
         this.storage.sql.exec('DELETE FROM seats');
         this.storage.sql.exec('DELETE FROM confirmations');

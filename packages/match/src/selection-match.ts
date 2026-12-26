@@ -27,6 +27,7 @@ import type { Motion, HiderInput } from './movement';
 import type { Guess, GuessTiming, GuessResult } from './guesses';
 
 export type Preset = {
+  kind?: 'upload';
   id: string;
   name: string;
   url: string;
@@ -35,7 +36,7 @@ export type Preset = {
 };
 export type Picture = {
   slot: number;
-  kind: 'preset';
+  kind: 'preset' | 'upload';
   url: string;
   width: number;
   height: number;
@@ -239,7 +240,12 @@ export class Match {
         typeof preset.id !== 'string' ||
         typeof preset.name !== 'string' ||
         typeof preset.url !== 'string' ||
-        !preset.url.startsWith('/presets/') ||
+        !(preset.kind === undefined
+          ? preset.url.startsWith('/presets/')
+          : preset.kind === 'upload' &&
+            /^\/api\/v1\/rooms\/[A-Z0-9]{4,32}\/matches\/[\w-]+\/pictures\/[1-4]\?v=[\w-]+$/.test(
+              preset.url,
+            )) ||
         !integer(preset.width) ||
         preset.width === 0 ||
         !integer(preset.height) ||
@@ -247,6 +253,7 @@ export class Match {
       )
         throw new Error('Invalid preset checkpoint');
       return {
+        ...(preset.kind === 'upload' ? { kind: 'upload' as const } : {}),
         id: preset.id,
         name: preset.name,
         url: preset.url,
@@ -599,6 +606,24 @@ export class Match {
       this.state.revision++;
     }
     return { picture: this.picture(slot), changed };
+  }
+
+  setUpload(actor: string, slot: number, asset: Preset, at: number): Picture {
+    this.advanceTo(at);
+    this.requirePicker(actor);
+    if (
+      !Number.isInteger(slot) ||
+      slot < 1 ||
+      slot > 4 ||
+      asset.kind !== 'upload'
+    )
+      throw new RuleError('INVALID_INPUT');
+    this.state.catalogue.push({ ...asset });
+    const { picture } = this.setPreset(actor, slot, asset.id, at);
+    this.state.catalogue = this.state.catalogue.filter(
+      (p) => !p.kind || this.state.pictures.some((s) => s.presetId === p.id),
+    );
+    return picture;
   }
 
   confirm(actor: string, at: number): void {
@@ -1341,7 +1366,7 @@ export class Match {
     if (!preset) throw new RuleError('INVALID_INPUT');
     return {
       slot,
-      kind: 'preset',
+      kind: preset.kind ?? 'preset',
       url: preset.url,
       width: preset.width,
       height: preset.height,
@@ -1350,6 +1375,7 @@ export class Match {
   private fillEmpty(): void {
     const pool = this.state.catalogue.filter(
       (preset) =>
+        !preset.kind &&
         !this.state.pictures.some((picture) => picture.presetId === preset.id),
     );
     for (let slot = 1; slot <= 4; slot++)

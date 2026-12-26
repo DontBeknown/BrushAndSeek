@@ -12,6 +12,9 @@ class TestTransport implements RoomTransport {
   connections: SocketHandlers[] = [];
   actions: LobbyAction[] = [];
   async leave(): Promise<void> {}
+  async uploadPicture(): Promise<Picture> {
+    throw new Error('Not used in socket tests');
+  }
   async setPreset(): Promise<Picture> {
     throw new Error('Not used in socket tests');
   }

@@ -1,4 +1,4 @@
-import { HttpError, errorResponse, requireOrigin } from './room/http';
+import { HttpError, errorResponse, requireOrigin, json } from './room/http';
 export { RoomObject } from './room/room-object';
 
 export default {
@@ -6,6 +6,8 @@ export default {
     try {
       const url = new URL(request.url);
       if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
+      if (request.method === 'GET' && url.pathname === '/api/v1/config')
+        return json({ uploadsEnabled: ['true'].includes(env.UPLOADS_ENABLED) });
       if (
         request.method !== 'GET' ||
         request.headers.get('Upgrade')?.toLowerCase() === 'websocket'
@@ -35,7 +37,7 @@ export default {
         /^\/api\/v1\/rooms\/([A-Z0-9]{4,32})(?:\/(join|socket|leave))?$/.exec(
           url.pathname,
         );
-      if (request.method === 'PUT') {
+      if (request.method === 'PUT' || request.method === 'GET') {
         const picture =
           /^\/api\/v1\/rooms\/([A-Z0-9]{4,32})\/matches\/[^/]{1,128}\/pictures\/[1-4]$/.exec(
             url.pathname,

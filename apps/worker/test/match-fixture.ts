@@ -22,7 +22,7 @@ export async function sync(connection: Connection) {
   );
   return viewSchema.parse((await connection.next('state.snapshot', id)).data);
 }
-export async function fixture(count = 2) {
+export async function fixture(count = 2, confirm = true) {
   vi.spyOn(Date, 'now').mockReturnValue(at);
   const host = await createGuest(),
     guests = [host],
@@ -77,19 +77,21 @@ export async function fixture(count = 2) {
     expect(response.status).toBe(200);
     await response.arrayBuffer();
   }
-  await command(connections[picker]!, {
-    type: 'pictures.confirm',
-    id: 'confirm',
-    matchId,
-    data: {},
-  });
-  for (const index of seekers)
-    await command(connections[index]!, {
-      type: 'pictures.ready',
-      id: 'ready',
+  if (confirm) {
+    await command(connections[picker]!, {
+      type: 'pictures.confirm',
+      id: 'confirm',
       matchId,
       data: {},
     });
+    for (const index of seekers)
+      await command(connections[index]!, {
+        type: 'pictures.ready',
+        id: 'ready',
+        matchId,
+        data: {},
+      });
+  }
   return {
     guests,
     connections,

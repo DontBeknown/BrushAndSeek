@@ -62,6 +62,7 @@ The [implementation plan](development/implementation.md) owns the roadmap. These
 13. [13 Disconnects and returns](implementation/13-disconnects-and-returns.md)
 14. [14 Checkpoint recovery](implementation/14-checkpoint-recovery.md)
 15. [15 Room closure](implementation/15-room-closure.md)
-16. [Mockup UI parity: UI01–UI07](implementation/mockup-ui.md)
+16. [16 Private picture uploads (gated)](implementation/16-private-picture-uploads.md)
+17. [Mockup UI parity: UI01–UI07](implementation/mockup-ui.md)
 
 The original UI prototypes have their own [guide](../mockup/README.md). Keep specifications in the topic folders above, accepted decision changes in `adr/`, and ticket evidence in `implementation/`. Use lowercase kebab-case filenames and update relative links whenever a document moves. Keep the root README focused on setup and current behavior.

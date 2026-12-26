@@ -116,3 +116,12 @@ body.sheet-screen .picker-mode #self-role {
   overflow: hidden;
   clip-path: inset(50%);
 }
+
+body.sheet-screen [data-upload-slot] {
+  background: #fbf6e9;
+  color: #173c44;
+  border: 1px solid #577778;
+}
+body.sheet-screen [data-upload-previews] {
+  margin: 12px 0;
+}

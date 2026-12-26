@@ -16,6 +16,7 @@ import type {
 import { RoomStore, RoomSaveError } from '../storage/room-store';
 import type { StoredSeat } from '../storage/room-store';
 import { probe, observe, estimateGuess } from './guess-timing';
+import { readWebp, validateWebp } from './webp';
 import {
   HttpError,
   errorResponse,
@@ -58,6 +59,7 @@ const expiryOf = (seat: StoredSeat) =>
 export class RoomObject extends DurableObject<Env> {
   private readonly store: RoomStore;
   private recovering = true;
+  private decoding = false;
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     this.store = new RoomStore(ctx.storage, serverRandom, PRESETS);
@@ -84,27 +86,146 @@ export class RoomObject extends DurableObject<Env> {
     this.recovering = false;
   }
 
-  override fetch(request: Request): Promise<Response> {
-    const at = Date.now();
-    return this.ctx.blockConcurrencyWhile(async () => {
+  private async exclusive<T>(operation: () => Promise<T>): Promise<T> {
+    let result: T | undefined, failure: unknown;
+    await this.ctx.blockConcurrencyWhile(async () => {
       try {
-        if (this.recovering) await this.restoreRoom();
-        return await this.handleRequest(request, at);
-      } catch (error: unknown) {
-        if (error instanceof RoomSaveError)
-          await this.ctx.storage.setAlarm(Date.now() + 1000);
-        const response = errorResponse(error);
-        const roomId = /^\/api\/v1\/rooms\/([A-Z0-9]{4,32})(?:\/|$)/.exec(
-          new URL(request.url).pathname,
-        )?.[1];
-        if (response.status === 401 && roomId)
-          response.headers.set(
-            'Set-Cookie',
-            `${guestCookie(roomId, '')}; Max-Age=0`,
-          );
-        return response;
+        result = await operation();
+      } catch (error) {
+        failure = error;
       }
     });
+    if (failure !== undefined) throw failure;
+    return result!;
+  }
+  override async fetch(request: Request): Promise<Response> {
+    const at = Date.now();
+    try {
+      if (
+        request.method === 'PUT' &&
+        request.headers.get('Content-Type')?.split(';')[0] === 'image/webp'
+      )
+        return await this.uploadPicture(request);
+      return await this.exclusive(async () => {
+        if (this.recovering) await this.restoreRoom();
+        return this.handleRequest(request, at);
+      });
+    } catch (error: unknown) {
+      if (error instanceof RoomSaveError)
+        await this.ctx.storage.setAlarm(Date.now() + 1000);
+      const response = errorResponse(error);
+      const roomId = /^\/api\/v1\/rooms\/([A-Z0-9]{4,32})(?:\/|$)/.exec(
+        new URL(request.url).pathname,
+      )?.[1];
+      if (response.status === 401 && roomId)
+        response.headers.set(
+          'Set-Cookie',
+          guestCookie(roomId, '') + '; Max-Age=0',
+        );
+      return response;
+    }
+  }
+  private async uploadPicture(request: Request): Promise<Response> {
+    requireOrigin(request, this.env.ALLOWED_ORIGIN);
+    const route =
+      /^\/api\/v1\/rooms\/([A-Z0-9]{4,32})\/matches\/([\w-]+)\/pictures\/([1-4])$/.exec(
+        new URL(request.url).pathname,
+      );
+    if (!route) throw new HttpError(404, 'ROOM_NOT_FOUND', 'Unknown picture.');
+    await this.exclusive(async () => {
+      if (this.recovering) await this.restoreRoom();
+      const lobby = this.store.load();
+      if (!lobby || lobby.checkpoint().closed)
+        throw new HttpError(404, 'ROOM_NOT_FOUND', 'This room has closed.');
+      await this.settle(lobby, Date.now());
+      const seat = await this.authenticate(guestToken(request), Date.now());
+      const view = lobby.matchViewFor(seat.player_id);
+      if (route[2] !== lobby.matchId)
+        throw new HttpError(
+          409,
+          'STALE_MATCH',
+          'This picture belongs to an old match.',
+        );
+      if (lobby.phase !== 'selection')
+        throw new HttpError(409, 'WRONG_PHASE', 'Pictures are locked.');
+      if (view.pickerId !== seat.player_id)
+        throw new HttpError(
+          403,
+          'FORBIDDEN',
+          'Only the image picker can upload.',
+        );
+      if (!['true'].includes(this.env.UPLOADS_ENABLED))
+        throw new HttpError(
+          503,
+          'UNAVAILABLE',
+          'Custom pictures are unavailable.',
+        );
+      if (this.decoding)
+        throw new HttpError(
+          429,
+          'RATE_LIMITED',
+          'Wait for the current picture upload.',
+        );
+      this.decoding = true;
+    });
+    try {
+      const bytes = await readWebp(request),
+        dimensions = await validateWebp(bytes);
+      return await this.exclusive(async () => {
+        const lobby = this.store.load()!;
+        await this.settle(lobby, Date.now());
+        const seat = await this.authenticate(guestToken(request), Date.now());
+        if (route[2] !== lobby.matchId)
+          throw new HttpError(
+            409,
+            'STALE_MATCH',
+            'This picture belongs to an old match.',
+          );
+        const version = crypto.randomUUID();
+        const url =
+          '/api/v1/rooms/' +
+          route[1] +
+          '/matches/' +
+          route[2] +
+          '/pictures/' +
+          route[3] +
+          '?v=' +
+          version;
+        const picture = lobby.setUpload(
+          seat.player_id,
+          Number(route[3]),
+          {
+            id: version,
+            name: 'Shared picture',
+            kind: 'upload',
+            url,
+            ...dimensions,
+          },
+          Date.now(),
+        );
+        seat.idle_expires_at = Date.now() + IDLE_LIFETIME_MS;
+        this.store.commit(
+          lobby,
+          this.store
+            .seats()
+            .map((s) => (s.player_id === seat.player_id ? seat : s)),
+          {
+            upload: {
+              match_id: route[2]!,
+              slot: Number(route[3]),
+              version,
+              ...dimensions,
+              bytes,
+            },
+          },
+        );
+        await this.schedule(lobby);
+        this.publish(lobby, 'pictures');
+        return json(picture);
+      });
+    } finally {
+      this.decoding = false;
+    }
   }
 
   private async handleRequest(request: Request, at: number): Promise<Response> {
@@ -112,6 +233,34 @@ export class RoomObject extends DurableObject<Env> {
       /^\/api\/v1\/rooms\/([A-Z0-9]{4,32})\/matches\/([^/]{1,128})\/pictures\/([1-4])$/.exec(
         new URL(request.url).pathname,
       );
+    if (pictureRoute && request.method === 'GET') {
+      const lobby = this.store.load();
+      if (!lobby) throw new HttpError(404, 'ROOM_NOT_FOUND', 'Unknown room.');
+      await this.settle(lobby, at);
+      const seat = await this.authenticate(guestToken(request), at);
+      const view = lobby.matchViewFor(seat.player_id),
+        upload = this.store.upload(pictureRoute[2]!, Number(pictureRoute[3]));
+      const allowed =
+        (lobby.phase === 'selection' && view.pickerId === seat.player_id) ||
+        ['hiding', 'loading', 'search', 'settling', 'reveal'].includes(
+          lobby.phase,
+        );
+      const version = new URL(request.url).searchParams.get('v');
+      if (
+        !allowed ||
+        lobby.matchId !== pictureRoute[2] ||
+        !upload ||
+        (version && upload.version !== version)
+      )
+        throw new HttpError(404, 'ROOM_NOT_FOUND', 'Picture unavailable.');
+      return new Response(upload.bytes, {
+        headers: {
+          'Content-Type': 'image/webp',
+          'Cache-Control': 'private, no-store',
+          'X-Content-Type-Options': 'nosniff',
+        },
+      });
+    }
     if (pictureRoute && request.method === 'PUT') {
       requireOrigin(request, this.env.ALLOWED_ORIGIN);
       let lobby = this.store.load();

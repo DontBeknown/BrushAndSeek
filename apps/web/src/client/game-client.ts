@@ -1146,7 +1146,16 @@ export class GameClient {
   picture(slot: number) {
     return this.store.current.view?.pictures.find((p) => p.slot === slot);
   }
-  async selectPreset(slot: number, presetId: PresetId): Promise<boolean> {
+  selectPreset(slot: number, presetId: PresetId): Promise<boolean> {
+    return this.savePicture(slot, presetId);
+  }
+  uploadPicture(slot: number, bytes: Blob): Promise<boolean> {
+    return this.savePicture(slot, bytes);
+  }
+  private async savePicture(
+    slot: number,
+    input: PresetId | Blob,
+  ): Promise<boolean> {
     const room = this.store.current.room;
     if (
       !room?.matchId ||
@@ -1159,13 +1168,22 @@ export class GameClient {
     this.pictureAbort = abort;
     this.store.update({ controlPending: true, error: null });
     try {
-      await this.transport.setPreset(
-        room.roomId,
-        room.matchId,
-        slot,
-        presetId,
-        abort.signal,
-      );
+      if (typeof input === 'string')
+        await this.transport.setPreset(
+          room.roomId,
+          room.matchId,
+          slot,
+          input,
+          abort.signal,
+        );
+      else
+        await this.transport.uploadPicture(
+          room.roomId,
+          room.matchId,
+          slot,
+          input,
+          abort.signal,
+        );
       if (generation !== this.generation) return false;
       this.syncView();
       return true;

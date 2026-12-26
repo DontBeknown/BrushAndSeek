@@ -1,4 +1,4 @@
-import { PRESETS } from '@brush-and-seek/protocol';
+import { PRESETS, featuresSchema } from '@brush-and-seek/protocol';
 const presetMatches = (url: string, id: string) =>
   url.endsWith('/' + id + '.png') || url.endsWith('/' + id + '.svg');
 import type { GameClient, ClientState } from '../client/game-client';
@@ -8,6 +8,9 @@ export class SelectionPanel {
   private previousPhase = '';
   private previousMatch: string | null = null;
   private appointmentKey = '';
+  private uploadsEnabled = false;
+  private uploadKey = '';
+  private preparingUpload = false;
 
   constructor(
     private readonly root: HTMLElement,
@@ -75,6 +78,70 @@ export class SelectionPanel {
       void client.confirmPictures();
     });
     pickerControls.append(confirm);
+    const uploadControls = document.createElement('div');
+    uploadControls.innerHTML =
+      '<label>Custom picture slot <select data-upload-slot aria-label="Custom picture slot"><option>1</option><option>2</option><option>3</option><option>4</option></select></label><label>Upload picture <input type="file" data-upload accept="image/*" aria-label="Upload picture" disabled></label><p class="muted" data-upload-hint>Custom pictures unavailable.</p><div data-upload-previews class="grid preset-gallery"></div>';
+    pickerControls.append(uploadControls, confirm);
+    const upload = this.query<HTMLInputElement>('[data-upload]');
+    upload.addEventListener('change', async () => {
+      const file = upload.files?.[0];
+      if (!file) return;
+      if (this.preparingUpload) return;
+      const matchId = this.state?.room?.matchId;
+      this.preparingUpload = true;
+      if (this.state) this.render(this.state);
+      let image: ImageBitmap | null = null;
+      upload.setCustomValidity('');
+      try {
+        if (file.size > 10 * 1048576)
+          throw Error('Choose an image smaller than 10 MiB.');
+        image = await createImageBitmap(file);
+        const scale = Math.min(1, 1600 / Math.max(image.width, image.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(image.width * scale));
+        canvas.height = Math.max(1, Math.round(image.height * scale));
+        canvas
+          .getContext('2d')!
+          .drawImage(image, 0, 0, canvas.width, canvas.height);
+        let blob: Blob | null = null;
+        for (const quality of [0.9, 0.75, 0.6, 0.45]) {
+          blob = await new Promise<Blob | null>((resolve) =>
+            canvas.toBlob(resolve, 'image/webp', quality),
+          );
+          if (blob && blob.size <= 500000) break;
+        }
+        if (!blob || blob.type !== 'image/webp' || blob.size > 1048576)
+          throw Error('Choose a smaller image.');
+        if (
+          this.state?.room?.matchId !== matchId ||
+          this.state?.room?.phase !== 'selection'
+        )
+          throw Error('Selection changed. Choose the picture again.');
+        await client.uploadPicture(
+          Number(this.query<HTMLSelectElement>('[data-upload-slot]').value),
+          blob,
+        );
+      } catch (error) {
+        upload.setCustomValidity(
+          error instanceof Error
+            ? error.message
+            : 'Could not prepare this picture.',
+        );
+        upload.reportValidity();
+      } finally {
+        image?.close();
+        upload.value = '';
+        this.preparingUpload = false;
+        if (this.state) this.render(this.state);
+      }
+    });
+    void fetch('/api/v1/config')
+      .then((r) => r.json())
+      .then((data: unknown) => {
+        this.uploadsEnabled = featuresSchema.parse(data).uploadsEnabled;
+        if (this.state) this.render(this.state);
+      })
+      .catch(() => {});
     for (const button of this.root.querySelectorAll<HTMLButtonElement>(
       '[data-team]',
     ))
@@ -120,6 +187,8 @@ export class SelectionPanel {
         room.phase,
       );
     if (!room) {
+      this.query('[data-upload-previews]').replaceChildren();
+      this.uploadKey = '';
       this.previousPhase = '';
       this.previousMatch = null;
       return;
@@ -128,7 +197,10 @@ export class SelectionPanel {
       this.previousMatch = room.matchId;
     }
     const host = room.hostPlayerId === room.selfId;
-    const busy = state.connection !== 'connected' || state.controlPending;
+    const busy =
+      state.connection !== 'connected' ||
+      state.controlPending ||
+      this.preparingUpload;
     const inLobby = room.phase === 'lobby';
     this.query('#team-setup').hidden = !inLobby;
     this.query('#selection-stage').hidden = inLobby;
@@ -247,6 +319,43 @@ export class SelectionPanel {
         (accepted ? accepted.slot + ' · ' : '') + p.name;
     }
     this.root.parentElement?.classList.toggle('picker-mode', !!picker);
+    this.query<HTMLInputElement>('[data-upload]').disabled =
+      !this.uploadsEnabled || !picker || busy;
+    this.query<HTMLSelectElement>('[data-upload-slot]').disabled =
+      !this.uploadsEnabled || !picker || busy;
+    this.query('[data-upload-hint]').textContent = this.uploadsEnabled
+      ? 'Only share pictures suitable for everyone in the room. Other players can keep copies.'
+      : 'Custom pictures unavailable.';
+    const uploads = (picker ? (view?.pictures ?? []) : []).filter(
+      (p) => p.kind === 'upload',
+    );
+    const previewKey = JSON.stringify(uploads.map((p) => p.url));
+    if (this.uploadKey !== previewKey) {
+      this.uploadKey = previewKey;
+      this.query('[data-upload-previews]').replaceChildren(
+        ...uploads.map((p) => {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'scene';
+          const image = document.createElement('img');
+          image.src = p.url;
+          image.alt = '';
+          const caption = document.createElement('span');
+          caption.textContent = 'Picture ' + p.slot + ' · Remove';
+          button.append(image, caption);
+          button.addEventListener(
+            'click',
+            () => void this.client.clearPicture(p.slot),
+          );
+          return button;
+        }),
+      );
+    }
+    for (const button of this.root.querySelectorAll<HTMLButtonElement>(
+      '[data-upload-previews] button',
+    ))
+      button.disabled = busy || !picker;
+
     if (picker)
       this.query('#selection-message').textContent =
         'You’re the Seeker and image picker. Tap in play order. Empty slots fill at timeout.';

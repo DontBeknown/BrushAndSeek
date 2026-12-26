@@ -10,7 +10,10 @@
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/api/*"],
   },
-  "vars": { "ALLOWED_ORIGIN": "https://localhost:8787" },
+  "vars": {
+    "ALLOWED_ORIGIN": "https://localhost:8787",
+    "UPLOADS_ENABLED": "false",
+  },
   "durable_objects": {
     "bindings": [{ "name": "ROOMS", "class_name": "RoomObject" }],
   },
