@@ -90,3 +90,10 @@ it('U04: painted wrists follow their surfaces after Pose changes and replay', ()
     posePixels(texture, 'standing'),
   );
 });
+it('reuses the display buffer and clears the previous pose on redraw', () => {
+  const atlas = new PaintTexture();
+  const buffer = posePixels(atlas, 'standing');
+  atlas.append([dot]);
+  expect(posePixels(atlas, 'crouching', buffer) === buffer).toBe(true);
+  expect(buffer).toEqual(posePixels(atlas, 'crouching'));
+});

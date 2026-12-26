@@ -77,11 +77,13 @@ export function uvAt(pose: Pose, x: number, y: number): number {
   return -1;
 }
 const maps = new Map<Pose, Int32Array>();
-const inverseMaps = new Map<Pose, Float32Array>();
-function inversePose(pose: Pose): Float32Array {
+const inverseMaps = new Map<Pose, Float32Array[]>();
+const tile = 16,
+  stride = 256 / tile;
+function inversePose(pose: Pose): Float32Array[] {
   const cached = inverseMaps.get(pose);
   if (cached) return cached;
-  const entries: number[] = [],
+  const entries = Array.from({ length: stride * stride }, (): number[] => []),
     parts = surfaces(pose);
   for (const [i, part] of parts.entries()) {
     const [ax, ay, bx, by, r] = part,
@@ -99,10 +101,14 @@ function inversePose(pose: Pose): Float32Array {
           y = ay + along * dy - across * dx;
         const uv = uvAt(pose, x, y);
         const index = (top + row) * 512 + left + col;
-        if (uv === index) entries.push(index, x, y);
+        if (uv === index)
+          entries[
+            Math.floor(Math.fround(y) / tile) * stride +
+              Math.floor(Math.fround(x) / tile)
+          ]!.push(index, x, y);
       }
   }
-  const result = new Float32Array(entries);
+  const result = entries.map((bin) => new Float32Array(bin));
   inverseMaps.set(pose, result);
   return result;
 }
@@ -161,26 +167,42 @@ export class PaintTexture {
     // Visit each covered atlas texel through the drawing Pose's inverse map.
     // Forward point samples leave unpainted holes when another Pose reads
     // between them; an inverse footprint covers those texels exactly once.
-    for (let i = 0; i < inverse.length; i += 3) {
-      const uv = inverse[i]!;
-      if ((inverse[i + 1]! - x) ** 2 + (inverse[i + 2]! - y) ** 2 > radius ** 2)
-        continue;
-      for (let c = 0; c < 3; c++)
-        this.pixels[uv * 4 + c] = Math.round(
-          this.pixels[uv * 4 + c]! * (1 - s.opacity) + color[c]! * s.opacity,
-        );
-    }
+    for (
+      let row = Math.max(0, Math.floor((y - radius) / tile));
+      row <= Math.min(stride - 1, Math.floor((y + radius) / tile));
+      row++
+    )
+      for (
+        let col = Math.max(0, Math.floor((x - radius) / tile));
+        col <= Math.min(stride - 1, Math.floor((x + radius) / tile));
+        col++
+      ) {
+        const bin = inverse[row * stride + col]!;
+        for (let i = 0; i < bin.length; i += 3) {
+          const uv = bin[i]!;
+          if ((bin[i + 1]! - x) ** 2 + (bin[i + 2]! - y) ** 2 > radius ** 2)
+            continue;
+          for (let c = 0; c < 3; c++)
+            this.pixels[uv * 4 + c] = Math.round(
+              this.pixels[uv * 4 + c]! * (1 - s.opacity) +
+                color[c]! * s.opacity,
+            );
+        }
+      }
   }
 }
 export function posePixels(
   texture: PaintTexture,
   pose: Pose,
+  result: Uint8ClampedArray = new Uint8ClampedArray(512 * 512 * 4),
 ): Uint8ClampedArray {
-  const result = new Uint8ClampedArray(512 * 512 * 4),
-    map = poseMap(pose);
+  const map = poseMap(pose);
+  // Copy all four channels together, including transparent gaps after a pose change.
+  const source = new Uint32Array(texture.pixels.buffer);
+  const out = new Uint32Array(result.buffer, result.byteOffset, map.length);
   for (let i = 0; i < map.length; i++) {
     const uv = map[i]!;
-    if (uv >= 0) result.set(texture.pixels.subarray(uv * 4, uv * 4 + 4), i * 4);
+    out[i] = uv < 0 ? 0 : source[uv]!;
   }
   return result;
 }

@@ -205,6 +205,7 @@ client.subscribe((state) => {
     state.connection === 'connected' ? 'Connected' : 'Reconnecting…';
   element('#roster-summary').textContent =
     `${room.players.length} of 6 seats · Your place is saved in this browser`;
+  if (room.phase !== 'lobby') return;
   const roster = element('#roster');
   roster.replaceChildren(
     ...room.players.map((player, index) => {

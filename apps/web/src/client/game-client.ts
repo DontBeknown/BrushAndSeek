@@ -84,6 +84,7 @@ export class GameClient {
     seq: number | null;
     fragment: ConfirmedPaint;
   }> = [];
+  paintVersion = 0;
   paint(fragment: PaintFragment): void {
     const own = this.store.current.view?.hiders.find(
       (h) => h.playerId === this.store.current.room?.selfId,
@@ -98,13 +99,14 @@ export class GameClient {
       },
     });
     this.scheduleMovement();
-    this.store.update({});
+    this.paintVersion++;
   }
   paintHistory(playerId: string): ConfirmedPaint[] {
     const confirmed =
       this.store.current.view?.hiders.find((h) => h.playerId === playerId)
         ?.strokes ?? [];
-    return playerId === this.store.current.room?.selfId
+    return this.pendingPaint.length &&
+      playerId === this.store.current.room?.selfId
       ? [...confirmed, ...this.pendingPaint.map((p) => p.fragment)]
       : confirmed;
   }

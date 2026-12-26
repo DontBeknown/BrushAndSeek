@@ -186,6 +186,16 @@ export class SelectionPanel {
       !['lobby', 'selection', 'appointment_wait', 'selection_wait'].includes(
         room.phase,
       );
+    if (
+      room &&
+      this.root.hidden &&
+      this.previousPhase === room.phase &&
+      this.previousMatch === room.matchId &&
+      view?.room.phase === room.phase &&
+      (room.phase !== 'hiding' ||
+        this.query('#locked-manifest').childElementCount === 4)
+    )
+      return;
     if (!room) {
       this.query('[data-upload-previews]').replaceChildren();
       this.uploadKey = '';

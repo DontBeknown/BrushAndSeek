@@ -19,6 +19,7 @@ export class PaintPanel {
   private eraserSize = 10;
   private readonly resize: ResizeObserver;
   private readonly cursor: HTMLElement;
+  private previewZoom = 1;
   private updatePreview = () => {};
   private picture = { width: 960, height: 540 };
   constructor(
@@ -264,16 +265,17 @@ export class PaintPanel {
     if (pointerId !== null && this.canvas.hasPointerCapture(pointerId))
       this.canvas.releasePointerCapture(pointerId);
   }
-  draw(
-    h: PanelBody | null,
-    _body: HTMLCanvasElement | null,
-    _background: HTMLImageElement | undefined,
-    width: number,
-    height: number,
-  ): void {
+  draw(h: PanelBody | null, width: number, height: number): void {
     this.transform = h;
-    this.picture = { width, height };
-    this.updatePreview();
+    if (
+      width !== this.picture.width ||
+      height !== this.picture.height ||
+      this.previewZoom !== this.zoom()
+    ) {
+      this.previewZoom = this.zoom();
+      this.picture = { width, height };
+      this.updatePreview();
+    }
     if (!h || !this.client.canPaint()) this.cursor.hidden = true;
   }
   destroy(): void {

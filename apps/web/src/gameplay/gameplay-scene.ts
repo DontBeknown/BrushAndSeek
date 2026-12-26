@@ -8,17 +8,44 @@ import { HIP, MASK_SIZE, bodyScale } from '@brush-and-seek/geometry';
 import type { GameClient, ClientState } from '../client/game-client';
 import { installHiderControls } from './hider-controls';
 
+type Fragment = ReturnType<GameClient['paintHistory']>[number];
+function samePaint(a: Fragment, b: Fragment) {
+  return (
+    a === b ||
+    (a.strokeId === b.strokeId &&
+      a.begin === b.begin &&
+      a.end === b.end &&
+      a.color === b.color &&
+      a.size === b.size &&
+      a.opacity === b.opacity &&
+      a.drawingPose === b.drawingPose &&
+      a.points.length === b.points.length &&
+      a.points.every(
+        ([x, y], i) => x === b.points[i]![0] && y === b.points[i]![1],
+      ))
+  );
+}
+
 export class GameplayScene extends Phaser.Scene {
   private paintPanel: PaintPanel | undefined;
   private paintCache = new Map<
     string,
-    { signature: string; key: string; atlas: PaintTexture; fragments: string[] }
+    {
+      pose: string;
+      key: string;
+      atlas: PaintTexture;
+      fragments: Fragment[];
+      image: ImageData;
+    }
   >();
   private unsubscribe: (() => void) | undefined;
   private state: ClientState | null = null;
   private slot = 1;
   private matchId: string | null = null;
   private backgroundKeys = new Set<string>();
+  private layout = '';
+  private bodies = new Map<string, Phaser.GameObjects.Image>();
+  private paintVersion = 0;
   private dirty = true;
   private feedbackKey = '';
   private catchKey = '';
@@ -144,35 +171,48 @@ export class GameplayScene extends Phaser.Scene {
     hider: NonNullable<ClientState['view']>['hiders'][number],
   ): string {
     const history = this.client.paintHistory(hider.playerId);
-    const signature = JSON.stringify([hider.pose, history]);
     const old = this.paintCache.get(hider.playerId);
-    if (old?.signature === signature) return old.key;
-    const key = old?.key ?? 'paint:' + hider.playerId;
-    const fragments = history.map((f) => JSON.stringify(f));
     const extendsPrevious =
-      !!old &&
-      old.fragments.length <= fragments.length &&
-      old.fragments.every((f, i) => fragments[i] === f);
-    const atlas = extendsPrevious ? old.atlas : new PaintTexture();
-    atlas.append(history.slice(extendsPrevious ? old.fragments.length : 0));
+      old &&
+      old.fragments.length <= history.length &&
+      old.fragments.every((f, i) => samePaint(f, history[i]!));
+    if (
+      old &&
+      extendsPrevious &&
+      old.pose === hider.pose &&
+      old.fragments.length === history.length
+    ) {
+      old.fragments = history;
+      return old.key;
+    }
+    const atlas = old && extendsPrevious ? old.atlas : new PaintTexture();
+    atlas.append(
+      old && extendsPrevious ? history.slice(old.fragments.length) : history,
+    );
+    const key = old?.key ?? 'paint:' + hider.playerId;
     const texture = old
       ? (this.textures.get(key) as Phaser.Textures.CanvasTexture)
       : this.textures.createCanvas(key, 512, 512)!;
-    texture.context.putImageData(
-      new ImageData(
-        new Uint8ClampedArray(posePixels(atlas, hider.pose)),
-        512,
-        512,
-      ),
-      0,
-      0,
-    );
+    const image = old?.image ?? new ImageData(512, 512);
+    posePixels(atlas, hider.pose, image.data);
+    texture.context.putImageData(image, 0, 0);
     texture.refresh();
-    this.paintCache.set(hider.playerId, { signature, key, atlas, fragments });
+    this.paintCache.set(hider.playerId, {
+      pose: hider.pose,
+      key,
+      atlas,
+      fragments: history,
+      image,
+    });
     return key;
   }
-  private clearPictures(): void {
+  private clearLayout(): void {
+    this.layout = '';
+    this.bodies.clear();
     this.children.removeAll(true);
+  }
+  private clearPictures(): void {
+    this.clearLayout();
     for (const key of this.backgroundKeys) this.textures.remove(key);
     this.backgroundKeys.clear();
     for (const cache of this.paintCache.values())
@@ -185,9 +225,9 @@ export class GameplayScene extends Phaser.Scene {
       performance.now() < this.correction.atMs + this.correction.durationMs
     )
       this.dirty = true;
-    if (!this.dirty) return;
+    if (!this.dirty && this.paintVersion === this.client.paintVersion) return;
+    this.paintVersion = this.client.paintVersion;
     this.dirty = false;
-    this.children.removeAll(true);
     const state = this.state,
       view = state?.view;
     const matchId = view?.room.matchId ?? null;
@@ -214,7 +254,7 @@ export class GameplayScene extends Phaser.Scene {
         view.room.phase,
       )
     )
-      return;
+      return this.clearLayout();
     const camera = this.cameras.main;
     const zoomOwn = this.client.predictedHider();
     const zoom =
@@ -240,6 +280,24 @@ export class GameplayScene extends Phaser.Scene {
       view.room.phase === 'reveal' && slots.length === 2 ? 270 : 540;
     if (this.scale.gameSize.height !== height)
       this.scale.setGameSize(960, height);
+    const hiders = [...this.client.renderedHiders()].sort((a, b) => a.z - b.z);
+    // Rebuild only when the visible layers change. Reveal and transient feedback own extra layers.
+    const layout =
+      view.room.phase === 'reveal' ||
+      (state.guessFeedback &&
+        this.client.serverNow() - state.guessFeedback.at < 1000) ||
+      (state.catchFeedback &&
+        this.client.serverNow() - state.catchFeedback.at < 300)
+        ? ''
+        : JSON.stringify([
+            this.slot,
+            !!this.client.background(this.slot),
+            view.pictures.find((p) => p.slot === this.slot)?.url,
+            hiders.filter((h) => h.slot === this.slot).map((h) => h.playerId),
+          ]);
+    const reuse = layout !== '' && layout === this.layout;
+    if (!reuse) this.clearLayout();
+    this.layout = layout;
     for (const [index, slot] of slots.entries()) {
       const scale = grid ? 0.5 : 1;
       const offsetX = grid ? (index % 2) * 480 : 0;
@@ -252,10 +310,11 @@ export class GameplayScene extends Phaser.Scene {
         this.textures.addImage(key, image);
         this.backgroundKeys.add(key);
       }
-      this.add
-        .image(offsetX, offsetY, key)
-        .setOrigin(0)
-        .setDisplaySize(960 * scale, 540 * scale);
+      if (!reuse)
+        this.add
+          .image(offsetX, offsetY, key)
+          .setOrigin(0)
+          .setDisplaySize(960 * scale, 540 * scale);
       let predicted = this.client.predictedHider();
       if (predicted && this.client.canMove()) {
         if (this.predictionVersion !== this.client.predictionVersion) {
@@ -291,32 +350,33 @@ export class GameplayScene extends Phaser.Scene {
         this.displayedHip = null;
         this.correction.durationMs = 0;
       }
-      for (const hider of this.client
-        .renderedHiders()
-        .map((h) =>
-          h.playerId === view.room.selfId && predicted ? predicted : h,
-        )
-        .filter((h) => h.slot === slot)
-        .sort((a, b) => a.z - b.z)) {
-        // Rotate in picture pixels before applying the picture-to-scene stretch.
-        // Legacy pictures need a different x/y display scale.
-        const placement = this.add
-          .container(
-            offsetX + hider.x * 960 * scale,
-            offsetY + hider.y * 540 * scale,
-          )
-          .setScale(
-            (960 * scale) / picture.width,
-            (540 * scale) / picture.height,
-          );
-        const body = this.add
-          .image(0, 0, this.paintedBody(hider))
-          .setOrigin(HIP.x / MASK_SIZE, HIP.y / MASK_SIZE)
-          .setScale(bodyScale(picture.width, picture.height) / 2)
-          .setFlipX(hider.facing === 'left')
-          .setAngle(hider.spinAngle);
-        placement.add(body);
-        body.setData('playerId', hider.playerId);
+      for (const current of hiders) {
+        const hider =
+          current.playerId === view.room.selfId && predicted
+            ? predicted
+            : current;
+        if (hider.slot !== slot) continue;
+        const textureKey = this.paintedBody(hider);
+        let body = this.bodies.get(hider.playerId);
+        if (!body) {
+          // Rotate before stretching legacy pictures to the scene aspect ratio.
+          body = this.add
+            .image(0, 0, textureKey)
+            .setOrigin(HIP.x / MASK_SIZE, HIP.y / MASK_SIZE)
+            .setScale(bodyScale(picture.width, picture.height) / 2);
+          this.add
+            .container(0, 0, body)
+            .setScale(
+              (960 * scale) / picture.width,
+              (540 * scale) / picture.height,
+            );
+          this.bodies.set(hider.playerId, body);
+        }
+        body.parentContainer.setPosition(
+          offsetX + hider.x * 960 * scale,
+          offsetY + hider.y * 540 * scale,
+        );
+        body.setFlipX(hider.facing === 'left').setAngle(hider.spinAngle);
         if (view.room.phase === 'reveal')
           this.add
             .circle(
@@ -332,18 +392,7 @@ export class GameplayScene extends Phaser.Scene {
           : (view.hiders.find(
               (h) => h.playerId === view.room.selfId && h.slot === slot,
             ) ?? null);
-      if (this.paintPanel) {
-        const texture = this.textures.get(
-          own ? this.paintedBody(own) : '__DEFAULT',
-        ) as Phaser.Textures.CanvasTexture;
-        this.paintPanel.draw(
-          own,
-          texture.canvas,
-          image,
-          picture.width,
-          picture.height,
-        );
-      }
+      this.paintPanel?.draw(own, picture.width, picture.height);
       if (view.room.phase === 'reveal') {
         this.add
           .rectangle(

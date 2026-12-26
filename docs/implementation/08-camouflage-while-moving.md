@@ -28,3 +28,11 @@ Toolchain: Node 26.13.1 and npm 11.20.0. No dependency changes were needed.
 Final review added a failing sequence-gap example and disabled controls until sync, cancelling the old gesture. It also removed unused white Pose textures and widened the desktop play area for the painting sheet. Unit/Worker, lint, typecheck and build checks were repeated after the sync/render cleanup; the four focused painting browser cases were rerun after the final layout change. Existing Phaser bundle-size, Node color and Worker listener warnings remain. Initial local-runtime attempts required elevated registry/loopback access; the elevated suites passed.
 
 Physical Android/iOS, Thai copy, frame-time and latency measurements, prolonged four-Hider painting, Canvas fallback and playtest release gates remain unverified. Pose/flip/spin controls remain tickets 09–10. No deployment, load test or cap increase is part of this ticket; no GitHub Actions deployment workflow exists.
+
+## Paint and movement performance follow-up
+
+Base `ebec834`. Brush dabs now visit nearby 16-unit tiles of the inverse pose map. Phaser reuses the display buffer and visible sprites across movement frames. Local paint invalidates the scene without rebuilding the HTML interface for every sample. Wire cadence and authoritative paint replay stay unchanged.
+
+A local Node benchmark ran 50 synthetic strokes per warmed Pose with 6% brush size and 33% opacity. Mean append plus pose projection per Pose fell from 10.1–12.8 ms to 1.2–1.8 ms with identical combined pixel output. A separate local headless Chromium sample with three isolated guests, one Seeker and two moving and painting Hiders, recorded 146 animation frame intervals over four seconds on one Hider. Median was 33.3 ms and p95 was 33.4 ms. These are local measurements. Physical device FPS and long-session performance remain open.
+
+Lint, types, build, 251 unit and 132 Worker cases passed. On an isolated port, 52 focused browser checks passed in parallel. The combined two- and six-seat scenario timed out on a pose change during that run and passed with the usual single worker. It completed both rematches with seven answered guesses. Roles were discovered from live assignments. No staging changes.
