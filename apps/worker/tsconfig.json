@@ -4,5 +4,11 @@
     "lib": ["ES2022"],
     "types": ["./worker-configuration.d.ts", "@cloudflare/vitest-plugin/types"]
   },
-  "include": ["src", "test", "worker-configuration.d.ts", "vitest.config.ts"]
+  "include": [
+    "src",
+    "test",
+    "dev-tabs.ts",
+    "worker-configuration.d.ts",
+    "vitest.config.ts"
+  ]
 }

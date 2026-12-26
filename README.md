@@ -15,6 +15,8 @@ npm run dev
 
 Open **https://localhost:8787** and accept the local development certificate. Use this exact address: the Worker checks the exact configured Origin. Local Wrangler needs permission to open loopback sockets. No Cloudflare account, credentials or deployment is needed.
 
+**Solo testing with three players.** Run `npm run dev:3` by itself. It builds the game, starts a separate local server on port 8793 and opens one Chromium window with three named tabs in the same Lobby. Click **Start match** in **Player 1** to play with one Seeker and two Hiders. Each tab uses a different local hostname so refresh keeps its seat. Close all three tabs or press Ctrl+C to stop. The next launch starts fresh. If Chromium is missing, run `npx playwright install chromium` once.
+
 1. Choose **Create room**, enter a display name, then create the room.
 2. Open a separate browser profile or private window, choose **Join room**, enter another display name and the room code, then join. Two ordinary tabs share the same room cookie and seat.
 3. Both players see the same roster. Reload either browser: its secure room cookie restores the original seat.
