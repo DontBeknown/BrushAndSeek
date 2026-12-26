@@ -249,7 +249,8 @@ it('17/I09: incoming retries count toward the seat budget and sustained excess c
   const closed = new Promise<number>((resolve) =>
     connection.socket.addEventListener('close', (e) => resolve(e.code)),
   );
-  for (let i = 0; i < 63; i++)
+  // Include queued frames beyond the 63rd message that closes the socket.
+  for (let i = 0; i < 66; i++)
     connection.socket.send(
       JSON.stringify({
         type: 'clock.ping',

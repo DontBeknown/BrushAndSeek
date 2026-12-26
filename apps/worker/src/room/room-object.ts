@@ -880,6 +880,8 @@ export class RoomObject extends DurableObject<Env> {
     const at = Date.now();
     this.totals.requests += 0.05;
     return this.serialized(async () => {
+      // A previous frame can close the socket while this message is queued.
+      if (socket.readyState !== WebSocket.OPEN) return;
       const connection = connectionOf(socket);
       const initial = connection && this.store.seatById(connection.playerId);
       const lobby = this.store.load();

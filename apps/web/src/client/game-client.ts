@@ -666,6 +666,7 @@ export class GameClient {
 
   private open(roomId: string): void {
     const generation = ++this.generation;
+    let nextProbeAtMs = 0;
     this.revision = -1;
     this.socket = this.transport.connect(roomId, {
       message: (data) => {
@@ -788,7 +789,12 @@ export class GameClient {
               this.stopAfterSync = false;
               this.move([0, 0]);
             }
-            this.syncClock();
+            // A ping and its echo on every movement snapshot exhaust the seat budget.
+            const nowMs = performance.now();
+            if (event.type !== 'state.snapshot' || nowMs >= nextProbeAtMs) {
+              nextProbeAtMs = nowMs + 5000;
+              this.syncClock();
+            }
             break;
           }
           case 'lobby.updated':

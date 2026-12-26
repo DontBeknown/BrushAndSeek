@@ -406,6 +406,25 @@ it('06: sends a view change and guess immediately in socket order, confirms feed
   client.disconnect();
 });
 
+it('07: sustained movement snapshots share clock probes until the next connection', () => {
+  vi.useFakeTimers();
+  const transport = new TestTransport();
+  const client = new GameClient(transport);
+  const probes = () => transport.actions.filter((a) => a.type === 'clock.ping');
+  client.resume('TESTROOM');
+  for (let i = 1; i <= 100; i++) {
+    transport.deliver(0, hidingSnapshot(i));
+    vi.advanceTimersByTime(50);
+  }
+  expect(probes()).toHaveLength(1);
+  transport.deliver(0, hidingSnapshot(101));
+  expect(probes()).toHaveLength(2);
+  client.resume('TESTROOM');
+  transport.deliver(1, hidingSnapshot(102));
+  expect(probes()).toHaveLength(3);
+  client.disconnect();
+});
+
 it('06: echoes a server timing challenge without sending a client timestamp', () => {
   const transport = new TestTransport(),
     client = new GameClient(transport);
