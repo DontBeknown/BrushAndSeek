@@ -56,3 +56,18 @@ There are 92 passing browser regressions plus this combined scenario, 250 unit c
 
 Windows branch checkout exposed Git CRLF conversion breaking Prettier after an otherwise passing run. A one-line `.gitattributes` now keeps text checkouts LF; only task files are staged, with unrelated user changes preserved. The clean install and final local check outcomes are appended below.
 Final clean-install checks: `npm ci` passed with zero audit vulnerabilities; lint, complete typecheck, 250 unit tests, 132 Worker tests, browser build and Worker deployment dry run passed. The driver self-check passed again after installation. Existing large Phaser bundle and Worker listener-return warnings remain. No staging credentials, resource provisioning, deployment or load run was attempted.
+
+## Staging checklist review
+
+**Decision: HOLD** on game revision `9705a1e`. The staging smoke and qualification gates below require a deployed build and measured evidence.
+
+Local verification used Node 26.13.1 and npm 11.20.0. The clean install, lint, typecheck, 257 unit tests, 133 Worker tests, 93 Chromium tests, browser build and local Worker packaging dry run passed. The load driver passed 13 self-checks. Both 12-player, 900-second layout dry runs estimated 24,000 request equivalents against the example 40,000 budget without contacting a staging target.
+
+The local combined browser scenario passed for both layouts with synthetic presets v2 and production role draws. Seven guesses received replies, with zero unanswered. Wire round-trip latency was 139.69 ms median and 170.96 ms p95. The staging gate measures latency to the first visible confirmation on physical devices.
+
+- [ ] **Write budget.** `completionCost(6, 4)` still reserves 264,200 row writes per six-seat Match against the documented 100,000 daily allowance. Reduce and measure writes, then verify that the 15 player-hour projection stays below 80% of every tracked allowance.
+- [ ] **Staging configuration and packaging.** The checkout has only the local Wrangler config and no deployment workflow. Validate the staging config and dry run with a controlled HTTPS origin, isolated Durable Object namespaces, real provider allowances, `PLAYER_CAP=12` and `UPLOADS_ENABLED=false`. Follow the [deployment runbook](../operations/deployment.md#wrangler-configuration).
+- [ ] **Deployed smoke, privacy and recovery.** Run the [staging smoke test](../operations/deployment.md#smoke-test-after-deployment), covering both layouts, exact Origin rejection, recipient-specific views, reconnect with the original deadline, and rematch with a fresh Match ID.
+- [ ] **Controlled load and device checks.** Test 1 Seeker against 1 Hider and 2 Seekers against 4 Hiders in separate 12-player runs. Declare the staging target, budget, duration and stop controls first. Measure visible input and confirmation latency on physical Android Chrome and iOS Safari devices in Thailand. Record the highest passing cap and usage against the [release gates](../operations/test-plan.md#load-and-release-gates).
+- [ ] **Rollback and storage recovery.** Rehearse the [rollback procedure](../operations/deployment.md#recovery-and-rollback) with deployed namespaces and verify that a recoverable room can finish with its committed state.
+- [ ] **Upload enablement.** Keep uploads disabled until malformed WebP and decoder CPU and memory checks pass in staging. Preset matches can be tested while this gate is open.
