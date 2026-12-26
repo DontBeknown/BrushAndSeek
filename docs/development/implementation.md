@@ -98,6 +98,23 @@ Numbers identify tickets. **Blocked by** lists only direct prerequisites. Start 
 | 17 | [Admission and abuse limits](#17-admission-and-abuse-limits) | 03 | Race joins and starts near capacity and usage thresholds. Reconnect without an extra reservation. Reconcile releases across UTC midnight. Reject excessive requests and frames, inspect redacted diagnostics and verify actionable UI errors (I08–I09). |
 | 18 | [Playtest verification](#18-playtest-verification) | 09, 10, 11, 12, 13, 14, 15, 16, 17 | Run both layouts on the same revision. Combine movement, paint, transforms, switches, guesses and reconnects. Verify device performance, privacy, recovery, capacity and rollback. Record the highest passing cap or the failed gate and retest owner. |
 
+### Cloudflare release tickets
+
+[Ticket 18](../implementation/18-playtest-verification.md) remains on hold for staging. Its local checks and [ticket 17](../implementation/17-admission-abuse-limits.md) provide the starting point. The local tracker numbers 01–08 correspond to plan tickets 19–26. [19 measured both layouts](../implementation/19-room-writes.md). Tickets 20 and 21 can proceed independently.
+
+| # | Ticket | Blocked by | What players or testers can verify |
+| --- | --- | --- | --- |
+| 19 | [Measure room writes](../../.scratch/cloudflare-release/issues/01-measure-room-writes.md) | None | Measure the cost of one second of simultaneous movement and paint in both required layouts, including a retried input. |
+| 20 | [Fit the write budget](../../.scratch/cloudflare-release/issues/02-fit-the-write-budget.md) | 19 | Let a preset Match finish within the real write allowance without losing confirmed actions on recovery. |
+| 21 | [Package isolated staging](../../.scratch/cloudflare-release/issues/03-package-isolated-staging.md) | None | Produce a deployable staging build with its own room storage, tester-only access and one exact browser origin. |
+| 22 | [Deploy and smoke-test staging](../../.scratch/cloudflare-release/issues/04-deploy-and-smoke-test-staging.md) | 20, 21 | Deploy the tested main revision to restricted staging and let testers finish both preset layouts. |
+| 23 | [Rehearse rollback](../../.scratch/cloudflare-release/issues/05-rehearse-rollback.md) | 22 | Restore a known good staging release while preserving recoverable Matches and their original deadlines. |
+| 24 | [Qualify player capacity](../../.scratch/cloudflare-release/issues/06-qualify-player-capacity.md) | 22 | Determine the safe player cap from both room layouts on one staging revision and real target devices. |
+| 25 | [Qualify custom pictures](../../.scratch/cloudflare-release/issues/07-qualify-custom-pictures.md) | 22 | Allow private uploads only where the staged decoder and access controls have passed. |
+| 26 | [Release preset matches](../../.scratch/cloudflare-release/issues/08-release-preset-matches.md) | 23, 24 | Promote the tested preset build to a protected production target at the last passing cap. |
+
+Use the [deployment runbook](../operations/deployment.md) and [release gates](../operations/test-plan.md#load-and-release-gates). Keep the preset release independent of upload qualification. Record the tested revision, observed limits and any failed gate before promotion.
+
 ### Integration checkpoints
 
 - **03 → 04**. Picture confirmation and entry into Hiding are one transition. Test the locked set at the transition boundary in 03. Connect placement and the playable scene in 04. Keep incomplete flows local.
