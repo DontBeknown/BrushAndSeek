@@ -1,5 +1,6 @@
 # 20 Fit the write budget
 | 6 | 210 | 38,449 | 92 | 4,202 | 101,960 |
+| 6 | 360 | 65,827 | 83 | 7,202 | 173,360 |
 
 **Private pilot.** The first change removed redundant saves. The second packs movement replies into the seat update and reserves completion costs for the actual timers.
 
