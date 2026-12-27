@@ -100,14 +100,14 @@ Numbers identify tickets. **Blocked by** lists only direct prerequisites. Start 
 
 ### Cloudflare release tickets
 
-[Ticket 18](../implementation/18-playtest-verification.md) remains on hold for staging. Its local checks and [ticket 17](../implementation/17-admission-abuse-limits.md) provide the starting point. The local tracker numbers 01–08 correspond to plan tickets 19–26. [19 measured both layouts](../implementation/19-room-writes.md). [21 packaged staging locally](../implementation/21-staging-package.md). Only a limited private playtest is approved.
+[Ticket 18](../implementation/18-playtest-verification.md) remains on hold for staging. Its local checks and [ticket 17](../implementation/17-admission-abuse-limits.md) provide the starting point. The local tracker numbers 01–08 correspond to plan tickets 19–26. [19 measured both layouts](../implementation/19-room-writes.md). [21 packaged staging locally](../implementation/21-staging-package.md). The six-seat playtest allows guests without Cloudflare sign-in.
 
 | # | Ticket | Blocked by | What players or testers can verify |
 | --- | --- | --- | --- |
 | 19 | [Measure room writes](../../.scratch/cloudflare-release/issues/01-measure-room-writes.md) | None | Measure the cost of one second of simultaneous movement and paint in both required layouts, including a retried input. |
 | 20 | [Fit the write budget](../../.scratch/cloudflare-release/issues/02-fit-the-write-budget.md) | 19 | Let a preset Match finish within the real write allowance without losing confirmed actions on recovery. |
-| 21 | [Package isolated staging](../../.scratch/cloudflare-release/issues/03-package-isolated-staging.md) | None | Produce a deployable staging build with its own room storage, tester-only access and one exact browser origin. |
-| 22 | [Deploy and smoke-test staging](../../.scratch/cloudflare-release/issues/04-deploy-and-smoke-test-staging.md) | 20, 21 | Deploy the tested main revision to restricted staging and let testers finish both preset layouts. |
+| 21 | [Package isolated staging](../../.scratch/cloudflare-release/issues/03-package-isolated-staging.md) | None | Produce a deployable staging build with its own room storage, guest access and one exact browser origin. |
+| 22 | [Deploy and smoke-test staging](../../.scratch/cloudflare-release/issues/04-deploy-and-smoke-test-staging.md) | 20, 21 | Deploy the tested main revision to guest staging and let testers finish both preset layouts. |
 | 23 | [Rehearse rollback](../../.scratch/cloudflare-release/issues/05-rehearse-rollback.md) | 22 | Restore a known good staging release while preserving recoverable Matches and their original deadlines. |
 | 24 | [Qualify player capacity](../../.scratch/cloudflare-release/issues/06-qualify-player-capacity.md) | 22 | Determine the safe player cap from both room layouts on one staging revision and real target devices. |
 | 25 | [Qualify custom pictures](../../.scratch/cloudflare-release/issues/07-qualify-custom-pictures.md) | 22 | Allow private uploads only where the staged decoder and access controls have passed. |

@@ -9,10 +9,10 @@ Ticket 01 now includes local Wrangler configuration, browser builds and automate
 | Target | Isolation | Use |
 | --- | --- | --- |
 | Local | Local Wrangler runtime, disposable SQLite, synthetic guests and local HTTPS | Daily development, integration tests and failure injection. No production bindings. |
-| Staging | Separate Worker name and origin, own RoomObject and coordinator namespaces | Smoke tests, migration rehearsals and scheduled load runs. Start at 12 seats. |
+| Staging | Separate Worker name and origin, own RoomObject and coordinator namespaces | Public guest playtest with six seats and presets only. |
 | Production | Dedicated Worker name and origin, isolated namespaces, protected release credentials | Start with internal access. Admit 30 public players only after controlled qualification, then 60 after the next passing stage. |
 
-Keep browser and Worker on the same origin in each environment. Restrict staging to testers and the load driver. Configure one exact allowed origin per environment. Disable unused preview routes and prevent staging credentials from reaching production.
+Keep browser and Worker on the same origin in each environment. Anyone with the staging URL can consume the shared quota. Configure one exact allowed origin per environment. Disable unused preview routes and prevent staging credentials from reaching production.
 
 Separate namespaces isolate game data. If environments share a Cloudflare account, budget their combined usage. Deduct a staging allocation from production headroom before testing. Two isolated coordinators cannot enforce a shared account limit independently.
 
@@ -20,15 +20,15 @@ Separate namespaces isolate game data. If environments share a Cloudflare accoun
 
 Use one complete config per target under `apps/worker/`. Reserve `wrangler.jsonc` for local development, with `wrangler.staging.jsonc` and `wrangler.production.jsonc` for releases. Keep scripts explicit about the config path. This avoids depending on binding inheritance across [Wrangler environments](https://developers.cloudflare.com/workers/wrangler/environments/).
 
-### Prepare tester-only staging
+### Prepare guest staging
 
 Run `npm run build:staging` at the repository root. It checks [the staging config](../../apps/worker/wrangler.staging.jsonc), prints the source HEAD and browser digest, then runs Wrangler in dry-run mode. It never deploys. Local and staging storage are separate. The staging entry point guards all requests, including static files.
 
 1. In **Workers & Pages**, verify the account subdomain is `enezor0612.workers.dev`. The staging Worker name gives the exact hostname `brush-and-seek-staging.enezor0612.workers.dev`. No custom domain or DNS change is required for [workers.dev](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/).
-2. In **Zero Trust → Access → Applications**, add a **Self-hosted** application for this exact public hostname with no path restriction. Allow only intended testers. Follow [hostname-based Access](https://developers.cloudflare.com/workers/configuration/cloudflare-access/). Worker-level policies block WebSocket upgrades. Never bypass Access or trust a client-supplied identity header.
+2. Keep this hostname outside [Cloudflare Access](https://developers.cloudflare.com/workers/configuration/cloudflare-access/). Remove only the staging destination from Zero Trust → Access controls → Applications, or delete its dedicated Access application if it has no other destinations. Keep account authentication and unrelated applications unchanged.
 3. Verify the intended account through `npx wrangler whoami` after local sign-in with `npx wrangler login`. Keep authentication details private. Check account limits and outstanding usage before allocating a budget.
-4. Run the local checks before publishing tested main with `npx wrangler deploy --config apps/worker/wrangler.staging.jsonc`. The private pilot permits six players and allocates 70,000 requests, 70,000 writes and 9,000 GB-s daily. Start with two players, 30 seconds each for Hiding and Search. Keep uploads off through ticket 25.
-5. Verify signed-out denial and authenticated WebSocket upgrades before inviting testers. The Static Assets router drops `ctx.access`, so [validate the signed assertion](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/) against the pinned team issuer, application audience and rotating public keys. If recreating the Access application, update [staging](../../apps/worker/src/staging.ts) and [its test](../../apps/worker/test/staging.test.ts) together.
+4. Run the local checks before publishing tested main with `npx wrangler deploy --config apps/worker/wrangler.staging.jsonc`. The guest pilot permits six players and allocates 70,000 requests, 70,000 writes and 9,000 GB-s daily. Start with two players, 30 seconds each for Hiding and Search. Keep uploads off through ticket 25.
+5. In a fresh browser session, verify that the homepage and `/api/v1/config` load without a login redirect. Check that writes and WebSocket upgrades still enforce the exact Origin and that existing seats require their room cookie.
 
 ### Worker configuration checks
 

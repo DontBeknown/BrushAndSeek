@@ -6,4 +6,4 @@ The package targets `brush-and-seek-staging.enezor0612.workers.dev` with preview
 
 The local Worker suite covers unauthenticated static, API and socket requests with spoofed identity headers, a simulated authenticated configuration request and a rejected alternate origin. These tests do not prove a live Access policy or availability of the hostname.
 
-No deployment, load run, DNS change or credential provisioning occurred. Follow [tester-only staging setup](../operations/deployment.md#prepare-tester-only-staging). Ticket 22 remains blocked by the [write budget](20-write-budget.md). Verify the actual account limits, authenticated socket upgrade, signed-out denial and both layouts before promoting anything.
+No deployment, load run, DNS change or credential provisioning occurred. Follow [guest staging setup](../operations/deployment.md#prepare-guest-staging). Ticket 22 remains blocked by the [write budget](20-write-budget.md). Verify the actual account limits, authenticated socket upgrade, guest access and both layouts before promoting anything.
