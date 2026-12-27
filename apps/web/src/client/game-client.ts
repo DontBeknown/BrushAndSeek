@@ -43,6 +43,8 @@ export type ClientState = {
   confirmationPending: boolean;
   view: View | null;
   controlPending: boolean;
+  // viewedSlot also includes optimistic local switches.
+  confirmedViewedSlot?: number | null;
   guessFeedback?: {
     id: string;
     outcome: 'find' | 'miss';
@@ -788,6 +790,7 @@ export class GameClient {
             this.store.update({
               room: event.data.room,
               view: event.data,
+              confirmedViewedSlot: event.data.self.viewedSlot,
               connection: 'connected',
               error: null,
             });

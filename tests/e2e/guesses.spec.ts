@@ -41,8 +41,8 @@ test('06: touch guesses use picture coordinates after a portrait resize', async 
     pickerId: 'p1',
     pictures: PRESETS.map((p, i) => ({ ...p, kind: 'preset', slot: i + 1 })),
     filledSlots: [1, 2, 3, 4],
-    deadlineAt: at + 120_000,
-    searchStartedAt: at,
+    deadlineAt: at + 14_000,
+    searchStartedAt: at - 106_000,
     uvMapVersion: 'v1',
     graceUntil: null,
     readyIds: ['p1'],
@@ -72,7 +72,12 @@ test('06: touch guesses use picture coordinates after a portrait resize', async 
     await page.setViewportSize({ width: 375, height: 812 });
     await canvas.scrollIntoViewIfNeeded();
     const box = (await canvas.boundingBox())!;
+    await expect(page.locator('#gameplay-panel')).toHaveAttribute(
+      'data-act',
+      'feeding',
+    );
     await page.touchscreen.tap(box.x + 10, box.y + 10);
+    await expect(page.locator('.tap-jaw')).toHaveCSS('pointer-events', 'none');
     await expect
       .poll(() => sent.filter((a) => a.type === 'seeker.guess').length)
       .toBe(1);

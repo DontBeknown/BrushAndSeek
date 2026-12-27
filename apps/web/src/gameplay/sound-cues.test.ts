@@ -11,7 +11,9 @@ function setup(fail = false) {
   const stop = vi.fn(),
     start = vi.fn(),
     setTargetAtTime = vi.fn(),
-    ramp = vi.fn();
+    ramp = vi.fn(),
+    pan = vi.fn(),
+    frequency = vi.fn();
   const node = () => ({
     connect: (next: unknown) => next,
     disconnect: vi.fn(),
@@ -24,7 +26,7 @@ function setup(fail = false) {
     },
     pan: { value: 0 },
     frequency: {
-      setValueAtTime: vi.fn(),
+      setValueAtTime: frequency,
       exponentialRampToValueAtTime: vi.fn(),
     },
     Q: { value: 0 },
@@ -43,7 +45,10 @@ function setup(fail = false) {
       createBufferSource = node;
       createGain = node;
       createBiquadFilter = node;
-      createStereoPanner = node;
+      createStereoPanner = () => {
+        pan();
+        return node();
+      };
     },
   );
   vi.stubGlobal('fetch', async () => ({
@@ -59,7 +64,7 @@ function setup(fail = false) {
     button.dispatchEvent(new Event('click'));
     await vi.waitFor(() => expect(button.disabled).toBe(false));
   }
-  return { audio, click, stop, start, setTargetAtTime, ramp };
+  return { audio, click, stop, start, setTargetAtTime, ramp, pan, frequency };
 }
 const clock = {
   elapsed: 64749,
@@ -67,6 +72,10 @@ const clock = {
   matchId: 'h01',
   duck: false,
   act: 'listening',
+  role: 'seeker' as const,
+  beat: 90,
+  bpm: 110,
+  eyes: 0,
 };
 it('H01: locked or failed unlock stays silent', async () => {
   const { audio, click, start } = setup(true);
@@ -90,11 +99,43 @@ it('H01: duck without a cue, inhale once, mute separately and skip missed beats'
   audio.updateHorror(breath, 0);
   expect(stop).toHaveBeenCalledOnce();
   expect(audio.play([0.4])).toBe(true);
-  expect(start).toHaveBeenCalledTimes(2);
+  expect(start).toHaveBeenCalledTimes(3);
   audio.updateHorror(breath, 1);
   audio.updateHorror(null, 1);
   audio.updateHorror({ ...clock, elapsed: 78000 }, 1);
   expect(ramp).toHaveBeenCalledTimes(2);
   await click();
   expect(stop).toHaveBeenCalledTimes(4);
+});
+
+it('H02: beats are centered and depend only on role and time', async () => {
+  const { audio, click, frequency, pan } = setup();
+  await click();
+  const beat = { ...clock, elapsed: 109000, act: 'feeding', beat: 120 };
+  for (const role of ['seeker', 'hider'] as const) {
+    for (const occupied of [false, true]) {
+      const state = {
+        ...beat,
+        role,
+        eyes: occupied ? 2 : 0,
+        pointerX: occupied ? 3 : 900,
+        occupied,
+      };
+      audio.updateHorror({ ...state, elapsed: 108800, beat: 119 }, 1);
+      audio.updateHorror(state, 1);
+      audio.updateHorror(state, 1);
+      expect(frequency.mock.calls.map((call) => call[0])).toEqual(
+        role === 'seeker' ? [580] : [112, 340],
+      );
+      frequency.mockClear();
+      audio.updateHorror(null, 1);
+    }
+  }
+  audio.updateHorror({ ...beat, duck: true }, 1);
+  audio.reaction('switch');
+  audio.reaction('miss');
+  expect(frequency).not.toHaveBeenCalled();
+  expect(pan).not.toHaveBeenCalled();
+  expect(audio.play([0.75])).toBe(true);
+  expect(pan).toHaveBeenCalledOnce();
 });

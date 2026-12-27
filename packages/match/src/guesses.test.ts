@@ -99,6 +99,14 @@ it.each([-1, 0, 1])(
       ),
     ).toMatchObject({ outcome: 'miss', cooldownUntil: 95_000 });
     expect(lobby.matchViewFor('f').self.cooldownUntil).toBeNull();
+    expect(
+      lobby.guess(
+        'f',
+        { slot: 1, x: 0, y: 0 },
+        { tapAt: 94000, sceneAt: 94000 },
+        94000,
+      ),
+    ).toMatchObject({ outcome: 'miss' });
     const action = () =>
       lobby.guess(
         'e',

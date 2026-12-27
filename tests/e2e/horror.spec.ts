@@ -1,8 +1,10 @@
 import { expect, test } from '@playwright/test';
+import type { LobbyAction } from '@brush-and-seek/protocol';
+import { searchView } from './helpers/ui-view';
 import { playtest } from './helpers/playtest';
 
 for (const count of [2, 6] as const)
-  test(`H01: the painting wakes and resets for rematch with ${count} players`, async ({
+  test(`H01/H02: the painting wakes and resets for rematch with ${count} players`, async ({
     browser,
     baseURL,
   }) => {
@@ -88,6 +90,46 @@ for (const count of [2, 6] as const)
         }
         if (count === 6)
           await page.getByRole('button', { name: 'Mute sound' }).click();
+        await expect(panel).toHaveAttribute('data-act', 'hunt', {
+          timeout: 20000,
+        });
+        await expect(panel).toHaveAttribute('data-role', 'seeker');
+        const prey = hider.locator('#gameplay-panel');
+        await expect(prey).toHaveAttribute('data-role', 'hider');
+        await hider.keyboard.press('z');
+        await expect(hider.locator('[data-zoom]')).toHaveAttribute(
+          'aria-pressed',
+          'true',
+        );
+        await expect(panel).toHaveAttribute('data-act', 'feeding', {
+          timeout: 12000,
+        });
+        for (const player of [page, hider]) {
+          await expect(player.locator('#gameplay-panel')).toHaveAttribute(
+            'data-act',
+            'feeding',
+          );
+          const canvas = player
+            .getByTestId('gameplay-canvas')
+            .locator('canvas');
+          expect(
+            await canvas.evaluate((el) => {
+              const r = el.getBoundingClientRect();
+              return [r.top + 1, r.bottom - 1].every(
+                (y) =>
+                  document.elementFromPoint(r.left + r.width / 2, y) === el,
+              );
+            }),
+          ).toBe(true);
+          await player.screenshot({
+            path:
+              'test-results/h02/' +
+              count +
+              '-' +
+              (player === page ? 'seeker' : 'hider') +
+              '.png',
+          });
+        }
         await host
           .getByRole('button', { name: 'Rematch', exact: true })
           .click({ timeout: 55000 });
@@ -131,4 +173,94 @@ test('H01: touch settings are available before entering a room', async ({
   } finally {
     await page.close();
   }
+});
+
+test('H02: only confirmed picture changes and misses sound once', async ({
+  page,
+}) => {
+  const view = searchView(6),
+    at = Date.now();
+  view.searchStartedAt = at - 102000;
+  view.deadlineAt = at + 18000;
+  view.caughtIds = ['p6'];
+  view.hiders = view.hiders.filter((h) => h.playerId !== 'p6');
+  await page.addInitScript(() => {
+    const sounds: number[] = [];
+    Object.assign(window, { sounds });
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (
+      ...args: Parameters<typeof start>
+    ) {
+      if (args[2] !== undefined) sounds.push(args[2]);
+      start.apply(this, args);
+    };
+  });
+  const sounds = () =>
+    page.evaluate(() =>
+      (window as unknown as { sounds: number[] }).sounds.filter((d) =>
+        [0.36, 0.09, 0.16].includes(d),
+      ),
+    );
+  let guesses = 0;
+  await page.routeWebSocket('**/socket', (socket) => {
+    const send = (type: string, data: unknown, replyTo?: string) =>
+      socket.send(
+        JSON.stringify({
+          type,
+          data,
+          replyTo,
+          matchId: 'visual',
+          revision: ++view.room.revision,
+          serverAt: Date.now(),
+        }),
+      );
+    const snapshot = () => send('state.snapshot', view);
+    socket.onMessage((msg) => {
+      const action = JSON.parse(String(msg)) as LobbyAction;
+      if (action.type === 'seeker.view') {
+        if (action.data.slot === 2)
+          send('error', { code: 'FORBIDDEN', message: 'Denied' }, action.id);
+        else view.self.viewedSlot = action.data.slot;
+        snapshot();
+        snapshot();
+      }
+      if (action.type === 'seeker.guess') {
+        if (++guesses === 1)
+          send('error', { code: 'TOO_LATE', message: 'Denied' }, action.id);
+        else {
+          const result = {
+            outcome: 'miss',
+            caughtId: null,
+            cooldownUntil: Date.now() + 1000,
+          };
+          send('guess.result', result, action.id);
+          send('guess.result', result, action.id);
+        }
+      }
+    });
+    snapshot();
+  });
+  await page.goto('/?room=TESTROOM');
+  await page.getByRole('button', { name: 'Enable sound' }).click();
+  await expect(page.getByRole('button', { name: 'Mute sound' })).toBeVisible();
+  await expect(page.locator('.meal-eyes i')).toHaveCount(1);
+  const canvas = page.getByTestId('gameplay-canvas').locator('canvas');
+  await expect(canvas).toHaveCSS('cursor', /0 0, crosshair/);
+  await page.locator('[data-slot="2"]').click();
+  await expect(page.locator('[data-slot="1"]')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await canvas.click();
+  await expect.poll(() => guesses).toBe(1);
+  expect(await sounds()).toEqual([]);
+  await page.locator('[data-slot="4"]').click();
+  await expect.poll(sounds).toEqual([0.36]);
+  await canvas.click();
+  await expect.poll(sounds).toEqual([0.36, 0.09, 0.16]);
+  await canvas.click();
+  expect(guesses).toBe(2);
+  await expect(page.getByTestId('guess-feedback')).not.toContainText('Miss');
+  await canvas.click();
+  await expect.poll(() => guesses).toBe(3);
 });

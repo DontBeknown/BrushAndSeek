@@ -14,6 +14,12 @@ import { createGameplay } from '../gameplay/gameplay-scene';
 import { horrorTiming } from '../gameplay/horror-timing';
 export class GameplayPanel {
   private readonly cueAudio: CueAudio;
+  private lastSearch: {
+    matchId: string;
+    slot: number | null;
+    miss: string | null;
+  } | null = null;
+  private readonly eyes = document.createElement('div');
   private readonly volume =
     document.querySelector<HTMLInputElement>('#horror-volume')!;
   private state: ClientState | null = null;
@@ -43,7 +49,25 @@ export class GameplayPanel {
     const studio = document.createElement('div');
     studio.className = 'studio';
     content.insertBefore(studio, canvas);
-    studio.append(canvas);
+    this.eyes.className = 'meal-eyes';
+    this.eyes.setAttribute('aria-hidden', 'true');
+    studio.append(canvas, this.eyes);
+    canvas.addEventListener('pointerdown', (event) => {
+      if (
+        event.pointerType !== 'touch' ||
+        root.dataset.role !== 'seeker' ||
+        !['hunt', 'feeding'].includes(root.dataset.act ?? '')
+      )
+        return;
+      const bounds = canvas.getBoundingClientRect(),
+        jaw = document.createElement('span');
+      jaw.className = 'tap-jaw';
+      jaw.setAttribute('aria-hidden', 'true');
+      jaw.style.left = event.clientX - bounds.left + 'px';
+      jaw.style.top = event.clientY - bounds.top + 'px';
+      canvas.append(jaw);
+      window.setTimeout(() => jaw.remove(), 300);
+    });
     const tools = root.querySelector<HTMLElement>('[data-paint-tools]')!;
     studio.prepend(tools);
     const palette = document.createElement('section');
@@ -394,6 +418,32 @@ export class GameplayPanel {
     const act = clock?.act ?? 'inactive';
     if (this.root.dataset.act !== act) this.root.dataset.act = act;
     this.cueAudio.updateHorror(clock, Number(this.volume.value) / 100);
+    const role = clock?.role ?? '';
+    if (this.root.dataset.role !== role) this.root.dataset.role = role;
+    const eyes = clock?.eyes ?? 0;
+    if (this.eyes.childElementCount !== eyes)
+      this.eyes.replaceChildren(
+        ...Array.from({ length: eyes }, () => document.createElement('i')),
+      );
+    if (clock?.role === 'hider') {
+      const pulse = Math.round(60000 / clock.bpm) + 'ms';
+      if (this.root.style.getPropertyValue('--pulse') !== pulse)
+        this.root.style.setProperty('--pulse', pulse);
+    }
+    if (!clock || role !== 'seeker') {
+      this.lastSearch = null;
+      return;
+    }
+    const slot = this.state?.confirmedViewedSlot ?? null;
+    const feedback = this.state?.guessFeedback;
+    const miss = feedback?.outcome === 'miss' ? feedback.id : null;
+    const last = this.lastSearch;
+    if (last?.matchId === clock.matchId) {
+      if (slot !== null && last.slot !== null && slot !== last.slot)
+        this.cueAudio.reaction('switch');
+      if (miss && miss !== last.miss) this.cueAudio.reaction('miss');
+    }
+    this.lastSearch = { matchId: clock.matchId, slot, miss };
   }
   private render(): void {
     this.renderHorror();

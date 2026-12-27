@@ -30,12 +30,29 @@ export function horrorTiming(
   const duck = [duration / 2, duration * 0.75].some(
     (at) => elapsed >= at - 500 && elapsed < at + 4500,
   );
+  const left = view.deadlineAt - now;
+  // The Hider's first heartbeat follows the first cue, after the quiet Gallery.
+  const pulseMs = Math.max(0, elapsed - duration / 2);
+  const progress = pulseMs / (duration / 2);
+  const act =
+    left <= duration / 8
+      ? 'feeding'
+      : left <= duration / 4
+        ? 'hunt'
+        : left <= duration / 2
+          ? 'listening'
+          : 'gallery';
   return {
     matchId: room.matchId,
     elapsed,
     duration,
     duck,
-    act: view.deadlineAt - now <= duration / 2 ? 'listening' : 'gallery',
+    act,
+    role,
+    bpm: 65 + 90 * progress,
+    // Integrate the linear tempo ramp so a reconnect lands on the same beat.
+    beat: Math.floor((pulseMs * (65 + 45 * progress)) / 60000),
+    eyes: room.hiderSlots === 1 ? 0 : view.caughtIds.length,
   };
 }
 

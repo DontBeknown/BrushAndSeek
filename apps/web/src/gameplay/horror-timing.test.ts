@@ -40,7 +40,21 @@ it.each([30000, 120000, 180000])(
         );
       }
     }
-    expect(horrorTiming(state, 999 + duration)?.act).toBe('listening');
+    const hunt = 1000 + duration * 0.75,
+      feeding = 1000 + duration * 0.875;
+    expect(horrorTiming(state, feeding + 1)).toMatchObject({
+      act: 'feeding',
+      role: 'seeker',
+    });
+    expect(horrorTiming(state, hunt - 1)?.act).toBe('listening');
+    expect(horrorTiming(state, hunt)?.act).toBe('hunt');
+    expect(horrorTiming(state, hunt + 1)?.act).toBe('hunt');
+    expect(horrorTiming(state, feeding - 1)?.act).toBe('hunt');
+    expect(horrorTiming(state, feeding)?.act).toBe('feeding');
+    expect(horrorTiming(state, half)?.bpm).toBe(65);
+    expect(horrorTiming(state, hunt)?.bpm).toBe(110);
+    expect(horrorTiming(state, 999 + duration)?.bpm).toBeCloseTo(155, 1);
+    expect(horrorTiming(state, 999 + duration)?.act).toBe('feeding');
     expect(horrorTiming(state, 1000 + duration)).toBeNull();
     expect(horrorTiming(state, 1001 + duration)).toBeNull();
   },
@@ -51,11 +65,24 @@ it('H01: no effects without a playable authorized Search', () => {
   expect(horrorTiming(state, 2000)).toBeNull();
   const hider = search(30000, 'hider');
   hider.view!.readyIds = [];
-  expect(horrorTiming(hider, 2000)?.act).toBe('gallery');
+  expect(horrorTiming(hider, 2000)).toMatchObject({
+    act: 'gallery',
+    role: 'hider',
+  });
   expect(horrorTiming({ ...hider, connection: 'offline' }, 2000)).toBeNull();
   hider.view!.caughtIds = ['p1'];
   expect(horrorTiming(hider, 2000)).toBeNull();
   state.view!.readyIds = ['p1'];
   state.view!.searchStartedAt = null;
   expect(horrorTiming(state, 2000)).toBeNull();
+});
+
+it('H02: only authorized catches open eyes and solo victory is reserved', () => {
+  const state = search();
+  state.room!.hiderSlots = 4;
+  state.view!.caughtIds = ['p2', 'p3'];
+  expect(horrorTiming(state, 110000)?.eyes).toBe(2);
+  state.room!.hiderSlots = 1;
+  state.view!.caughtIds = ['p2'];
+  expect(horrorTiming(state, 110000)?.eyes).toBe(0);
 });

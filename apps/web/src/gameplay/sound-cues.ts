@@ -107,7 +107,12 @@ export class CueAudio {
     }
     if (clock.matchId !== this.previous?.matchId) this.stopHorror();
     const previous = this.previous?.elapsed ?? clock.elapsed;
-    this.previous = { ...clock, elapsed: Math.max(previous, clock.elapsed) };
+    const beat = this.previous?.beat ?? clock.beat;
+    this.previous = {
+      ...clock,
+      elapsed: Math.max(previous, clock.elapsed),
+      beat: Math.max(beat, clock.beat),
+    };
     if (clock.duck && !this.atmosphere) return;
     const now = context.currentTime;
     if (!this.atmosphere) {
@@ -136,7 +141,7 @@ export class CueAudio {
       source.start();
       this.atmosphere = { source, gain, level: 0 };
     }
-    const { source, gain } = this.atmosphere;
+    const { gain } = this.atmosphere;
     const level = clock.duck ? 0 : volume;
     if (level !== this.atmosphere.level) {
       gain.gain.setTargetAtTime(level, now, 0.04);
@@ -149,27 +154,67 @@ export class CueAudio {
     const creak = crossed(clock.duration / 4);
     const inhale = crossed(clock.duration / 2 + 4750);
     const rasp = crossed(clock.duration / 2 + 7750);
-    if (!creak && !inhale && !rasp) return;
-    const filter = context.createBiquadFilter(),
+    if (creak) this.sweep(340, 530, 35, 1.6, 0.12, 0.9);
+    if (inhale) this.sweep(380, 1150, 1.2, 0.38, 0.85, 1.7);
+    if (rasp) this.sweep(800, 260, 4, 0.38, 0.85, 1.7);
+    if (
+      clock.act === 'gallery' ||
+      clock.beat !== beat + 1 ||
+      clock.elapsed - previous > 500
+    )
+      return;
+    const feeding = clock.act === 'feeding';
+    if (clock.role === 'hider') {
+      this.sweep(112, 52, 2, 0.9, 0.025, 0.19);
+      if (clock.act === 'listening') return;
+      if (clock.beat % 3 === 0)
+        this.sweep(340, feeding ? 1700 : 1050, 1, 0.25, 0.32, 0.87);
+      if (clock.beat % 3 === 2) this.sweep(1850, 380, 5, 0.2, 0.035, 0.21);
+    } else if (clock.act !== 'listening') {
+      if (clock.beat % (feeding ? 2 : 4) === 0)
+        this.sweep(580, 1600, 2, 0.28, 0.14, 0.35);
+      if (clock.beat % 8 === 3) this.sweep(180, 70, 3, 0.7, 0.48, 1.45);
+    }
+  }
+  reaction(kind: 'miss' | 'switch'): void {
+    if (kind === 'miss') {
+      this.sweep(2000, 300, 2, 0.5, 0.006, 0.09);
+      this.sweep(300, 68, 1, 0.85, 0.012, 0.16);
+    } else this.sweep(135, 780, 2, 0.42, 0.06, 0.36);
+  }
+  // Each centered sound ends independently. Only the bundled cue uses a panner.
+  private sweep(
+    from: number,
+    to: number,
+    q: number,
+    peak: number,
+    attack: number,
+    length: number,
+  ): void {
+    const context = this.context;
+    if (!context || !this.noise || !this.atmosphere?.level) return;
+    const now = context.currentTime,
+      source = context.createBufferSource(),
+      filter = context.createBiquadFilter(),
       envelope = context.createGain();
+    source.buffer = this.noise;
     filter.type = 'bandpass';
-    filter.Q.value = creak ? 35 : rasp ? 4 : 1.2;
-    filter.frequency.setValueAtTime(creak ? 340 : rasp ? 800 : 380, now);
+    filter.Q.value = q;
+    filter.frequency.setValueAtTime(from, now);
     filter.frequency.exponentialRampToValueAtTime(
-      creak ? 530 : rasp ? 260 : 1150,
-      now + 0.8,
+      to,
+      now + Math.min(0.8, length),
     );
     envelope.gain.setValueAtTime(0, now);
-    envelope.gain.linearRampToValueAtTime(
-      creak ? 1.6 : 0.38,
-      now + (creak ? 0.12 : 0.85),
-    );
-    envelope.gain.linearRampToValueAtTime(0, now + (creak ? 0.9 : 1.7));
-    source.connect(filter).connect(envelope).connect(gain);
+    envelope.gain.linearRampToValueAtTime(peak, now + attack);
+    envelope.gain.linearRampToValueAtTime(0, now + length);
+    source.connect(filter).connect(envelope).connect(this.atmosphere.gain);
+    source.start(now, 0, length);
   }
   private stopHorror(): void {
     this.atmosphere?.source.stop();
     this.atmosphere?.source.disconnect();
+    this.atmosphere?.gain.disconnect();
     this.atmosphere = undefined;
     this.previous = null;
   }
