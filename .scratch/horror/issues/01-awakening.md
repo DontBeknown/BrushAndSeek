@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately).
 
-**Status:** ready-for-agent
+**Status:** Implemented locally. See the [H01 run record](../../../docs/implementation/h01-awakening.md) for device checks still pending.
 
 **Scope:** First playtest · Browser presentation only. Paths start at the repository root.
 
@@ -24,7 +24,7 @@
 
 ## Test and accept
 
-- [ ] `apps/web/src/gameplay/horror-timing.test.ts` (new) — drive 30, 120 and 180 s clocks across halfway ±1 ms, including exact equality, missing clock and late join.
-- [ ] `apps/web/src/gameplay/sound-cues.test.ts` — verify disabled audio, unlock failure, independent zero horror gain, unchanged cue pan and no duplicate inhale on repeated renders.
-- [ ] `tests/e2e/horror.spec.ts` (new) — use `tests/e2e/helpers/playtest.ts` for separate players. Check quiet Hiding, cracks at halfway, keyboard access, muted and reduced modes, reconnect and rematch reset. Compare empty and occupied pictures.
+- [x] `apps/web/src/gameplay/horror-timing.test.ts` (new) — drive 30, 120 and 180 s clocks across halfway ±1 ms, including exact equality, missing clock and late join.
+- [x] `apps/web/src/gameplay/sound-cues.test.ts` — verify disabled audio, unlock failure, independent zero horror gain, unchanged cue pan and no duplicate inhale on repeated renders.
+- [x] `tests/e2e/horror.spec.ts` (new) — use `tests/e2e/helpers/playtest.ts` for separate players. Check quiet Hiding, cracks at halfway, keyboard access, muted and reduced modes, reconnect and rematch reset. Compare empty and occupied pictures.
 - [ ] Follow the [shared verification plan](../../../docs/game/the-painting-is-hungry.md#shared-verification). Record the fixture, evidence and any gaps for H01.

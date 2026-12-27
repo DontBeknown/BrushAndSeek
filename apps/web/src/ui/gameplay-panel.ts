@@ -11,7 +11,11 @@ const POSE_LABELS: Record<Pose, string> = {
 import type { GameClient, ClientState } from '../client/game-client';
 import { createGameplay } from '../gameplay/gameplay-scene';
 
+import { horrorTiming } from '../gameplay/horror-timing';
 export class GameplayPanel {
+  private readonly cueAudio: CueAudio;
+  private readonly volume =
+    document.querySelector<HTMLInputElement>('#horror-volume')!;
   private state: ClientState | null = null;
   private slot = 1;
   private matchId: string | null = null;
@@ -260,8 +264,24 @@ export class GameplayPanel {
       });
     const soundButton =
       document.querySelector<HTMLButtonElement>('[data-sound]')!;
-    const cueAudio = new CueAudio(soundButton);
-    const scene = createGameplay(canvas, client, tools, cueAudio);
+    this.cueAudio = new CueAudio(soundButton);
+    const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const motion = document.querySelector<HTMLInputElement>('#reduced-motion')!;
+    const gore = document.querySelector<HTMLInputElement>('#reduced-gore')!;
+    const settings = () => {
+      root.classList.toggle('reduced-motion', motion.checked);
+      root.classList.toggle('reduced-gore', gore.checked);
+      this.renderHorror();
+    };
+    motion.checked = preference.matches;
+    preference.addEventListener('change', () => {
+      motion.checked = preference.matches;
+      settings();
+    });
+    for (const input of [motion, gore, this.volume])
+      input.addEventListener('input', settings);
+    settings();
+    const scene = createGameplay(canvas, client, tools, this.cueAudio);
     zoom.addEventListener('click', () => scene.toggleZoom());
     window.addEventListener('keydown', (e) => {
       if (
@@ -367,7 +387,16 @@ export class GameplayPanel {
     });
     setInterval(() => this.render(), 250);
   }
+  private renderHorror(): void {
+    const clock = this.state
+      ? horrorTiming(this.state, this.client.serverNow())
+      : null;
+    const act = clock?.act ?? 'inactive';
+    if (this.root.dataset.act !== act) this.root.dataset.act = act;
+    this.cueAudio.updateHorror(clock, Number(this.volume.value) / 100);
+  }
   private render(): void {
+    this.renderHorror();
     const state = this.state,
       view = state?.view;
     this.root.hidden =

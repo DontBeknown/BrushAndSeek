@@ -1,0 +1,61 @@
+import { expect, it } from 'vitest';
+import type { ClientState } from '../client/game-client';
+import { horrorTiming } from './horror-timing';
+
+function search(searchMs = 120000, role = 'seeker') {
+  const room = {
+    matchId: 'h01',
+    phase: 'search',
+    selfId: 'p1',
+    timers: { searchMs },
+  };
+  return {
+    connection: 'connected',
+    room,
+    view: {
+      room,
+      searchStartedAt: 1000,
+      deadlineAt: 1000 + searchMs,
+      assignments: [{ playerId: 'p1', role }],
+      readyIds: ['p1'],
+      caughtIds: [],
+    },
+  } as unknown as ClientState;
+}
+it.each([30000, 120000, 180000])(
+  'H01: %i ms Search uses server time even on late join',
+  (duration) => {
+    const state = search(duration),
+      half = 1000 + duration / 2;
+    expect(horrorTiming(state, half + 1)?.act).toBe('listening');
+    expect(horrorTiming(state, half - 1)?.act).toBe('gallery');
+    expect(horrorTiming(state, half)?.act).toBe('listening');
+    for (const at of [half, 1000 + duration * 0.75]) {
+      expect(horrorTiming(state, at - 1)?.duck).toBe(true);
+      expect(horrorTiming(state, at)?.duck).toBe(true);
+      expect(horrorTiming(state, at + 1)?.duck).toBe(true);
+      for (const offset of [-501, -500, -499, 4499, 4500, 4501]) {
+        expect(horrorTiming(state, at + offset)?.duck).toBe(
+          offset >= -500 && offset < 4500,
+        );
+      }
+    }
+    expect(horrorTiming(state, 999 + duration)?.act).toBe('listening');
+    expect(horrorTiming(state, 1000 + duration)).toBeNull();
+    expect(horrorTiming(state, 1001 + duration)).toBeNull();
+  },
+);
+it('H01: no effects without a playable authorized Search', () => {
+  const state = search();
+  state.view!.readyIds = [];
+  expect(horrorTiming(state, 2000)).toBeNull();
+  const hider = search(30000, 'hider');
+  hider.view!.readyIds = [];
+  expect(horrorTiming(hider, 2000)?.act).toBe('gallery');
+  expect(horrorTiming({ ...hider, connection: 'offline' }, 2000)).toBeNull();
+  hider.view!.caughtIds = ['p1'];
+  expect(horrorTiming(hider, 2000)).toBeNull();
+  state.view!.readyIds = ['p1'];
+  state.view!.searchStartedAt = null;
+  expect(horrorTiming(state, 2000)).toBeNull();
+});

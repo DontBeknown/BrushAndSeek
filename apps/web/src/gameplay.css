@@ -641,3 +641,49 @@ body.game-screen canvas[data-tool='dropper'] {
     max-height: 34svh;
   }
 }
+
+body.game-screen [data-act='gallery'] .gameplay-canvas {
+  box-shadow:
+    0 0 0 3px #dfc896,
+    0 6px 24px #38282088;
+}
+body.game-screen [data-act='listening'] .gameplay-canvas {
+  box-shadow:
+    0 0 0 4px #849d96,
+    0 6px 24px #07172499;
+}
+body.game-screen [data-act='listening'] .studio::before,
+body.game-screen [data-act='listening'] .studio::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  left: 0;
+  right: 0;
+  height: 8px;
+  z-index: 1;
+  bottom: 100%;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='285' height='8' fill='none' stroke='%23142329' stroke-width='1.4'%3E%3Cpath d='M0 6L31 5 37 7 64 4 54 8M62 4L89 6 103 1M83 6L111 7 120 4 124 6 151 5M191 8L207 4 234 6 245 3 238 7 285 6'/%3E%3C/svg%3E")
+    repeat-x;
+}
+body.game-screen [data-act='listening'] .studio::after {
+  /* The portrait studio also contains controls below the 16:9 picture. */
+  top: 0;
+  bottom: auto;
+  margin-top: 56.25%;
+  transform: rotate(180deg);
+}
+body.game-screen [data-act='listening'] [data-testid='gameplay-status'] time {
+  color: #ffd0b2;
+  text-shadow:
+    0 2px #903934,
+    1px 5px 3px #802623;
+}
+body.game-screen [data-act='listening']:not(.reduced-motion) .studio::before,
+body.game-screen [data-act='listening']:not(.reduced-motion) .studio::after {
+  animation: paper-shift 7s ease-in-out infinite alternate;
+}
+@keyframes paper-shift {
+  to {
+    background-position: 6px 0;
+  }
+}

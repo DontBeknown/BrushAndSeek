@@ -24,6 +24,12 @@ export async function playtest(
   count: 2 | 6,
   options: {
     repeat?: boolean;
+    playRound?: (
+      host: Page,
+      seeker: Page,
+      hider: Page,
+      slot: number,
+    ) => Promise<void>;
     record?: (kind: 'request' | 'message') => void;
     guess?: (roundTripMs: number | null) => void;
     rejection?: (code: string) => void;
@@ -82,6 +88,7 @@ export async function playtest(
     const context = await browser.newContext({
       baseURL,
       ignoreHTTPSErrors: new URL(baseURL).hostname === 'localhost',
+      hasTouch: !!options.playRound && index % 2 === 1,
       viewport: { width: index % 2 ? 375 : 1366, height: 812 },
     });
     contexts.push(context);
@@ -154,6 +161,14 @@ export async function playtest(
       host.page.getByRole('button', { name: 'More Seekers', exact: true }),
     ).toBeEnabled();
     if (count === 6) await configureTeams(host.page);
+    if (options.playRound) {
+      for (const id of ['hiding-time', 'search-time']) {
+        await host.page
+          .locator('#' + id)
+          .selectOption(id === 'hiding-time' ? '30000' : '60000');
+        await expect(host.page.locator('#' + id)).toBeEnabled();
+      }
+    }
     for (let index = 1; index < count; index++) {
       const guest = await player(index);
       options.record?.('request');
@@ -217,6 +232,11 @@ export async function playtest(
       );
       expect(seekers.length).toBe(count === 2 ? 1 : 2);
       const body = own(hider)!;
+      if (options.playRound) {
+        await options.playRound(host.page, seekers[0]!, hider, body.slot);
+        expect(privacyFailure).toBe(false);
+        return;
+      }
       const surface = canvas(hider);
       await expect(surface).toBeVisible();
       await surface.scrollIntoViewIfNeeded();
