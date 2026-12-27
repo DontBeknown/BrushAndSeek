@@ -100,7 +100,7 @@ Numbers identify tickets. **Blocked by** lists only direct prerequisites. Start 
 
 ### Cloudflare release tickets
 
-[Ticket 18](../implementation/18-playtest-verification.md) remains on hold for staging. Its local checks and [ticket 17](../implementation/17-admission-abuse-limits.md) provide the starting point. The local tracker numbers 01–08 correspond to plan tickets 19–26. [19 measured both layouts](../implementation/19-room-writes.md). [21 packaged staging locally](../implementation/21-staging-package.md). Deployment still depends on ticket 20.
+[Ticket 18](../implementation/18-playtest-verification.md) remains on hold for staging. Its local checks and [ticket 17](../implementation/17-admission-abuse-limits.md) provide the starting point. The local tracker numbers 01–08 correspond to plan tickets 19–26. [19 measured both layouts](../implementation/19-room-writes.md). [21 packaged staging locally](../implementation/21-staging-package.md). Only a limited private playtest is approved.
 
 | # | Ticket | Blocked by | What players or testers can verify |
 | --- | --- | --- | --- |
@@ -113,7 +113,7 @@ Numbers identify tickets. **Blocked by** lists only direct prerequisites. Start 
 | 25 | [Qualify custom pictures](../../.scratch/cloudflare-release/issues/07-qualify-custom-pictures.md) | 22 | Allow private uploads only where the staged decoder and access controls have passed. |
 | 26 | [Release preset matches](../../.scratch/cloudflare-release/issues/08-release-preset-matches.md) | 23, 24 | Promote the tested preset build to a protected production target at the last passing cap. |
 
-[20 reduced redundant writes](../implementation/20-write-budget.md) but the daily budget remains unqualified. Use the [deployment runbook](../operations/deployment.md) and [release gates](../operations/test-plan.md#load-and-release-gates). Keep the preset release independent of upload qualification. Record the tested revision, observed limits and any failed gate before promotion.
+[20 measured private playtest costs](../implementation/20-write-budget.md). The daily 15-player-hour target remains unqualified. Use the [deployment runbook](../operations/deployment.md) and [release gates](../operations/test-plan.md#load-and-release-gates). Keep the preset release independent of upload qualification. Record the tested revision, observed limits and any failed gate before promotion.
 
 ### Integration checkpoints
 

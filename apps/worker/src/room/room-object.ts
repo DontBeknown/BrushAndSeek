@@ -857,6 +857,7 @@ export class RoomObject extends DurableObject<Env> {
   }
 
   override alarm(): Promise<void> {
+    this.totals.requests++;
     return this.serialized(async () => {
       const lobby = this.store.load();
       if (lobby) await this.settle(lobby, Date.now());
@@ -1368,6 +1369,7 @@ export class RoomObject extends DurableObject<Env> {
           stored.player_id === seat.player_id ? seat : stored,
         ),
         {
+          movement: action.type === 'hider.update' && !failure,
           reply: {
             player_id: seat.player_id,
             scope: action.matchId ?? '',

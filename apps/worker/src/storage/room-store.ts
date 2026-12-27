@@ -26,6 +26,10 @@ export type StoredActionReply = {
   request_json: string;
   reply_json: string;
 };
+// Keep replay payloads out of session reads and socket attachments.
+const seatColumns = `player_id, display_name, join_order, token_digest,
+  idle_expires_at, absolute_expires_at, generation, idle_warning_for,
+  absolute_warning_for, expired`;
 export type StoredUpload = {
   match_id: string;
   slot: number;
@@ -79,6 +83,10 @@ export class RoomStore {
     this.addColumn('seats', 'idle_warning_for', 'INTEGER');
     this.addColumn('seats', 'absolute_warning_for', 'INTEGER');
     this.addColumn('seats', 'expired', 'INTEGER NOT NULL DEFAULT 0');
+    this.addColumn('seats', 'input_page', "TEXT NOT NULL DEFAULT '[]'");
+    storage.sql.exec(`CREATE TABLE IF NOT EXISTS input_pages (
+      player_id TEXT NOT NULL, scope TEXT NOT NULL, ids TEXT NOT NULL, entries TEXT NOT NULL
+    )`);
     storage.sql.exec(`CREATE TABLE IF NOT EXISTS confirmations (
       player_id TEXT NOT NULL, action_id TEXT NOT NULL, idle_expires_at INTEGER NOT NULL,
       absolute_expires_at INTEGER NOT NULL, PRIMARY KEY(player_id, action_id)
@@ -136,7 +144,7 @@ export class RoomStore {
 
   seats(): StoredSeat[] {
     return this.exec<StoredSeat>(
-      'SELECT * FROM seats ORDER BY join_order',
+      `SELECT ${seatColumns} FROM seats ORDER BY join_order`,
     ).toArray();
   }
   upload(matchId: string, slot: number): StoredUpload | null {
@@ -185,7 +193,7 @@ export class RoomStore {
   seatByDigest(digest: string): StoredSeat | null {
     return (
       this.exec<StoredSeat>(
-        'SELECT * FROM seats WHERE token_digest = ?',
+        `SELECT ${seatColumns} FROM seats WHERE token_digest = ?`,
         digest,
       ).toArray()[0] ?? null
     );
@@ -193,7 +201,7 @@ export class RoomStore {
   seatById(playerId: string): StoredSeat | null {
     return (
       this.exec<StoredSeat>(
-        'SELECT * FROM seats WHERE player_id = ?',
+        `SELECT ${seatColumns} FROM seats WHERE player_id = ?`,
         playerId,
       ).toArray()[0] ?? null
     );
@@ -219,7 +227,26 @@ export class RoomStore {
         playerId,
         scope,
         actionId,
-      ).toArray()[0] ?? null
+      ).toArray()[0] ??
+      this.exec<StoredActionReply>(
+        `SELECT value ->> '$.player_id' AS player_id, value ->> '$.scope' AS scope,
+          value ->> '$.action_id' AS action_id, value ->> '$.request_json' AS request_json,
+          value ->> '$.reply_json' AS reply_json
+        FROM (
+          SELECT input_page AS entries FROM seats WHERE player_id = ? AND instr(input_page, ?)
+          UNION ALL
+          SELECT entries FROM input_pages WHERE player_id = ? AND scope = ? AND instr(ids, ?)
+        ), json_each(entries)
+        WHERE value ->> '$.scope' = ? AND value -> '$.action_id' = ? LIMIT 1`,
+        playerId,
+        JSON.stringify(actionId),
+        playerId,
+        scope,
+        JSON.stringify(actionId),
+        scope,
+        JSON.stringify(actionId),
+      ).toArray()[0] ??
+      null
     );
   }
 
@@ -229,6 +256,7 @@ export class RoomStore {
     effects: {
       confirmation?: StoredConfirmation;
       reply?: StoredActionReply;
+      movement?: boolean;
       upload?: StoredUpload;
     } = {},
   ): void {
@@ -294,9 +322,18 @@ export class RoomStore {
       }
       if (state.closed) {
         this.exec('DELETE FROM seats');
+        this.exec('DELETE FROM input_pages');
         this.exec('DELETE FROM confirmations');
         this.exec('DELETE FROM action_replies');
         return;
+      }
+      if (!state.match || state.match.phase === 'selection') {
+        const scope = state.match?.matchId ?? '';
+        this.exec('DELETE FROM input_pages WHERE scope <> ?', scope);
+        this.exec(
+          "UPDATE seats SET input_page = '[]' WHERE input_page <> '[]' AND json_extract(input_page, '$[0].scope') <> ?",
+          scope,
+        );
       }
       const retained = new Set(state.players.map((player) => player.playerId));
       for (const old of this.seats())
@@ -310,9 +347,40 @@ export class RoomStore {
             old.player_id,
           );
           this.exec('DELETE FROM seats WHERE player_id = ?', old.player_id);
+          this.exec(
+            'DELETE FROM input_pages WHERE player_id = ?',
+            old.player_id,
+          );
         }
+      const movement = effects.movement ? effects.reply : undefined;
       for (const seat of seats)
-        if (retained.has(seat.player_id))
+        if (retained.has(seat.player_id)) {
+          if (movement?.player_id === seat.player_id) {
+            // Append the reply in the same row write as the idle deadline.
+            const page = this.exec<{ bytes: number }>(
+              `UPDATE seats SET idle_expires_at = ?, idle_warning_for = ?,
+                input_page = json_insert(input_page, '$[#]', json(?))
+               WHERE player_id = ? RETURNING length(CAST(input_page AS BLOB)) AS bytes`,
+              seat.idle_expires_at,
+              seat.idle_warning_for,
+              JSON.stringify(movement),
+              seat.player_id,
+            ).one();
+            if (page.bytes >= 32768) {
+              this.exec(
+                `INSERT INTO input_pages SELECT player_id, ?,
+                (SELECT json_group_array(value -> '$.action_id') FROM json_each(input_page)),
+                input_page FROM seats WHERE player_id = ?`,
+                movement.scope,
+                seat.player_id,
+              );
+              this.exec(
+                "UPDATE seats SET input_page = '[]' WHERE player_id = ?",
+                seat.player_id,
+              );
+            }
+            continue;
+          }
           this.exec(
             `INSERT INTO seats
       (player_id, display_name, join_order, token_digest, idle_expires_at, absolute_expires_at, generation, idle_warning_for, absolute_warning_for, expired)
@@ -332,6 +400,7 @@ export class RoomStore {
             seat.absolute_warning_for,
             seat.expired,
           );
+        }
       const confirmation = effects.confirmation;
       if (confirmation)
         this.exec(
@@ -341,7 +410,7 @@ export class RoomStore {
           confirmation.idle_expires_at,
           confirmation.absolute_expires_at,
         );
-      if (effects.reply) {
+      if (effects.reply && !movement) {
         const reply = effects.reply;
         this.exec(
           'INSERT INTO action_replies VALUES (?, ?, ?, ?, ?)',

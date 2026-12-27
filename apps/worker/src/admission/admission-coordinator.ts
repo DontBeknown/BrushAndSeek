@@ -56,13 +56,17 @@ export function completionCost(
   hiders: number,
   activeMs = 210000,
 ): Usage {
-  const extraSeconds = Math.max(0, activeMs / 1000 - 210);
-  const reservedSeconds = 420 + extraSeconds;
+  const activeSeconds = Math.ceil(activeMs / 1000);
+  const reservedSeconds = 420 + Math.max(0, activeSeconds - 210);
+  const ticks = activeSeconds * 20;
+  // Each input saves room + seat, plus up to three writes to seal and retire a page.
+  // Reserve two more per tick for movement and alarm scheduling.
+  const movementWrites = ticks * (5 * hiders + 2);
   return {
-    requests: seats * reservedSeconds + 200,
+    requests: seats * reservedSeconds + ticks + 200,
     duration: reservedSeconds / 8,
-    writes:
-      (300 + extraSeconds) * 20 * (hiders * (seats + 3) + seats + 2) + 200,
+    // One additional control per seat per second, plus setup, metering and cleanup.
+    writes: movementWrites + activeSeconds * 6 * seats + 2000,
   };
 }
 

@@ -1,6 +1,7 @@
 # 20 Fit the write budget
+| 6 | 210 | 38,449 | 92 | 4,202 | 101,960 |
 
-**In progress.** The first change removes redundant saves. It does not qualify staging or change admission.
+**Private pilot.** The first change removed redundant saves. The second packs movement replies into the seat update and reserves completion costs for the actual timers.
 
 The [19 fixture](19-room-writes.md) on base `75ae8a0` measures real SQLite writes for one second of movement plus paint during Hiding. The regression test also clears the previous reply before retrying and requires an identical acknowledgement from the socket.
 
@@ -11,10 +12,19 @@ The [19 fixture](19-room-writes.md) on base `75ae8a0` measures real SQLite write
 
 Skip the pre-action save between deadlines when no session warning or expiry is due. Preserve the five-second active Match checkpoint, deadlines, transactional replies and alarms. Update seat rows only when a mutable value changes, including transitions to and from null.
 
-## Remaining gate
+## Continuous input
 
-[Cloudflare's Durable Objects pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/) lists 100,000 SQLite rows written per day on Workers Free. Confirm the target account and other usage before allocating a staging budget.
+The same one-second sample now costs 59 and 179 rows respectively. Successful Hider updates append replay data in the seat write that renews the idle deadline. Seal pages at 32 KiB and remove them on departure, Match replacement or room closure. Keep reading existing standalone replies. Test 20 replays the first and last of 160 drag actions after eviction and rejects conflicting retries.
 
-The six-seat sample projects to 71,190 rows over 210 active seconds and 122,040 over 360 seconds. At the same continuous rate, 15 player-hours across six-seat rooms would use 3,051,000 room writes. These projections exclude setup, coordinator usage, results and cleanup. They cannot justify lowering the reservation or promoting a cap.
+Run `$env:FULL_WRITE_RUN='1'; npm run test:worker -- apps/worker/test/write-cost.test.ts -t "finish and clean up" --reporter=verbose` in a fresh PowerShell session. The normal suite sends one-second bursts every 30 seconds. The full run uses the same preset v2 clock and server role draw as ticket 19, one dab then continuous 20 Hz movement per Hider, one retry per Hider per second, a guess per Seeker and independent alarms through settlement and closure.
 
-Measure complete default and longest rounds in both layouts, including independent alarms, guesses, retries, eviction and cleanup. Account for coordinator writes and the UTC boundary. Verify the [release thresholds](../operations/test-plan.md#load-and-release-gates) against the real account allowance. Further work must address per-input checkpoint and replay writes while preserving mandatory commits and deduplication. Keep rejecting starts that cannot be covered.
+| Seats | Active seconds | Room writes | Coordinator writes | Alarm calls | Reserved writes |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 2 | 60 | 3,660 | 82 | 1,202 | 11,120 |
+| 2 | 210 | 12,640 | 172 | 4,202 | 33,920 |
+| 2 | 360 | 21,622 | 262 | 7,202 | 56,720 |
+| 6 | 60 | 11,082 | 74 | 1,202 | 30,560 |
+
+These are local SQLite cursor counts including index writes and cleanup. They exclude room schema initialization and separate alarm billing. See the [reservation model](../architecture/system-design.md) for headroom. The pilot budgets 70,000 writes, 70,000 requests and 9,000 GB-s per UTC day. Admission rejects projections at 90%, including outstanding holds. Start with two seats and 30 seconds per phase. Six seats at default or maximum timers are denied even on an empty budget.
+
+Actual [Free usage](https://developers.cloudflare.com/durable-objects/platform/pricing/) includes other account traffic. Local counts cannot establish remaining quota, CPU limits, read costs, or [15-player-hour capacity](../operations/test-plan.md#load-and-release-gates). Keep public release on hold.

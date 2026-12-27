@@ -22,7 +22,11 @@ export async function sync(connection: Connection) {
   );
   return viewSchema.parse((await connection.next('state.snapshot', id)).data);
 }
-export async function fixture(count = 2, confirm = true) {
+export async function fixture(
+  count = 2,
+  confirm = true,
+  timers?: { hidingMs: number; searchMs: number },
+) {
   vi.spyOn(Date, 'now').mockReturnValue(at);
   const host = await createGuest(),
     guests = [host],
@@ -35,12 +39,16 @@ export async function fixture(count = 2, confirm = true) {
     connections.push(await connect(guest));
   }
   const first = connections[0]!;
-  if (count === 6)
+  if (count === 6 || timers)
     await command(first, {
       type: 'lobby.configure',
       id: 'teams',
       matchId: null,
-      data: { seekerSlots: 2, hiderSlots: 4 },
+      data: {
+        seekerSlots: count === 6 ? 2 : 1,
+        hiderSlots: count === 6 ? 4 : 1,
+        timers,
+      },
     });
   await command(first, {
     type: 'match.start',

@@ -4,9 +4,9 @@
 
 **Blocked by:** 01 Measure room writes (plan 19).
 
-**Status:** in-progress
+**Status:** in-progress. [Private pilot measurements](../../../docs/implementation/20-write-budget.md) cover both short layouts.
 
 - [x] Skip redundant room and seat writes. Replay a duplicate update between deadlines without any SQLite writes.
 
 - [ ] Measure both layouts at default and maximum durations. Include alarms, indexes, retries, coordinator traffic and cleanup.
-- [ ] Preserve stale-save rejection, atomic results and deduplication through eviction. Deny starts when projected usage crosses the configured threshold.
+- [x] Preserve stale-save rejection, atomic results and deduplication through eviction. Deny starts when projected usage crosses the configured threshold.

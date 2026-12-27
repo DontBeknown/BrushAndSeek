@@ -72,20 +72,45 @@ it('keeps the original socket during sustained drags into picture corners', asyn
   hider.socket.addEventListener('close', () => {
     closed = true;
   });
+  const drag = (seq: number) => ({
+    type: 'hider.update' as const,
+    matchId: f.matchId,
+    id: 'drag-' + seq,
+    data: {
+      seq,
+      move: [0, 0] as [number, number],
+      dragTarget: [seq <= 80 ? 0 : 1, 0] as [number, number],
+      strokes: [],
+    },
+  });
   for (let seq = 1; seq <= 160; seq++) {
     vi.spyOn(Date, 'now').mockReturnValue(at + seq * 50);
-    await command(hider, {
-      type: 'hider.update',
-      matchId: f.matchId,
-      id: 'drag-' + seq,
-      data: {
-        seq,
-        move: [0, 0],
-        dragTarget: [seq <= 80 ? 0 : 1, 0],
-        strokes: [],
-      },
-    });
+    await command(hider, drag(seq));
   }
   expect((await sync(hider)).self.nextSeq).toBe(161);
   expect(closed).toBe(false);
+  await runInDurableObject(f.stub, (_, state) => {
+    expect(
+      state.storage.sql.exec('SELECT COUNT(*) AS n FROM input_pages').one().n,
+    ).toBeGreaterThan(0);
+  });
+  await evictDurableObject(f.stub);
+  const returned = await connect(f.guests[f.connections.indexOf(hider)]!);
+  for (const seq of [1, 160]) {
+    const action = drag(seq);
+    const id = action.id;
+    expect(await command(returned, action)).toEqual(
+      hider.frames.find(
+        (frame) => frame.type === 'action.ack' && frame.replyTo === id,
+      ),
+    );
+    expect(
+      await command(
+        returned,
+        { ...action, data: { ...action.data, seq: 161 } },
+        'error',
+      ),
+    ).toMatchObject({ data: { code: 'ID_CONFLICT' } });
+  }
+  expect((await sync(returned)).self.nextSeq).toBe(161);
 }, 20000);

@@ -5,13 +5,13 @@ import { SELF, runInDurableObject } from 'cloudflare:test';
 import { afterEach, expect, it, vi } from 'vitest';
 import { createGuest, joinGuest, connect, origin } from './guests';
 import { fixture, sync, command, at } from './match-fixture';
-it('17: longer round timers reserve additional traffic and writes without lowering the default floor', () => {
+it('20: reserve movement alarms and replay cleanup for the configured round length', () => {
   const baseline = completionCost(6, 4);
-  expect(completionCost(6, 4, 60000)).toEqual(baseline);
+  expect(completionCost(6, 4, 60000).writes).toBeLessThan(baseline.writes);
   expect(completionCost(6, 4, 360000)).toEqual({
-    requests: baseline.requests + 6 * 150,
+    requests: baseline.requests + (6 + 20) * 150,
     duration: baseline.duration + 150 / 8,
-    writes: baseline.writes + 150 * 20 * 44,
+    writes: baseline.writes + 150 * (20 * (5 * 4 + 2) + 6 * 6),
   });
 });
 const coordinator = () => env.ADMISSION.getByName('global');
@@ -21,6 +21,30 @@ async function configure(values: Record<string, string>) {
     Object.assign(instance, { env: { ...env, ...values } });
   });
 }
+it.each([
+  [2, 210000, true],
+  [6, 60000, true],
+  [6, 210000, false],
+  [6, 360000, false],
+] as const)(
+  '20: private allocation for %i seats and %i ms',
+  async (seats, ms, expected) => {
+    await configure({
+      DAILY_WRITES: '70000',
+      DAILY_REQUESTS: '70000',
+      DAILY_DURATION: '9000',
+    });
+    const result = await coordinator().reserve({
+      roomId: 'test-room',
+      key: 'test-match',
+      kind: 'match',
+      revision: 1,
+      cost: completionCost(seats, seats === 2 ? 1 : 4, ms),
+    });
+    expect(result.ok).toBe(expected);
+    expect(await held('match')).toBe(Number(expected));
+  },
+);
 async function held(kind: string) {
   return runInDurableObject(
     coordinator(),
