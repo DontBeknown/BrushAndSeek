@@ -1,5 +1,6 @@
-import { createExecutionContext, env } from 'cloudflare:test';
-import { expect, it } from 'vitest';
+import { exportJWK, generateKeyPair, SignJWT } from 'jose';
+import { env } from 'cloudflare:test';
+import { expect, it, vi } from 'vitest';
 import staging from '../src/staging';
 
 const origin = env.ALLOWED_ORIGIN;
@@ -12,25 +13,46 @@ it.each(['/', '/api/v1/config', '/api/v1/rooms/TESTROOM/socket'])(
         headers: { 'Cf-Access-Jwt-Assertion': 'spoofed' },
       }),
       env,
-      createExecutionContext(),
     );
     expect(response.status).toBe(403);
   },
 );
 
-it('21: an authenticated tester reaches only the configured staging origin', async () => {
-  const ctx = createExecutionContext();
-  Object.defineProperty(ctx, 'access', { value: { aud: 'tester-policy' } });
-  const config = await staging.fetch(
-    new Request(origin + '/api/v1/config'),
-    env,
-    ctx,
-  );
-  expect(await config.json()).toEqual({ uploadsEnabled: false });
-  const preview = await staging.fetch(
-    new Request('https://preview.invalid/api/v1/config'),
-    env,
-    ctx,
-  );
-  expect(preview.status).toBe(403);
+it('22: only a valid Access token for this app and origin reaches the game', async () => {
+  const { privateKey, publicKey } = await generateKeyPair('RS256');
+  const jwk = await exportJWK(publicKey);
+  const issuer = 'https://lively-dawn-e7c5.cloudflareaccess.com';
+  const audience =
+    'd18c548523701b1283b4029e5eccf4e61616a49aca968a8d01b90fa4a727b0ca';
+  const certs = vi
+    .spyOn(globalThis, 'fetch')
+    .mockImplementation(async (url) => {
+      expect(String(url)).toBe(issuer + '/cdn-cgi/access/certs');
+      return Response.json({ keys: [{ ...jwk, kid: 'test' }] });
+    });
+  try {
+    const sign = (aud: string, exp = '1h') =>
+      new SignJWT({})
+        .setProtectedHeader({ alg: 'RS256', kid: 'test' })
+        .setIssuer(issuer)
+        .setAudience(aud)
+        .setExpirationTime(exp)
+        .sign(privateKey);
+    const config = (token: string, host: string = origin) =>
+      staging.fetch(
+        new Request(host + '/api/v1/config', {
+          headers: { 'Cf-Access-Jwt-Assertion': token },
+        }),
+        env,
+      );
+    const token = await sign(audience);
+    expect(await (await config(token)).json()).toEqual({
+      uploadsEnabled: false,
+    });
+    expect((await config(token, 'https://preview.invalid')).status).toBe(403);
+    expect((await config(await sign('other'))).status).toBe(403);
+    expect((await config(await sign(audience, '-1h'))).status).toBe(403);
+  } finally {
+    certs.mockRestore();
+  }
 });

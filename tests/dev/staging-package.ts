@@ -21,12 +21,12 @@ assert.equal(
   'https://brush-and-seek-staging.enezor0612.workers.dev',
 );
 assert.equal(config.vars.UPLOADS_ENABLED, 'false');
-assert.equal(config.vars.STARTS_ENABLED, 'false');
+assert.equal(config.vars.STARTS_ENABLED, 'true');
 for (const [key, limit] of Object.entries({
-  PLAYER_CAP: 12,
-  DAILY_WRITES: 100000,
-  DAILY_REQUESTS: 100000,
-  DAILY_DURATION: 13000,
+  PLAYER_CAP: 6,
+  DAILY_WRITES: 70000,
+  DAILY_REQUESTS: 70000,
+  DAILY_DURATION: 9000,
   ROOM_CREATION_LIMIT: 5,
   SOURCE_ATTEMPT_LIMIT: 30,
 })) {

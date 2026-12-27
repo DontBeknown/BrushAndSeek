@@ -14,13 +14,13 @@
   "vars": {
     "ALLOWED_ORIGIN": "https://brush-and-seek-staging.enezor0612.workers.dev",
     "UPLOADS_ENABLED": "false",
-    "PLAYER_CAP": "12",
-    "DAILY_REQUESTS": "100000",
-    "DAILY_DURATION": "13000",
-    "DAILY_WRITES": "100000",
+    "PLAYER_CAP": "6",
+    "DAILY_REQUESTS": "70000",
+    "DAILY_DURATION": "9000",
+    "DAILY_WRITES": "70000",
     "ROOM_CREATION_LIMIT": "5",
     "SOURCE_ATTEMPT_LIMIT": "30",
-    "STARTS_ENABLED": "false",
+    "STARTS_ENABLED": "true",
   },
   "durable_objects": {
     "bindings": [
