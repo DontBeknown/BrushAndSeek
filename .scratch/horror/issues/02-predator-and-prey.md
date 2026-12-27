@@ -1,6 +1,6 @@
 # 02: Hunt as predator or prey
 
-**What to build:** At one quarter remaining, each role hears a different hunter. At one eighth, the frame grows teeth. A miss snaps on air without affecting the next legal guess.
+**What to build:** At one quarter remaining, each role hears a different hunter. At one eighth, a penciled hand briefly grips the margin. A miss snaps on air without affecting the next legal guess.
 
 **Blocked by:** [01 Hear the painting wake](01-awakening.md).
 
@@ -17,10 +17,12 @@
 ## Edit
 
 1. `apps/web/src/gameplay/horror-timing.ts` — add The Hunt at duration / 4 and Feeding Time at duration / 8 remaining. Base pulse progression only on Search time, about 65 to 155 BPM. Derive role from the authorized assignment.
-2. `apps/web/src/ui/gameplay-panel.ts` and `apps/web/src/gameplay.css` — draw breathing veins, then fingers and teeth within the border. Use a private Hider pulse and a Seeker pointer with unchanged hotspot or a non-interactive touch jaw. Render meal eyes from authorized caughtIds only, saving the single-Hider eye for victory. Use static decoration for reduced motion.
+2. `apps/web/src/ui/gameplay-panel.ts` and `apps/web/src/gameplay.css` — let a tiny drawing briefly look at the viewer, then introduce the penciled hand. Keep a private Hider pulse, unchanged pointer hotspot and a non-interactive touch echo. Only add a generic margin mark for a disclosed find. Save the single-Hider mark for victory. Use static decoration for reduced motion.
 3. `apps/web/src/gameplay/sound-cues.ts` — mix centered panicked breaths and brush texture for the Hider, controlled sniffing and growls for the Seeker. Lower them around both cues. In the panel, trigger one snap per confirmed miss and one eyelid sound per actual viewedSlot change. Initial sync, denied actions and repeated frames stay quiet. Leave find audio to the capture path.
 
 ## Test and accept
+
+- [ ] Revisit the original H02 trim against the [five mockups](../../../docs/game/the-painting-is-hungry.md#the-search-in-five-acts). Replace the repeating veins, teeth, claw and meal eyes. Check that no shadow reaches the picture and that the live Hider stays unchanged.
 
 - [x] `apps/web/src/gameplay/horror-timing.test.ts` — check each threshold ±1 ms and equality, role selection and a jump directly into Feeding Time.
 - [x] `apps/web/src/gameplay/sound-cues.test.ts` — identical ambience for the same role and time despite changes in pointer distance or picture occupancy. Verify only the scheduled cues pan.

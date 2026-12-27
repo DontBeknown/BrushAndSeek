@@ -17,8 +17,8 @@
 ## Edit
 
 1. `apps/web/src/gameplay/horror-timing.ts` — calculate the closing interval as searchMs / 24 and each beat as searchMs / 120. For 30 s, enter beats at 1250, 1000, 750, 500 and 250 ms left. For 120 s use 5 s total, for 180 s use 7.5 s. At zero return silence even if the Search snapshot is still present.
-2. `apps/web/src/ui/gameplay-panel.ts` and `apps/web/src/gameplay.css` — use absolute beat boundaries and current serverNow(), independent of the rounded HUD. Recompute on resume, skip expired beats and avoid duplicate triggers. Contract the decorative jaw on beat four. Use static trim in reduced motion. Clear scheduled work on disconnect, early result, Match change or exit.
-3. `apps/web/src/gameplay/sound-cues.ts` — drop ambience, play one heartbeat, one inhale, jaw movement, then held breath. Shorten overlapping tails on short rounds. Stop atmospheric sources at zero and through settling. Keep confirmed outcome feedback separate.
+2. `apps/web/src/ui/gameplay-panel.ts` and `apps/web/src/gameplay.css` — use absolute beat boundaries and current serverNow(), independent of the rounded HUD. Recompute on resume, skip expired beats and avoid duplicate triggers. Draw the paper margin inward on beat four. Freeze decoration on beat five, leaving the clock and gameplay live. Use static trim in reduced motion. Clear scheduled work on disconnect, early result, Match change or exit.
+3. `apps/web/src/gameplay/sound-cues.ts` — drop ambience, play one heartbeat, one inhale, paper tension, then held breath. Shorten overlapping tails on short rounds. Stop atmospheric sources at zero and through settling. Keep confirmed outcome feedback separate.
 
 ## Test and accept
 

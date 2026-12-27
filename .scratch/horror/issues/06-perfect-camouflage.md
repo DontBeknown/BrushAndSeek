@@ -1,6 +1,6 @@
 # 06: Become the picture on Hider victory
 
-**What to build:** During the ten-second Reveal let survivors flatten into the paintings. Keep markers readable and close with HIDERS WIN and “You belong here now.”
+**What to build:** During the ten-second Reveal let survivor outlines fade into the paintings. Keep markers readable and close with HIDERS WIN and “You belong here now.”
 
 **Blocked by:** None (can start immediately).
 
@@ -16,9 +16,9 @@
 
 ## Edit
 
-1. `apps/web/src/gameplay/gameplay-scene.ts` — on authorized reveal with winner hiders, draw only view.hiders. In the closing moments flatten painted bodies and fade outlines using remaining server time. Keep marker circles and picture labels separate and fully visible. Account for the dirty redraw guard. Preserve positions, rotation and slot scaling. Never mutate paint or cache a Reveal after complete.
+1. `apps/web/src/gameplay/gameplay-scene.ts` — on authorized reveal with winner hiders, draw only view.hiders. In the closing moments fade outlines without reshaping the silhouettes using remaining server time. Keep marker circles and picture labels separate and fully visible. Account for the dirty redraw guard. Preserve positions, rotation and slot scaling. Never mutate paint or cache a Reveal after complete.
 2. `apps/web/src/ui/gameplay-panel.ts` and `apps/web/src/results.css` — restore warm trim, announce the closing line once and respect the original Reveal deadline on reconnect. Use a still composition for reduced motion. Keep winner and Host controls intact at complete.
-3. `apps/web/src/gameplay/sound-cues.ts` — give a live transition one centered frustrated cry, then quiet. Respect mute and horror volume. Reuse settings in `apps/web/src/ui/entry-view.ts` or add the needed volume and motion controls if this lands first. Suppress audio on an initial Reveal snapshot.
+3. `apps/web/src/gameplay/sound-cues.ts` — give a live transition one centered frustrated exhale, then quiet. Respect mute and horror volume. Reuse settings in `apps/web/src/ui/entry-view.ts` or add the needed volume and motion controls if this lands first. Suppress audio on an initial Reveal snapshot.
 
 ## Test and accept
 

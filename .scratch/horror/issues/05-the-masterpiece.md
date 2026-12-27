@@ -1,6 +1,6 @@
 # 05: Reveal the creature on Seeker victory
 
-**What to build:** Let the last bite become The Masterpiece. Show ALL HIDERS FOUND and “Thank you for feeding me.” while the four frames become a face and its pupil closes.
+**What to build:** Let the last find become The Masterpiece. Show ALL HIDERS FOUND and “Thank you for feeding me.” while the four frames become a face and its pupil closes.
 
 **Blocked by:** [04 Catch a Hider with The Fold](04-the-fold.md).
 
@@ -16,8 +16,8 @@
 
 ## Edit
 
-1. `apps/web/src/ui/gameplay-panel.ts` — enter only on an authorized complete view with winner seekers. Show the result immediately. Continue the live final capture on the result sheet using generic art. On reload show the finished illustration without replay. Check current Match identity before any delayed callback.
-2. `apps/web/src/results.css` — compose four original illustrated frames into a face with a closing pupil. Use a decorative pointer or tap echo where available and a centered pupil otherwise. Preserve keyboard focus, result heading, Host controls and narrow layouts. Replace body imagery with wood and use a still eye in reduced modes.
+1. `apps/web/src/ui/gameplay-panel.ts` — enter only on an authorized complete view with winner seekers. Show the result immediately. Only the caught Hider may finish the live final capture on the result sheet. Keep its original act and switch to generic paper. On reload show the finished illustration without replay. Check current Match identity before any delayed callback.
+2. `apps/web/src/results.css` — arrange four illustrated pictures to suggest a child’s penciled face with a closing pupil. Use a decorative pointer or tap echo where available and a centered pupil otherwise. Preserve keyboard focus, result heading, Host controls and narrow layouts. Use a still pencil eye in reduced modes. Never introduce body horror in the ending itself.
 3. `apps/web/src/gameplay/capture.ts` and `apps/web/src/gameplay/sound-cues.ts` — hand off the closing beat once, stop leftover hunt audio and let the final exhale finish. Cancel on rematch, return or recovery. Never reacquire backgrounds or carry painted textures into complete.
 
 ## Test and accept

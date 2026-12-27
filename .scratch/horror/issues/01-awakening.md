@@ -24,6 +24,8 @@
 
 ## Test and accept
 
+- [ ] Revised [Sketchbook direction](../../../docs/game/the-painting-is-hungry.md#between-glances) — introduce the ordinary drawing first. Test one unannounced sideways glance in the margin, independent of Hider activity. Omit it when space is tight or motion is reduced.
+
 - [x] `apps/web/src/gameplay/horror-timing.test.ts` (new) — drive 30, 120 and 180 s clocks across halfway ±1 ms, including exact equality, missing clock and late join.
 - [x] `apps/web/src/gameplay/sound-cues.test.ts` — verify disabled audio, unlock failure, independent zero horror gain, unchanged cue pan and no duplicate inhale on repeated renders.
 - [x] `tests/e2e/horror.spec.ts` (new) — use `tests/e2e/helpers/playtest.ts` for separate players. Check quiet Hiding, cracks at halfway, keyboard access, muted and reduced modes, reconnect and rematch reset. Compare empty and occupied pictures.

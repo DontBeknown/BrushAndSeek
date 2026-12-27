@@ -1,6 +1,6 @@
 # 08: Open The Bloom
 
-**What to build:** Let a caught silhouette flower open around a single blinking eye.
+**What to build:** Let a paper copy flower open around a single blinking eye.
 
 **Blocked by:** [04 Catch a Hider with The Fold](04-the-fold.md).
 
@@ -16,13 +16,13 @@
 
 ## Edit
 
-1. `apps/web/src/gameplay/capture.ts` — Open curved rib petals from the torso during separation. Unveil the eye at inversion, blink once and close petals inward before the seal. Anchor to the cutout so a seated or rotated body blooms from its chest. Use the existing 1.8 s lifetime. Include this effect among available full-detail variations. Choose once per live catch, keeping the choice stable across renders. Reuse any selection logic already present. Keep the compact Seeker feedback unchanged.
-2. `apps/web/src/gameplay/sound-cues.ts` — Pair the opening with a creak and the blink with a wet click. End both when the petals close. Route through horror gain. Use original effects, placing any bundled recordings in `apps/web/public/audio/`.
+1. `apps/web/src/gameplay/capture.ts` — Open pleated paper petals from the folded center during separation. Unveil the eye at inversion, blink once and close petals inward before the seal. Anchor to the cutout so a seated or rotated body blooms from its chest. Use the existing 1.8 s lifetime. Offer this variation only for the caught Hider in Acts IV–V. Preserve H04’s act and choice across renders and result handoff. Reuse any selection logic already present. Keep the compact Seeker feedback unchanged.
+2. `apps/web/src/gameplay/sound-cues.ts` — Pair the opening with a creak and the blink with a pencil tick. End both when the petals close. Route through horror gain. Use original effects, placing any bundled recordings in `apps/web/public/audio/`.
 3. Keep the panel’s cancellation and result handoff. Use the paper alternative for reduced gore and static feedback for reduced motion. Clear transient visuals and audio together on disconnect, new Match or loss of permission.
 
 ## Test and accept
 
 - [ ] `apps/web/src/gameplay/capture.test.ts` — force this choice deterministically. Check chest alignment for crouched and mirrored poses, one blink and disposal when interrupted mid-blink.
-- [ ] `apps/web/src/gameplay/sound-cues.test.ts` — verify synchronization, mute, reduced settings, early cancellation and no playback on duplicate feedback.
-- [ ] `tests/e2e/guesses.spec.ts` — Catch a seated Hider, then leave during the blink. Verify no eye persists in Lobby or on rematch and a reduced-gore player sees no anatomy. Use separate contexts and a controlled fixture. Verify no new data reaches other players.
+- [ ] `apps/web/src/gameplay/sound-cues.test.ts` — verify silence for this variation in I–III, synchronization, mute, reduced settings, early cancellation and no playback on duplicate feedback.
+- [ ] `tests/e2e/guesses.spec.ts` — Catch a seated Hider, then leave during the blink. Verify no eye persists in Lobby or on rematch and a reduced-gore player sees only the intact packet. Use separate contexts and a controlled fixture. Verify no new data reaches other players.
 - [ ] Follow the [shared verification plan](../../../docs/game/the-painting-is-hungry.md#shared-verification). Record the fixture, evidence and any gaps for H08.

@@ -57,3 +57,9 @@ The freehand paint a Hider applies to blend into the image. Each mark stays on t
 
 **Sound Cue**:
 A brief directional sound from each unfound Hider at set points in Search. A Seeker hears cues only from Hiders in the image they are viewing.
+
+**Search act**:
+One of five stretches of Search with a distinct atmosphere. All five share the same rules for hiding and guessing.
+
+**Paper body horror**:
+A caught Hider’s private scene in Feeding Time or The Final Breath. A paper likeness folds or tears in ways that suggest an impossible injury.

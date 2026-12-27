@@ -1,6 +1,6 @@
 # 09: Unravel the silhouette
 
-**What to build:** Pull colored strands out of the caught figure until the frame reels in the last thread.
+**What to build:** Pull colored paper fibers out of the cutout until the frame reels in the last thread.
 
 **Blocked by:** [04 Catch a Hider with The Fold](04-the-fold.md).
 
@@ -16,13 +16,13 @@
 
 ## Edit
 
-1. `apps/web/src/gameplay/capture.ts` — Sample strips from the disposable cutout. Pull them taut toward the nearest decorative edge, then retract until the restored frame is empty. Clip the strands to the presentation area. Keep the count bounded on small screens. Use the existing 1.8 s lifetime. Include this effect among available full-detail variations. Choose once per live catch, keeping the choice stable across renders. Reuse any selection logic already present. Keep the compact Seeker feedback unchanged.
+1. `apps/web/src/gameplay/capture.ts` — Sample strips from the disposable cutout. Pull them taut toward the nearest decorative edge, then retract until the restored frame is empty. Clip the strands to the presentation area. Keep the count bounded on small screens. Use the existing 1.8 s lifetime. Offer this variation only for the caught Hider in Acts IV–V. Preserve H04’s act and choice across renders and result handoff. Reuse any selection logic already present. Keep the compact Seeker feedback unchanged.
 2. `apps/web/src/gameplay/sound-cues.ts` — Start a tightening fiber sound, snap once on retraction and stop the tail at restoration. Route through horror gain. Use original effects, placing any bundled recordings in `apps/web/public/audio/`.
 3. Keep the panel’s cancellation and result handoff. Use the paper alternative for reduced gore and static feedback for reduced motion. Clear transient visuals and audio together on disconnect, new Match or loss of permission.
 
 ## Test and accept
 
 - [ ] `apps/web/src/gameplay/capture.test.ts` — force this choice deterministically. Check lying, upright and spun bodies near each edge. Verify no strand survives the final frame or cancellation.
-- [ ] `apps/web/src/gameplay/sound-cues.test.ts` — verify synchronization, mute, reduced settings, early cancellation and no playback on duplicate feedback.
+- [ ] `apps/web/src/gameplay/sound-cues.test.ts` — verify silence for this variation in I–III, synchronization, mute, reduced settings, early cancellation and no playback on duplicate feedback.
 - [ ] `tests/e2e/guesses.spec.ts` — Resize a portrait viewport during retraction and finish the Match mid-effect. Verify no strands or sustained sounds remain on results or rematch. Use separate contexts and a controlled fixture. Verify no new data reaches other players.
 - [ ] Follow the [shared verification plan](../../../docs/game/the-painting-is-hungry.md#shared-verification). Record the fixture, evidence and any gaps for H09.

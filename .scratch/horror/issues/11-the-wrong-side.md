@@ -1,4 +1,4 @@
-# 11: Turn the body inside out
+# 11: Turn the paper inside out
 
 **What to build:** Deliver the strongest body-horror variation for intensity review. Keep it out of the first playtest.
 
@@ -16,13 +16,13 @@
 
 ## Edit
 
-1. `apps/web/src/gameplay/capture.ts` — Curl the painted outline inward, turn the inner layer outward along the fold and draw the inverted body behind the frame. Use original painted anatomy. Check reduced gore before preparing any graphic frame and fall back immediately if preferences change. Use the existing 1.8 s lifetime. Include this effect among available full-detail variations. Choose once per live catch, keeping the choice stable across renders. Reuse any selection logic already present. Keep the compact Seeker feedback unchanged.
+1. `apps/web/src/gameplay/capture.ts` — Curl the painted outline inward, turn the inner layer outward along the fold and pull the inverted cutout behind the margin. Expose the blank paper reverse and loose fibers. Check reduced gore before preparing any graphic frame and fall back immediately if preferences change. Use the existing 1.8 s lifetime. Offer this variation only for the caught Hider in Acts IV–V. Preserve H04’s act and choice across renders and result handoff. Reuse any selection logic already present. Keep the compact Seeker feedback unchanged.
 2. `apps/web/src/gameplay/sound-cues.ts` — Time a reversed pull and low tearing sound to the inversion. Cancel graphic sound tails as soon as reduced gore is enabled. Route through horror gain. Use original effects, placing any bundled recordings in `apps/web/public/audio/`.
 3. Keep the panel’s cancellation and result handoff. Use the paper alternative for reduced gore and static feedback for reduced motion. Clear transient visuals and audio together on disconnect, new Match or loss of permission.
 
 ## Test and accept
 
 - [ ] `apps/web/src/gameplay/capture.test.ts` — force this choice deterministically. Check normal inversion, preference change during inversion, muted start, static mode, missing art and disposal on the final find.
-- [ ] `apps/web/src/gameplay/sound-cues.test.ts` — verify synchronization, mute, reduced settings, early cancellation and no playback on duplicate feedback.
+- [ ] `apps/web/src/gameplay/sound-cues.test.ts` — verify silence for this variation in I–III, synchronization, mute, reduced settings, early cancellation and no playback on duplicate feedback.
 - [ ] `tests/e2e/guesses.spec.ts` — Review intensity on desktop and touch before wider rollout. On the last catch verify no graphic image or sound in reduced gore, including the result handoff. Reconnect to confirm the sequence stays finished. Use separate contexts and a controlled fixture. Verify no new data reaches other players.
 - [ ] Follow the [shared verification plan](../../../docs/game/the-painting-is-hungry.md#shared-verification). Record the fixture, evidence and any gaps for H11.
