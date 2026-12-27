@@ -4,6 +4,7 @@ Use the root [README](../README.md) to run the game and check its current implem
 
 ## Reading paths
 
+- **Plan the horror playtest** with [The Painting Is Hungry and its 11 tickets](game/the-painting-is-hungry.md#ticket-order).
 - **Understand the game:** [product brief](game/product.md) → [glossary](game/context.md) → [game design](game/game-design.md) → [mechanics](game/game-mechanics.md) → [state machine](game/state-machine.md).
 - **Implement a ticket:** [implementation plan](development/implementation.md) → its direct prerequisites and run records → [project structure](development/project-structure.md) → the relevant specs below.
 - **Prepare a playtest:** [test plan](operations/test-plan.md) → [security](operations/security.md) → [deployment](operations/deployment.md). Local ticket completion does not qualify a public release.
