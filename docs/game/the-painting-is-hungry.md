@@ -34,19 +34,36 @@ These are influences for original work. The timings below are Brush & Seek playt
 | [Principles of animation](https://www.clipstudio.net/en/animation/12-principles/), Little Nightmares and Carrion | Stage one readable pull. Show the cutout resisting before the strike. Let the paper, liquid and loose fibers keep moving after it disappears. |
 | [Masahiro Sakurai on hit stop](https://www.youtube.com/watch?v=tycbMSjDDLg) and [Jan Willem Nijman on screen shake](https://www.youtube.com/watch?v=AJdEqssNZ-U) | Hold the contact pose for an instant and release into one short recoil. Keep that force inside the caught Hider’s view. |
 
+## Framed painting
+
+**Option A is the approved environment direction.** A thin, continuous ivory frame marks the searchable picture. Beyond it, the Sketchbook landscape carries on into the distance. At first the frame tells players where to look. By Feeding Time they should wonder whether it’s keeping something out or trapping them inside.
+
+![Act I concept with the windmill meadow inside a fine ivory frame, a small sun among clouds, shaded branches overhead and soft flowers in the foreground.](painting-is-hungry/framed-meadow.png)
+
+Use this meadow study for composition and depth. Keep the original playable picture and faceless Hider at their existing scale. The frame stays visible on all four pictures.
+
+| Layer, far to near | What belongs here | How it moves |
+| --- | --- | --- |
+| 1 · Distance | Pale sky, a small yellow sun and mountains fading into haze | Almost still. |
+| 2 · Background | Clouds, distant trees and fields beyond the frame | Drift slowly. A cloud can hide the sun long enough for its expression to change. |
+| 3 · Playable picture | The sharp, framed picture and the Hiders in it | No environmental parallax. Preserve normal movement, painting, zoom and aiming. |
+| 4 · Near scenery | Branches, leaves and grass along the outside edges | Sway independently. A branch can hide movement among the distant trees. |
+| 5 · Foreground | Large, softly blurred flowers and darker foliage cropped by the screen corners | Give these the strongest relative movement. Keep it gentle enough to ignore while searching. |
+| 6 · Interface | Timer, picture thumbnails and controls | Stay sharp, steady and clear of foliage. |
+
+**Only the scenery outside the frame gets parallax.** Let those layers overlap each other. Clip every leaf, shadow and paint mark at the picture boundary. The outer trim can appear to buckle, but its inner edge and the tap area stay fixed. On narrow screens crop the foreground first and omit details that no longer fit. With reduced motion, keep the depth through scale, contrast and overlap alone.
+
 ## The Search in five acts
 
-**The page is one illustration.** Carry the existing Sketchbook wash through the margins. Draw the sun small in the same soft yellow and broken pencil line as nearby clouds, birds and leaves. Let an ordinary brush stroke trail off into five uneven runs along the lower edge. Give neither motif its own card, tape, spotlight or dedicated space.
-
-The linked stills are **earlier layout studies**. Keep their meadow, four thumbnails, scale and simple white Hider. The isolated sun and separate anatomical hand are superseded. The table shows one possible round. Act names and transitions stay out of the HUD.
+Use the [framed painting](#framed-painting) for every act. The linked stills below are earlier studies. The isolated sun card and separate hand are superseded. This is one possible round. Act names and transitions stay out of the HUD.
 
 | Search act · earlier still | Default time left | A change at the edge of vision | What you hear |
 | --- | --- | --- | --- |
-| [I · The Gallery](painting-is-hungry/01-gallery.png) | 120–60 s | The sun smiles among faint clouds. A dried stain trails down the paper. Let players forget both. | Room tone, paper and brush. One ordinary wooden creak. |
-| [II · Something Is Listening](painting-is-hungry/02-listening.png) | 60–30 s | On a second glance, one paint run is longer. The sun may have opened one eye. The timer ink feathers slightly. | Leave space for the first Sound Cue. Ambience recedes. A distant inhale, then a Hider’s first pulse. |
-| [III · The Hunt](painting-is-hungry/03-hunt.png) | 30–15 s | A bead climbs **up** the stain. When attention returns to the sun, two scribbled eyes look straight out of the page. | After the second Sound Cue, a scratch under the paper. Hiders hear ragged breaths. Seekers hear a slow sniff. |
-| [IV · Feeding Time](painting-is-hungry/04-feeding.png) | 15–5 s | A corner buckles. The five runs curl at slightly different times. For a moment the gaps look like fingers gripping the edge. Look again and it is wet paint. | Paper pulls tight. A Hider struggles for air. The Seeker’s breathing is steady and far too close. |
-| [V · The Final Breath](painting-is-hungry/05-final-breath.png) | 5–0 s | The paint slips under the edge, leaving five faint stains. The sun has been rubbed away except for two pencil dots. The page goes still. | Ambience falls away. One pulse, a close breath, then silence. |
+| [I · The Gallery](painting-is-hungry/01-gallery.png) | 120–60 s | Flowers sway as clouds drift past the smiling sun. A brush stroke beneath the leaves ends in five uneven drips. | Room tone, paper and brush. One ordinary wooden creak. |
+| [II · Something Is Listening](painting-is-hungry/02-listening.png) | 60–30 s | A cloud passes over the sun. When it clears, one eye is open. One drip seems longer. | Leave space for the first Sound Cue. Ambience recedes. A distant inhale, then a Hider’s first pulse. |
+| [III · The Hunt](painting-is-hungry/03-hunt.png) | 30–15 s | Something shifts behind the distant trees. A branch sweeps past and it’s gone. A bead of paint climbs toward the frame. | After the second Sound Cue, a scratch under the paper. Hiders hear ragged breaths. Seekers hear a slow sniff. |
+| [IV · Feeding Time](painting-is-hungry/04-feeding.png) | 15–5 s | A shadow moves against the wind. Leaves curl with the five paint runs. For a moment the gaps suggest fingers trying to pry up the outer trim. | Paper pulls tight. A Hider struggles for air. The Seeker’s breathing is steady and far too close. |
+| [V · The Final Breath](painting-is-hungry/05-final-breath.png) | 5–0 s | The grip recedes, leaving five stains. Two pencil dots remain where the sun was. On the last beat, clouds, branches and flowers stop together. | Ambience falls away. One pulse, a close breath, then silence. |
 
 [Earlier sun expression study](painting-is-hungry/00-margin.png) · Keep the progression from closed eyes to a stare and two erased dots. Draw it directly into the margin.
 
@@ -208,6 +225,7 @@ Horror ticket numbers are local to this plan. The first playtest includes 01–0
 
 ## Shared verification
 
+- On desktop and portrait touch, compare the [layered environment](#framed-painting) in motion and still. Check guesses at all four picture edges while the foreground sways. Confirm the inner frame stays fixed, the controls remain usable and reduced motion stops parallax. Ask players to point out the searchable area before explaining the frame.
 - Check act boundaries one millisecond before, at and after each threshold. Confirm that a catch at 15,001 ms remaining in a 120-second Search stays gentle even if rendered late. At 15,000 ms it can fold the cutout. Repeat at 5,001 and 5,000 ms for the final escalation. Test settlement, early victory, interrupted playback and both reduced settings. No catch means no body horror.
 - Replay the same painted catch in IV and V. Check the reach and brief hold in IV, the stronger struggle and silence in V, and the faceless figure in both. Ask players what they expected before the strike and whose colors they recognized afterward.
 - Check the [late catch timing](#late-catch-timing) at 350, 1,350, 1,500, 1,750, 2,650 and 3,200 ms. Verify that only the caught Hider sees the jolt or spill. Test an unpainted cutout, a last find, loss of permission and changing reduced settings mid-pull.
