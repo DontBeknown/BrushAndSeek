@@ -25,4 +25,4 @@
 - [ ] `apps/web/src/gameplay/capture.test.ts` — force this choice deterministically. Reject this choice in IV, including a delayed IV event arriving in V. In V check the brief release, inversion, preference changes mid-pull, muted start, static mode, missing art and disposal on the final find.
 - [ ] `apps/web/src/gameplay/sound-cues.test.ts` — verify silence for this variation in I–IV, synchronization, mute, reduced settings, early cancellation and no playback on duplicate feedback.
 - [ ] `tests/e2e/guesses.spec.ts` — Review intensity on desktop and touch before wider rollout. On the last catch verify no graphic image or sound in reduced gore, including the result handoff. Reconnect to confirm the sequence stays finished. Use separate contexts and a controlled fixture. Verify no new data reaches other players.
-- [ ] Follow the [shared verification plan](../../../docs/game/the-painting-is-hungry.md#shared-verification). Record the fixture, evidence and any gaps for H11.
+- [ ] Follow the [shared verification plan](../../../docs/development/the-painting-is-hungry-plan.md#shared-verification). Record the fixture, evidence and any gaps for H11.

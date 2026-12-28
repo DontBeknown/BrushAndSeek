@@ -27,4 +27,4 @@
 - [ ] `apps/web/src/client/game-client.test.ts` — test live event then removal, duplicate reply, rejected guess, wrong Match, reconnect with caughtIds, and direct transition to complete.
 - [ ] `apps/web/src/gameplay/capture.test.ts` (new) — test exact act boundaries ±1 ms, late delivery across an act change, settlement, early last finds, the early packet and both acts’ distinct Fold sequences and durations, material follow-through, camera isolation, unpainted and missing textures, reduced modes, disposal and interrupted playback.
 - [ ] `tests/e2e/guesses.spec.ts` — exercise both layouts, overlapping targets, two quick finds and last-find controls. Inspect recipient frames with `apps/worker/test/guesses.test.ts`. No added fields on the wire or coordinates for unauthorized viewers.
-- [ ] Follow the [shared verification plan](../../../docs/game/the-painting-is-hungry.md#shared-verification). Record the fixture, evidence and any gaps for H04.
+- [ ] Follow the [shared verification plan](../../../docs/development/the-painting-is-hungry-plan.md#shared-verification). Record the fixture, evidence and any gaps for H04.

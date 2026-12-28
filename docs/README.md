@@ -4,7 +4,7 @@ Use the root [README](../README.md) to run the game and check its current implem
 
 ## Reading paths
 
-- **Plan the horror playtest** with [The Painting Is Hungry and its 11 tickets](game/the-painting-is-hungry.md#ticket-order). See the verification records for [H01](implementation/h01-awakening.md) and [H02](implementation/h02-predator-and-prey.md).
+- **Plan the horror playtest** with [The Painting Is Hungry](game/the-painting-is-hungry.md) and its [implementation plan](development/the-painting-is-hungry-plan.md). See the verification records for [H01](implementation/h01-awakening.md) and [H02](implementation/h02-predator-and-prey.md).
 - **Understand the game:** [product brief](game/product.md) → [glossary](game/context.md) → [game design](game/game-design.md) → [mechanics](game/game-mechanics.md) → [state machine](game/state-machine.md).
 - **Implement a ticket:** [implementation plan](development/implementation.md) → its direct prerequisites and run records → [project structure](development/project-structure.md) → the relevant specs below.
 - **Prepare a playtest:** [test plan](operations/test-plan.md) → [security](operations/security.md) → [deployment](operations/deployment.md). Local ticket completion does not qualify a public release.

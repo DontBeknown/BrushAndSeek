@@ -1,6 +1,6 @@
 # H01 Hear the painting wake
 
-[Ticket](../../.scratch/horror/issues/01-awakening.md) on `feat/h01-awakening`, based on `0d74ecb`. This is the first [horror playtest](../game/the-painting-is-hungry.md#ticket-order) change. The Gallery and Something Is Listening cover Search until H02 and H03 add the later acts.
+[Ticket](../../.scratch/horror/issues/01-awakening.md) on `feat/h01-awakening`, based on `0d74ecb`. This is the first [horror playtest](../development/the-painting-is-hungry-plan.md#ticket-order) change. The Gallery and Something Is Listening cover Search until H02 and H03 add the later acts.
 
 The existing HUD samples the authorized Search clock on state changes and every 250 ms. The frame and timer change at the first sample with half or less remaining. A late snapshot establishes the current state. A caught Hider, unready Seeker, disconnect or Search exit stops the atmosphere. The menu beside Sound keeps settings in the page through rematches. Reduced motion starts from the system preference. H01 has no gore.
 

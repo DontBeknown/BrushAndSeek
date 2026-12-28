@@ -6,7 +6,7 @@
 
 **A cheerful painting game where something gradually feels wrong.** Players should spend Search studying their friends’ brushwork. The best scare is a player interrupting the conversation to ask, “Was that sun looking at me?”
 
-This is the design target for the [11 horror tickets](#ticket-order). [H01](../implementation/h01-awakening.md) and [H02](../implementation/h02-predator-and-prey.md) record earlier builds. Their timing and role work carries forward. The earlier mockups document the layout. Use the revised direction below for the next playtest. The [rules](game-design.md), [glossary](context.md) and [phase permissions](state-machine.md) still apply.
+The [implementation plan](../development/the-painting-is-hungry-plan.md) covers all 11 tickets and their shared checks. The [rules](game-design.md), [glossary](context.md) and [phase permissions](state-machine.md) still apply.
 
 ## The secret behind the canvas
 
@@ -306,35 +306,3 @@ Keep six original sound layers independently adjustable. Use room tone, human br
 - Only the two existing directional Sound Cues convey position. Lower horror audio around both cue windows, including in empty pictures. Never vary atmosphere with cursor distance, picture occupancy or another player's private actions.
 - Offer independent horror volume, reduced motion and reduced gore before exposure. Reduced gore always uses an intact paper packet and dry rustle. Omit the struggle, paint burst, violent sounds and impact jolt. Reduced motion uses a static margin and simple outline without push-in, shake, recoil or moving droplets. Apply changes immediately, including during a catch. Avoid flashing. Keep feedback readable when muted.
 - Use existing authorized client views. If a shot needs more data, use the fallback and flag the gap for review. No new gameplay events, server timers or permissions are proposed.
-- Test preset pictures with one Seeker against one Hider and two Seekers against four Hiders. Check desktop and touch, overlapping bodies, muted audio, late guesses, reconnects and rematches. Ask what players noticed without pointing out the sun. Could they still aim, hear both cues and enjoy painting with friends? When did they suspect who was breathing?
-
-## Ticket order
-
-Horror ticket numbers are local to this plan. The first playtest includes 01–07, with both The Fold and The Peel. Tickets 08–11 are approved follow-ups. Revisit the H01–H02 artwork when applying this direction. H04 and H06 can start independently. When independent changes meet, reuse one set of accessibility controls and one audio context.
-
-| # | Title | Blocked by | What it delivers and how to verify it |
-| --- | --- | --- | --- |
-| 01 | [Hear the painting wake](../../.scratch/horror/issues/01-awakening.md) | None | Keep the Gallery warm. Test the creak, paper edge, embedded sun and dried wash, cue clarity, mute and reconnect. |
-| 02 | [Hunt as predator or prey](../../.scratch/horror/issues/02-predator-and-prey.md) | 01 | Retain role-specific breath and pulse. Vary a few [margin details](#ten-changes-in-the-margins) across rounds. Test a quiet interval, a change across a glance and a gradual change. Preserve aim and cooldown. |
-| 03 | [Hold the final breath](../../.scratch/horror/issues/03-final-breath.md) | 02 | Retract the drips, play five beats, stop decorative motion and hold silence through settlement. Check 30, 120 and 180 seconds. |
-| 04 | [Catch a Hider with The Fold](../../.scratch/horror/issues/04-the-fold.md) | None | Lock the act on confirmation. Wrap the intact figure in I–III. In IV counter the bracing arm. In V let it reopen the flap before the crosswise fold. Check privacy, overlap, last find and accessibility. |
-| 05 | [Reveal the creature on Seeker victory](../../.scratch/horror/issues/05-the-masterpiece.md) | 04 | Close a pencil eye on the result sheet. Check early and late wins, immediate victory, no Reveal and usable rematch controls. |
-| 06 | [Become the picture on Hider victory](../../.scratch/horror/issues/06-perfect-camouflage.md) | None | Keep survivor shapes and markers readable throughout the ten-second Reveal. Cover early grace expiry and a settlement reversal. |
-| 07 | [Peel away the camouflage](../../.scratch/horror/issues/07-the-peel.md) | 04 | Contrast the sideways tug in IV with the successful repair and second fall in V. Test the [two timelines](#late-catch-timing), rotated paint, blank paper and fallback. |
-| 08 | [Open The Bloom](../../.scratch/horror/issues/08-the-bloom.md) | 04 | In IV force the hands apart. In V let the cutout remove one petal before the others open. Verify one blink and cleanup. |
-| 09 | [Unravel the silhouette](../../.scratch/horror/issues/09-the-unravel.md) | 04 | Catch the gripping arms in IV. Allow a brief crawl in V before the thread winds tight. Check retraction and cleanup. |
-| 10 | [Erase a caught Hider](../../.scratch/horror/issues/10-the-eraser.md) | 04 | Vary the passes by act. In V include the deliberate miss and return for one mark. Verify static feedback and immediate cancellation. |
-| 11 | [Turn the paper inside out](../../.scratch/horror/issues/11-the-wrong-side.md) | 04 | V only. Let the shadow catch the cutout, release a foot and turn it through the sheet. Review intensity separately. Suppress strong effects in reduced modes. |
-
-## Shared verification
-
-- On desktop and portrait touch, compare the [layered environment](#framed-painting) in motion and still. Check guesses at all four picture edges while the foreground sways. Confirm the inner frame stays fixed, the controls remain usable and reduced motion stops parallax. Ask players to point out the searchable area before explaining the frame.
-- Check act boundaries one millisecond before, at and after each threshold. Confirm that a catch at 15,001 ms remaining in a 120-second Search stays gentle even if rendered late. At 15,000 ms it can fold the cutout. Repeat at 5,001 and 5,000 ms for the final escalation. Test settlement, early victory, interrupted playback and both reduced settings. No catch means no body horror.
-- Compare seeded rounds with different [margin details](#ten-changes-in-the-margins). For the same seed and viewing sequence, empty pictures and different Hider positions must produce identical decorations and timing. Check that the pencil family appears before the corner lifts, reduced motion keeps the margins still and the last beat freezes every decorative layer.
-- Replay the same painted catch in IV and V. With sound muted, ask what the figure tried to do, when it seemed safe and how the painting responded. With the picture hidden, compare the rhythms of The Fold and The Peel. Check that each leaves a different final image and the figure stays faceless.
-- Check each variation’s own transitions and duration, including [both Peel timelines](#late-catch-timing). Force The Wrong Side in IV and verify it cannot play. Only the caught Hider sees the struggle, recoil or spill. Test blank paper, a last find, loss of permission and switching reduced settings between impacts. Verify a longer scene never delays a result or intercepts controls.
-- Read [client architecture](../architecture/client-architecture.md), [UI guidance](../development/implementation.md#use-the-existing-mockup-ui) and the [definition of done](../development/implementation.md#definition-of-done). File paths in tickets are relative to the repository root. Files marked new are proposed. Check for existing work before adding one. Files introduced by a blocker become available when it lands.
-- Start with a failing public behavior in the named suite. Use controlled server time and seeded fixtures. Cover success, rejection or interruption and every relevant timed boundary one millisecond before, at and after. Where variations are selectable, force each in tests without adding a production control.
-- Use preset pictures and isolated browser contexts for 1 Seeker against 1 Hider and 2 Seekers against 4 Hiders. Compare Sketchbook on desktop and portrait touch. Inspect recipient frames for privacy and listen for cue masking on real speakers or headphones. Record any device checks still pending.
-- Run the [root checks](../../README.md#run-locally) with the pinned toolchain. Use `npm ci`, `npm run lint`, `npm run typecheck`, `npm run test:unit`, `npm run test:worker`, `npm run build` and `npm run test:e2e`. Record revision, fixture, seed, test IDs, visual differences and gaps. Exclude room codes, private pictures and payloads.
-- Keep server rules, recipient permissions, schemas, hit tests and paint history unchanged. Use the existing Phaser scene and HTML/CSS HUD. Use original visual and audio assets.

@@ -27,4 +27,4 @@
 - [x] `apps/web/src/gameplay/horror-timing.test.ts` — check each threshold ±1 ms and equality, role selection and a jump directly into Feeding Time.
 - [x] `apps/web/src/gameplay/sound-cues.test.ts` — identical ambience for the same role and time despite changes in pointer distance or picture occupancy. Verify only the scheduled cues pan.
 - [x] `tests/e2e/horror.spec.ts` and `tests/e2e/guesses.spec.ts` — compare two roles in isolated contexts. Exercise touch after resize, zoom, a miss, the one-second personal cooldown, another Seeker guessing immediately, rejected guesses and picture changes. Check no overlays cover the playable image.
-- [ ] Follow the [shared verification plan](../../../docs/game/the-painting-is-hungry.md#shared-verification). Record the fixture, evidence and any gaps for H02.
+- [ ] Follow the [shared verification plan](../../../docs/development/the-painting-is-hungry-plan.md#shared-verification). Record the fixture, evidence and any gaps for H02.

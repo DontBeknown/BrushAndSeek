@@ -25,4 +25,4 @@
 - [ ] `tests/e2e/ui-results.spec.ts` — compare both winners at existing widths with mouse, touch, reduced modes and missing art. Only the Seeker win gets the creature.
 - [ ] `tests/e2e/guesses.spec.ts` — verify last find during Search and eligible settlement, immediate complete without Reveal, one ending despite duplicate feedback, reconnect without replay, instant rematch and return to Lobby.
 - [ ] `apps/web/src/gameplay/capture.test.ts` — interrupt the handoff and verify no late audio, stale picture or delayed action.
-- [ ] Follow the [shared verification plan](../../../docs/game/the-painting-is-hungry.md#shared-verification). Record the fixture, evidence and any gaps for H05.
+- [ ] Follow the [shared verification plan](../../../docs/development/the-painting-is-hungry-plan.md#shared-verification). Record the fixture, evidence and any gaps for H05.

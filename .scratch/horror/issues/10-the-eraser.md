@@ -25,4 +25,4 @@
 - [ ] `apps/web/src/gameplay/capture.test.ts` — force this choice deterministically. Check diminishing visible area, transparent limb gaps and complete removal. Assert the original image and confirmed paint history remain unchanged.
 - [ ] `apps/web/src/gameplay/sound-cues.test.ts` — verify silence for this variation in I–III, synchronization, mute, reduced settings, early cancellation and no playback on duplicate feedback.
 - [ ] `tests/e2e/guesses.spec.ts` — In a two-Seeker Match catch another Hider during a pass. Check immediate input, no erase commands in socket traffic, a static reduced-motion response and no residue after exit. Use separate contexts and a controlled fixture. Verify no new data reaches other players.
-- [ ] Follow the [shared verification plan](../../../docs/game/the-painting-is-hungry.md#shared-verification). Record the fixture, evidence and any gaps for H10.
+- [ ] Follow the [shared verification plan](../../../docs/development/the-painting-is-hungry-plan.md#shared-verification). Record the fixture, evidence and any gaps for H10.

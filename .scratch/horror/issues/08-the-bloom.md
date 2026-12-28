@@ -25,4 +25,4 @@
 - [ ] `apps/web/src/gameplay/capture.test.ts` — force this choice deterministically. Check chest alignment for crouched and mirrored poses, one blink and disposal when interrupted mid-blink.
 - [ ] `apps/web/src/gameplay/sound-cues.test.ts` — verify silence for this variation in I–III, synchronization, mute, reduced settings, early cancellation and no playback on duplicate feedback.
 - [ ] `tests/e2e/guesses.spec.ts` — Catch a seated Hider, then leave during the blink. Verify no eye persists in Lobby or on rematch and a reduced-gore player sees only the intact packet. Use separate contexts and a controlled fixture. Verify no new data reaches other players.
-- [ ] Follow the [shared verification plan](../../../docs/game/the-painting-is-hungry.md#shared-verification). Record the fixture, evidence and any gaps for H08.
+- [ ] Follow the [shared verification plan](../../../docs/development/the-painting-is-hungry-plan.md#shared-verification). Record the fixture, evidence and any gaps for H08.

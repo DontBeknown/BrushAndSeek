@@ -25,4 +25,4 @@
 - [ ] `apps/web/src/gameplay/horror-timing.test.ts` — table-test all five boundaries and zero at −1, 0 and +1 ms for every allowed duration. Simulate a delayed render, clock correction and reconnect during beat four.
 - [ ] `apps/web/src/gameplay/sound-cues.test.ts` — no stacked audio after a background tab resumes, no stale sounds after mute or early victory.
 - [ ] `tests/e2e/horror.spec.ts` and `tests/e2e/timed-finish.spec.ts` — verify the shortest finale, silence through settlement, no premature winner, a valid late find, early grace expiry and clean rematch. Reuse `apps/worker/test/timed-finish.test.ts` for authoritative deadline cases.
-- [ ] Follow the [shared verification plan](../../../docs/game/the-painting-is-hungry.md#shared-verification). Record the fixture, evidence and any gaps for H03.
+- [ ] Follow the [shared verification plan](../../../docs/development/the-painting-is-hungry-plan.md#shared-verification). Record the fixture, evidence and any gaps for H03.

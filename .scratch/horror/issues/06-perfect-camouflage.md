@@ -25,4 +25,4 @@
 - [ ] `tests/e2e/timed-finish.spec.ts` — cover one, two and four occupied pictures, touch orientation, marker visibility, reconnect midway and the unchanged 10 s transition. Verify only survivors appear.
 - [ ] `tests/e2e/ui-results.spec.ts` — review reduced motion, sound off, result copy, Lobby return and rematch. No Hider ending on a last-moment Seeker win.
 - [ ] `apps/worker/test/timed-finish.test.ts` — run existing settlement checks. Verify early Seeker grace expiry with `packages/match/src/disconnects.test.ts` and inspect survivor-only Reveal frames.
-- [ ] Follow the [shared verification plan](../../../docs/game/the-painting-is-hungry.md#shared-verification). Record the fixture, evidence and any gaps for H06.
+- [ ] Follow the [shared verification plan](../../../docs/development/the-painting-is-hungry-plan.md#shared-verification). Record the fixture, evidence and any gaps for H06.

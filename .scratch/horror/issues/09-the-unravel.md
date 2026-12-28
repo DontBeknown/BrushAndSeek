@@ -25,4 +25,4 @@
 - [ ] `apps/web/src/gameplay/capture.test.ts` — force this choice deterministically. Check lying, upright and spun bodies near each edge. Verify no strand survives the final frame or cancellation.
 - [ ] `apps/web/src/gameplay/sound-cues.test.ts` — verify silence for this variation in I–III, synchronization, mute, reduced settings, early cancellation and no playback on duplicate feedback.
 - [ ] `tests/e2e/guesses.spec.ts` — Resize a portrait viewport during retraction and finish the Match mid-effect. Verify no strands or sustained sounds remain on results or rematch. Use separate contexts and a controlled fixture. Verify no new data reaches other players.
-- [ ] Follow the [shared verification plan](../../../docs/game/the-painting-is-hungry.md#shared-verification). Record the fixture, evidence and any gaps for H09.
+- [ ] Follow the [shared verification plan](../../../docs/development/the-painting-is-hungry-plan.md#shared-verification). Record the fixture, evidence and any gaps for H09.
