@@ -2,7 +2,7 @@
 
 *Paint yourself. Hide yourself. Lose yourself.*
 
-[Five-act Search mockup](#the-search-in-five-acts) · [Death scenes for Acts I–III](#the-paper-packet) · [The Fold](#the-fold) · [The Peel](#the-peel)
+[Five-act Search mockup](#the-search-in-five-acts) · [Ten changes in the margins](#ten-changes-in-the-margins) · [Death scenes for Acts I–III](#the-paper-packet) · [The Fold](#the-fold) · [The Peel](#the-peel)
 
 **A cheerful painting game where something gradually feels wrong.** Players should spend Search studying their friends’ brushwork. The best scare is a player interrupting the conversation to ask, “Was that sun looking at me?”
 
@@ -105,18 +105,37 @@ Choose a few changes per Match and leave long stretches alone. The act sets the 
 
 In I, establish the ordinary version of whichever details the round will use. A painted bird casts a shadow, a small pencil family stands beside a house, the paper lies flat. In II–IV let a few details change at separate moments. In V leave the evidence in place and follow the [last five beats](#timing-and-the-last-five-beats). Freeze every layer on the last beat.
 
-| Detail | First change | What the player might notice |
-| --- | --- | --- |
-| Bird and shadow | II | A bird flies behind a branch. Only its shadow emerges, glides a little farther and stops. |
-| Child’s pencil drawing | II | Across a glance, one stick figure disappears from the family. The others still hold their arms out across the gap. Never match the drawing to the team or catch count. |
-| Turning flowers | II | One flower turns away from the sun. Later a few more face the viewer while their stems still sway in the wind. |
-| Independent shadows | II | A leaf settles. Its shadow moves once more, this time against the breeze. |
-| Breathing paper | II | The grain along the outer trim rises and falls with a faint inhale. The inner edge stays perfectly straight. |
-| Footsteps in grass | III | Blades flatten in alternating patches, pause, then spring back. The last patch stays down. Nobody appears. |
-| Distant figure | III | A tiny pencil mark beside the far road is closer after a cloud passes. A branch sweeps past and the road is empty. Keep it outside the frame and visually distinct from a playable Hider. |
-| Peeling corner | III | A loose corner curls up just enough to reveal the missing stick figure on the sheet beneath. Use this reveal only if the drawing appeared earlier. |
-| Pressure beneath the page | IV | The broad rise of the paper narrows to a traveling bulge. It meets the outside of the ivory trim and flattens against it. |
-| Paint fingerprints | IV | Small wet prints appear one at a time along the outer trim. The first is already drying when the last arrives. Use the scenery’s palette and leave the source unseen. |
+Read each row from left to right. These close-ups enlarge the margins outside the searchable picture. The act beside each detail is the earliest it can change. Only the peeling corner depends on the drawing above it.
+
+**Top · Bird and shadow (Act II).** A bird flies behind a branch. Only its shadow emerges, glides a little farther and stops.
+
+**Bottom · Independent shadows (Act II).** A leaf settles. Its shadow moves once more, this time against the breeze.
+
+![A blue swallow vanishes behind leaves while its shadow crosses the grass. Below, a leaf hangs still as its shadow swings to the left.](painting-is-hungry/margin-shadows.png)
+
+**Top · Child’s pencil drawing (Act II).** Across a glance, one stick figure disappears from the family. The others still hold their arms out across the gap. Never match the drawing to the team or catch count.
+
+**Bottom · Peeling corner (Act III).** A loose corner curls up just enough to reveal the missing stick figure on the sheet beneath. Use this reveal only if the drawing appeared earlier.
+
+![A figure in yellow disappears from between two outstretched arms. Below, the paper curls up to reveal the same figure alone on the next sheet.](painting-is-hungry/margin-drawing.png)
+
+**Top · Turning flowers (Act II).** One flower turns away from the sun. Later a few more face the viewer while their stems still sway in the wind.
+
+**Bottom · Footsteps in grass (Act III).** Blades flatten in alternating patches, pause, then spring back. The last patch stays down. Nobody appears.
+
+![One pink flower turns toward the viewer, then the other two follow. Below, a trail appears in the grass and fades until one hollow remains.](painting-is-hungry/margin-meadow.png)
+
+**Top · Breathing paper (Act II).** The grain along the outer trim rises and falls with a faint inhale. The inner edge stays perfectly straight.
+
+**Bottom · Pressure beneath the page (Act IV).** The broad rise of the paper narrows to a traveling bulge. It meets the outside of the ivory trim and flattens against it.
+
+![The paper swells and settles. Below, a ridge travels to the right and bunches against the straight ivory frame.](painting-is-hungry/margin-paper.png)
+
+**Top · Distant figure (Act III).** A tiny pencil mark beside the far road is closer after a cloud passes. A branch sweeps past and the road is empty. Keep it outside the frame and visually distinct from a playable Hider.
+
+**Bottom · Paint fingerprints (Act IV).** Small wet prints appear one at a time along the outer trim. The first is already drying when the last arrives. Use the scenery’s palette and leave the source unseen.
+
+![A pencil figure approaches along the road and vanishes behind a passing branch. Below, green prints appear on the trim. The last print is still dripping.](painting-is-hungry/margin-traces.png)
 
 For example, one round might follow the pencil family from the house to the underside of the page. Another might follow a bird’s shadow, flattened grass and a dent in the trim. Leave enough quiet between changes for players to return to studying the paint. Keep these details silent around the Sound Cues. A cloud shaped like a mouth, a self-completing pencil line or a drop climbing the timer’s underline can substitute for a detail where space permits. Keep every digit legible.
 
