@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Brush &amp; Seek · Ten changes in the margins</title>
+<style>
+  @font-face { font-family: Nunito; src: url(../../../apps/web/public/fonts/nunito.ttf) }
+  body { margin: 0; min-height: 100dvh; display: grid; align-content: center; justify-items: center;
+    background: #142b25; color: #fff5d9; font: 700 1rem Nunito, system-ui, sans-serif }
+  figure { position: relative; margin: 0; width: min(100%, (100dvh - 5rem) * 1672 / 941) }
+  img { display: block; width: 100%; height: auto }
+  /* Keep the original picture and its ivory border fixed over each margin study. */
+  #picture { position: absolute; inset: 0; clip-path: inset(10.5% 13.88% 15.8%) }
+  figure:has(+ nav input:checked) #picture { clip-path: none }
+  nav, label { display: flex; align-items: center; gap: .55rem }
+  nav { flex-wrap: wrap; justify-content: center; padding: .8rem .35rem }
+  button, select { color: #173a30; background: #fff5d9; font: inherit; border: 0;
+    border-radius: .65rem; min-height: 44px; padding: 0 .55rem; cursor: pointer }
+  button { font-size: 1.3rem; width: 44px }
+  select { width: min(22rem, 100vw - 8rem) }
+  label { padding: .5rem; cursor: pointer }
+  input { accent-color: #d79745; width: 1.2rem; height: 1.2rem }
+  :focus-visible { outline: 3px solid #ffbc62; outline-offset: 3px }
+  @media (max-width: 610px) { figure { width: min(100%, (100dvh - 8rem) * 1672 / 941) } }
+</style>
+<figure>
+  <img id="scene" width="1672" height="941" alt="">
+  <img id="picture" src="framed-meadow.png" alt="Windmill meadow with a white Hider inside the ivory frame.">
+</figure>
+<nav aria-label="Margin mockups">
+  <button id="previous" aria-label="Previous effect">←</button>
+  <select aria-label="Choose a margin effect">
+    <option value="bird" data-description="A swallow’s shadow crosses the grass below the poplars.">1 · Bird and shadow (Act II)</option>
+    <option value="leaf" data-description="A leaf hangs on the left while its shadow drifts away.">2 · Independent shadows (Act II)</option>
+    <option value="family" data-description="Two pencil figures reach across a gap beside the house.">3 · Child’s pencil drawing (Act II)</option>
+    <option value="corner" data-description="A figure in yellow appears under the lower left corner.">4 · Peeling corner (Act III)</option>
+    <option value="flowers" data-description="Pink flowers in the lower left face the viewer.">5 · Turning flowers (Act II)</option>
+    <option value="grass" data-description="A trail of flattened grass leads toward the poplars.">6 · Footsteps in grass (Act III)</option>
+    <option value="breath" data-description="The surface of the paper swells beside the right edge.">7 · Breathing paper (Act II)</option>
+    <option value="pressure" data-description="Paper gathers against the right edge of the frame.">8 · Pressure beneath the page (Act IV)</option>
+    <option value="figure" data-description="A pencil figure stands on the path beyond the left edge.">9 · Distant figure (Act III)</option>
+    <option value="prints" data-description="Green prints trail down the right side of the frame.">10 · Paint fingerprints (Act IV)</option>
+  </select>
+  <button id="next" aria-label="Next effect">→</button>
+  <label><input type="checkbox">Show original</label>
+</nav>
+<script>
+  const picker = document.querySelector('select')
+  const original = document.querySelector('input')
+  const scene = document.querySelector('#scene')
+  function show(step) {
+    picker.selectedIndex = (picker.selectedIndex + step + picker.length) % picker.length
+    original.checked = false
+    scene.src = 'view-' + picker.value + '.png'
+    scene.alt = picker.selectedOptions[0].dataset.description
+    scene.removeAttribute('aria-hidden')
+  }
+  original.onchange = () => scene.setAttribute('aria-hidden', String(original.checked))
+  picker.onchange = () => show(0)
+  document.querySelector('#previous').onclick = () => show(-1)
+  document.querySelector('#next').onclick = () => show(1)
+  show(0)
+</script>
+</html>

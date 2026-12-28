@@ -103,7 +103,24 @@ Choose a few changes per Match and leave long stretches alone. The act sets the 
 
 ### Ten changes in the margins
 
+[Open the full-screen comparison](painting-is-hungry/margin-preview.html) locally in a browser. Choose a detail or use the arrows, then select **Show original** to compare it with the Act I meadow. The preview keeps the same picture inside the ivory frame. Each still shows one possible moment in a separate Search.
+
+| Full gameplay view | Act | Where to look |
+| --- | --- | --- |
+| [Bird and shadow](painting-is-hungry/view-bird.png) | II | A swallow’s shadow crosses the grass below the poplars. |
+| [Independent shadows](painting-is-hungry/view-leaf.png) | II | A leaf hangs on the left while its shadow drifts away. |
+| [Child’s pencil drawing](painting-is-hungry/view-family.png) | II | Two pencil figures reach across a gap beside the house. |
+| [Peeling corner](painting-is-hungry/view-corner.png) | III | A figure in yellow appears under the lower left corner. |
+| [Turning flowers](painting-is-hungry/view-flowers.png) | II | Pink flowers in the lower left face the viewer. |
+| [Footsteps in grass](painting-is-hungry/view-grass.png) | III | A trail of flattened grass leads toward the poplars. |
+| [Breathing paper](painting-is-hungry/view-breath.png) | II | The surface of the paper swells beside the right edge. |
+| [Pressure beneath the page](painting-is-hungry/view-pressure.png) | IV | Paper gathers against the right edge of the frame. |
+| [Distant figure](painting-is-hungry/view-figure.png) | III | A pencil figure stands on the path beyond the left edge. |
+| [Paint fingerprints](painting-is-hungry/view-prints.png) | IV | Green prints trail down the right side of the frame. |
+
 In I, establish the ordinary version of whichever details the round will use. A painted bird casts a shadow, a small pencil family stands beside a house, the paper lies flat. In II–IV let a few details change at separate moments. In V leave the evidence in place and follow the [last five beats](#timing-and-the-last-five-beats). Freeze every layer on the last beat.
+
+#### Close-ups over time
 
 Read each row from left to right. These close-ups enlarge the margins outside the searchable picture. The act beside each detail is the earliest it can change. Only the peeling corner depends on the drawing above it.
 
