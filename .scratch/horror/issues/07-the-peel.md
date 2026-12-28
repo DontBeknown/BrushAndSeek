@@ -16,13 +16,13 @@
 
 ## Edit
 
-1. `apps/web/src/gameplay/capture.ts` — At 150 ms separate a masked copy of the painted surface from the pale underlayer. At 450 ms stretch taut paper fibers between the curling strips. At 850 ms pull the cutout through a vertical tear. At 1400 ms seal it with one last hand impression. Preserve Pose orientation and use white paper on an unpainted body. Use the existing 1.8 s lifetime. Offer this variation only for the caught Hider in Acts IV–V. Preserve H04’s act and choice across renders and result handoff. Reuse any selection logic already present. Keep the compact Seeker feedback unchanged.
-2. `apps/web/src/gameplay/sound-cues.ts` — Use lifting paper, taut fibers, a muffled breath and one sharp rip. Trim each to its beat. Route through horror gain. Use original effects, placing any bundled recordings in `apps/web/public/audio/`.
+1. `apps/web/src/gameplay/capture.ts` — Start in the last authorized Pose. Let a wash approach and a bead rise as the cutout pulls away. Hold the tension at 1,350 ms. Rip the painted layer away at 1,500 ms with one private impact jolt. Let the threads snap and drops land. Seal the slit around the last bead. Use white pigment and graphite on a blank cutout. Follow the shared 3.2 s [late catch timing](../../../docs/game/the-painting-is-hungry.md#late-catch-timing) and faceless IV–V struggle direction. Offer this variation only for the caught Hider in Acts IV–V. Preserve H04’s act and choice across renders and result handoff. Reuse any selection logic already present. Keep the compact Seeker feedback unchanged.
+2. `apps/web/src/gameplay/sound-cues.ts` — Use a scratch, a rising stretch, 150 ms of stillness, one sharp rip and trailing wet drops. End IV on an exhale and V in silence. Route through horror gain. Use original effects, placing any bundled recordings in `apps/web/public/audio/`.
 3. Keep the panel’s cancellation and result handoff. Use the paper alternative for reduced gore and static feedback for reduced motion. Clear transient visuals and audio together on disconnect, new Match or loss of permission.
 
 ## Test and accept
 
-- [ ] `apps/web/src/gameplay/capture.test.ts` — force this choice deterministically. Check all five boundaries ±1 ms, flipped and rotated painted silhouettes, blank paper, absent cutout and unchanged source pixels.
+- [ ] `apps/web/src/gameplay/capture.test.ts` — force this choice deterministically. Check all six late timing boundaries ±1 ms, flipped and rotated painted silhouettes, blank paper, absent cutout and unchanged source pixels.
 - [ ] `apps/web/src/gameplay/sound-cues.test.ts` — verify silence for this variation in I–III, synchronization, mute, reduced settings, early cancellation and no playback on duplicate feedback.
 - [ ] `tests/e2e/guesses.spec.ts` — Stage both first-playtest deaths with controlled variation selection. Verify a recognizable stroke before separation, no leaked overlay after a switch, and no second pull on the final find. Use separate contexts and a controlled fixture. Verify no new data reaches other players.
 - [ ] Follow the [shared verification plan](../../../docs/game/the-painting-is-hungry.md#shared-verification). Record the fixture, evidence and any gaps for H07.

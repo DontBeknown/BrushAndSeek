@@ -16,9 +16,9 @@
 
 ## Edit
 
-1. `apps/web/src/ui/gameplay-panel.ts` — enter only on an authorized complete view with winner seekers. Show the result immediately. Only the caught Hider may finish the live final capture on the result sheet. Keep its original act and switch to generic paper. On reload show the finished illustration without replay. Check current Match identity before any delayed callback.
+1. `apps/web/src/ui/gameplay-panel.ts` — enter only on an authorized complete view with winner seekers. Show the result immediately. Only the caught Hider may finish the live final capture on the result sheet. Keep its original act, variation and elapsed time. Replace all private art and derived colors with generic paper and pigment. Never shake the result controls. On reload show the finished illustration without replay. Check current Match identity before any delayed callback.
 2. `apps/web/src/results.css` — arrange four illustrated pictures to suggest a child’s penciled face with a closing pupil. Use a decorative pointer or tap echo where available and a centered pupil otherwise. Preserve keyboard focus, result heading, Host controls and narrow layouts. Use a still pencil eye in reduced modes. Never introduce body horror in the ending itself.
-3. `apps/web/src/gameplay/capture.ts` and `apps/web/src/gameplay/sound-cues.ts` — hand off the closing beat once, stop leftover hunt audio and let the final exhale finish. Cancel on rematch, return or recovery. Never reacquire backgrounds or carry painted textures into complete.
+3. `apps/web/src/gameplay/capture.ts` and `apps/web/src/gameplay/sound-cues.ts` — hand off the closing beat once, stop leftover hunt audio and let the Act IV exhale finish or hold silence for Act V. Cancel on rematch, return or recovery. Never reacquire backgrounds or carry painted textures into complete.
 
 ## Test and accept
 

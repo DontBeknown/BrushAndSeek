@@ -16,7 +16,7 @@
 
 ## Edit
 
-1. `apps/web/src/gameplay/capture.ts` — Sample strips from the disposable cutout. Pull them taut toward the nearest decorative edge, then retract until the restored frame is empty. Clip the strands to the presentation area. Keep the count bounded on small screens. Use the existing 1.8 s lifetime. Offer this variation only for the caught Hider in Acts IV–V. Preserve H04’s act and choice across renders and result handoff. Reuse any selection logic already present. Keep the compact Seeker feedback unchanged.
+1. `apps/web/src/gameplay/capture.ts` — Draw one thread taut before the pull. Unwind strips of painted paper from the disposable cutout. Let the loose ends recoil into the seam. Clip the strands to the presentation area. Keep the count bounded on small screens. Follow the shared 3.2 s [late catch timing](../../../docs/game/the-painting-is-hungry.md#late-catch-timing) and faceless IV–V struggle direction. Offer this variation only for the caught Hider in Acts IV–V. Preserve H04’s act and choice across renders and result handoff. Reuse any selection logic already present. Keep the compact Seeker feedback unchanged.
 2. `apps/web/src/gameplay/sound-cues.ts` — Start a tightening fiber sound, snap once on retraction and stop the tail at restoration. Route through horror gain. Use original effects, placing any bundled recordings in `apps/web/public/audio/`.
 3. Keep the panel’s cancellation and result handoff. Use the paper alternative for reduced gore and static feedback for reduced motion. Clear transient visuals and audio together on disconnect, new Match or loss of permission.
 

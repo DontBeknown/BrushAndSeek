@@ -4,7 +4,7 @@
 
 **A cheerful painting game where something gradually feels wrong.** Players should spend Search studying their friends’ brushwork. The best scare is a player interrupting the conversation to ask, “Was that sun looking at me?”
 
-This is the design target for the [11 horror tickets](#ticket-order). [H01](../implementation/h01-awakening.md) and [H02](../implementation/h02-predator-and-prey.md) record earlier builds. Their timing and role work carries forward. The illustrations below are proposals for review. The [rules](game-design.md), [glossary](context.md) and [phase permissions](state-machine.md) still apply.
+This is the design target for the [11 horror tickets](#ticket-order). [H01](../implementation/h01-awakening.md) and [H02](../implementation/h02-predator-and-prey.md) record earlier builds. Their timing and role work carries forward. The earlier mockups document the layout. Use the revised direction below for the next playtest. The [rules](game-design.md), [glossary](context.md) and [phase permissions](state-machine.md) still apply.
 
 ## The secret behind the canvas
 
@@ -19,35 +19,52 @@ Something behind the four pictures feeds on what it recognizes as human. Seekers
 
 ## Creative references
 
-| Reference | What to borrow |
+These are influences for original work. The timings below are Brush & Seek playtest targets.
+
+| Source | What to try in Brush & Seek |
 | --- | --- |
-| OMORI and Little Misfortune | Let a childish line drawing carry an uncomfortable implication while the rest of the page stays cheerful. |
-| I'm on Observation Duty and The Exit 8 | Change something familiar between glances. Spotting it earns nothing and has no bearing on a guess. |
-| The Mortuary Assistant and DOORS | Stage a movement at the edge of vision. Start with a harmless sound the room could plausibly make. |
-| Don't Starve | Give graphite a nervous, uneven line. Keep our watercolor palette. |
-| Doki Doki Literature Club! | Let one familiar illustration address the viewer directly. Leave controls and written feedback reliable. |
+| [Simons and colleagues on change blindness](https://pubmed.ncbi.nlm.nih.gov/11220207/) and [The Exit 8 developer interview](https://automaton-media.com/en/interviews/interview-the-exit-8-developer-kotake-create-on-the-perks-of-being-a-solo-dev-and-how-platform-8-came-to-be/) | Establish an ordinary detail, then change it across a glance or picture switch. Finding an anomaly earns nothing and never helps a guess. |
+| [Noma Bar on negative space](https://www.newyorker.com/cartoons/cartoon-lounge/an-interview-with-noma-bar) and [illustration examples](https://www.dandad.org/work/d-ad-awards-archive/negative-space-by-noma-bar) | Let the gaps between five paint runs briefly describe a grip. Leave out the outline of the hand. |
+| [Shaun Tan, The Red Tree](https://www.shauntan.net/red-tree-book) and [The Lost Thing](https://www.shauntan.net/the-lost-thing-book) | Borrow the recurring hidden detail and the illustrated margins. The sun belongs among other marks on the same sheet. |
+| [SOMA](https://blog.playstation.com/2013/10/11/soma-frictional-games-brings-sci-fi-horror-to-ps4) and [Frictional Games, Gaps of the Imagination](https://frictionalgames.com/2017-06-gaps-of-the-imagination/) | Let the player infer what is behind the paper from its pressure, the sound of breathing and a stain left behind. |
+| [OMORI](https://store.steampowered.com/app/1150690/OMORI/), Little Misfortune and Don't Starve | Use a child's uneven lines and small changes of expression. Keep the watercolor bright. |
+| I'm on Observation Duty, The Mortuary Assistant, DOORS and Doki Doki Literature Club! | Change a familiar decoration, let a sound precede the threat and occasionally let the page look back. Keep written feedback reliable. |
 | [Dead by Daylight](https://forums.bhvr.com/dead-by-daylight/kb/articles/383) and [Alien: Isolation](https://blog.playstation.com/archive/2014/10/07/creative-assembly-brought-iconic-monster-life-alien-isolation) | Contrast the prey’s rising pulse with a hunter patient enough to stop and listen. |
-| Little Nightmares and Carrion | Borrow the imbalance of scale and the weight of a pull for late catches. Draw it with scribbled fingers and taut paper fibers. |
+| [GRIS](https://www.devolverdigital.com/games/gris), [Nintendo on Splatoon’s visual identity](https://www.nintendo.com/en-gb/News/2016/October/Learn-all-about-Splatoon-s-unique-style-in-our-exclusive-interview--1146288.html) and [Daniel Smith on watercolor washes](https://danielsmith.com/tutorials/extra-fine-watercolors/four-basic-watercolor-washes/) | Let a wash spread slowly, give the burst a bold color silhouette and let pigment pool at wet edges. |
+| [Principles of animation](https://www.clipstudio.net/en/animation/12-principles/), Little Nightmares and Carrion | Stage one readable pull. Show the cutout resisting before the strike. Let the paper, liquid and loose fibers keep moving after it disappears. |
+| [Masahiro Sakurai on hit stop](https://www.youtube.com/watch?v=tycbMSjDDLg) and [Jan Willem Nijman on screen shake](https://www.youtube.com/watch?v=AJdEqssNZ-U) | Hold the contact pose for an instant and release into one short recoil. Keep that force inside the caught Hider’s view. |
 
 ## The Search in five acts
 
-**Review the full screens first.** Open the act names below in order. Each still uses the same six-player Seeker fixture, meadow, unpainted Hider and four thumbnails. The clock and decoration change. These are individual moments a player might glimpse, not five persistent warnings or titles displayed in play.
+**The page is one illustration.** Carry the existing Sketchbook wash through the margins. Draw the sun small in the same soft yellow and broken pencil line as nearby clouds, birds and leaves. Let an ordinary brush stroke trail off into five uneven runs along the lower edge. Give neither motif its own card, tape, spotlight or dedicated space.
 
-| Act and full mockup | Default time left | What might catch your eye | What you hear |
+The linked stills are **earlier layout studies**. Keep their meadow, four thumbnails, scale and simple white Hider. The isolated sun and separate anatomical hand are superseded. The table shows one possible round. Act names and transitions stay out of the HUD.
+
+| Search act · earlier still | Default time left | A change at the edge of vision | What you hear |
 | --- | --- | --- | --- |
-| [I · The Gallery](painting-is-hungry/01-gallery.png) | 120–60 s | A smiling sun drawn in yellow crayon on a taped scrap. Both eyes closed. Give players time to forget it. | Room tone, paper and brush. One ordinary wooden creak. |
-| [II · Something Is Listening](painting-is-hungry/02-listening.png) | 60–30 s | The same smile, one eye glancing sideways. It can be closed again by the time you look. The paper edge cools and timer ink feathers slightly. | Leave space for the first Sound Cue. Ambience recedes. A distant inhale, then a Hider’s first pulse. |
-| [III · The Hunt](painting-is-hungry/03-hunt.png) | 30–15 s | A flat mouth and two scribbled eyes look straight out of the page. The shadow falls the wrong way. | After the second Sound Cue, a scratch under the paper. Hiders hear ragged breaths. Seekers hear a slow sniff. |
-| [IV · Feeding Time](painting-is-hungry/04-feeding.png) | 15–5 s | Someone has crossed out the eyes and drawn a wider grin. Across the page, a penciled hand briefly grips a torn edge. | Paper pulls tight. A Hider struggles for air. The Seeker’s breathing is steady and far too close. |
-| [V · The Final Breath](painting-is-hungry/05-final-breath.png) | 5–0 s | The hand is gone. Someone erased the sun. Two pencil dots remain in the rubbed patch. Everything decorative goes still. | Ambience falls away. One pulse, a close breath, then silence. |
+| [I · The Gallery](painting-is-hungry/01-gallery.png) | 120–60 s | The sun smiles among faint clouds. A dried stain trails down the paper. Let players forget both. | Room tone, paper and brush. One ordinary wooden creak. |
+| [II · Something Is Listening](painting-is-hungry/02-listening.png) | 60–30 s | On a second glance, one paint run is longer. The sun may have opened one eye. The timer ink feathers slightly. | Leave space for the first Sound Cue. Ambience recedes. A distant inhale, then a Hider’s first pulse. |
+| [III · The Hunt](painting-is-hungry/03-hunt.png) | 30–15 s | A bead climbs **up** the stain. When attention returns to the sun, two scribbled eyes look straight out of the page. | After the second Sound Cue, a scratch under the paper. Hiders hear ragged breaths. Seekers hear a slow sniff. |
+| [IV · Feeding Time](painting-is-hungry/04-feeding.png) | 15–5 s | A corner buckles. The five runs curl at slightly different times. For a moment the gaps look like fingers gripping the edge. Look again and it is wet paint. | Paper pulls tight. A Hider struggles for air. The Seeker’s breathing is steady and far too close. |
+| [V · The Final Breath](painting-is-hungry/05-final-breath.png) | 5–0 s | The paint slips under the edge, leaving five faint stains. The sun has been rubbed away except for two pencil dots. The page goes still. | Ambience falls away. One pulse, a close breath, then silence. |
 
-![Enlarged margin studies. A smiling sun peeks, stares, grins beneath scratched-out eyes, then disappears except for two dots.](painting-is-hungry/00-margin.png)
+[Earlier sun expression study](painting-is-hungry/00-margin.png) · Keep the progression from closed eyes to a stare and two erased dots. Draw it directly into the margin.
 
 ### Between glances
 
-The sun is one motif to try. Introduce the ordinary version early. Later, swap the drawing in a single cut while attention is elsewhere, for example across a picture switch. Leave the tape in exactly the same place. No tween, flash, sting, prompt or reward. Sometimes restore the original. Sometimes leave the change long enough for a friend to see it.
+**Swap the drawing in a single cut.** Across an occasional picture switch, replace a smile with a flat mouth. Keep every surrounding mark fixed. No tween, flash, sting, prompt or reward. Sometimes restore the original before a player looks back. Sometimes let a friend see it too.
 
-Use these moments sparingly. Skip some on each playthrough. Never make every picture switch trigger a change. A doodle can face the viewer without tracking their gaze or pointing toward anything in the picture. Keep changes independent of the active picture, player positions, hidden occupants and private actions. In a narrow layout omit a detail if there is no spare margin.
+**Let material changes take time.** A bead moving uphill should be easy to dismiss at first. The grip depends on the space between the marks. Never add a wrist, knuckles or a detailed hand illustration.
+
+Choose a few changes per Match and leave long stretches alone. The act sets the strongest permitted effect. Skip some events and vary their timing. Avoid changing all the motifs together or rewarding repeated switching. A drawing may face the viewer without tracking their gaze. Keep changes independent of picture identity, positions, hidden occupants and private actions. Omit a detail if there is no spare margin.
+
+| Other details to try | What changes between glances |
+| --- | --- |
+| Clouds and birds | Two cloud edges almost form an open mouth. A bird disappears while its shadow stays. |
+| Flowers and grass | Flowers turn toward the viewer. A few blades bend in sequence as if something has passed. |
+| Paper and shadows | A corner lifts. Its shadow waits a beat before following, then moves once more after the paper settles. |
+| Pencil and eraser | An unfinished line completes itself. Later only eraser crumbs remain. |
+| Timer and brush marks | A drop of timer ink climbs back up. Two stray marks briefly suggest an eye. Keep every digit legible. |
 
 ### Timing and the last five beats
 
@@ -83,26 +100,42 @@ A death is the personal presentation of a live, confirmed find. Pick the act onc
 | I | A neat little page folds around the intact figure and pops out of sight. | A playful flap. |
 | II | The page folds itself. Something pulls the sealed packet under the edge. | A dry rustle that continues a beat too long. |
 | III | The page closes over the intact figure, then crumples abruptly. Keep the figure hidden during the crush. | A paper crunch and a muffled breath. |
-| IV | For the first time the **figure itself** creases or peels in an impossible direction. A pencil hand pulls it into a slit. | A graphite snap, taut fibers, a sharp intake. |
-| V | The same materials give way all at once. The cutout tries to pull free, then vanishes. The page looks innocent again. | Break the held silence only on confirmation. One sharp rip, then quiet. |
+| IV · Helpless | The cutout leans away, reaches for the edge and briefly holds on. The paper gives. Its colors squeeze out as the grip slips. | A strained inhale, tightening fibers, a graphite snap and a soft wet landing. |
+| V · Disturbing | The cutout fights hard. Its free arm scrambles for purchase as the painted surface stretches in opposing directions. The tear takes it in one violent pull. A larger burst hits the page. | Break the held silence only on confirmation. A ragged breath stops just before the rip. Let the last drop land in silence. |
 
-**The distinction is where the crease lands.** In I–III it runs through the wrapping paper. In IV–V it can run through the likeness of the caught player. A round can end without anyone seeing body horror.
+**Keep the player faceless in every frame.** Express fear through posture, resistance and timing. The live Hider’s model, Pose, proportions, paint and hit mask never change. Only a disposable paper likeness can struggle. Give the player immediate caught feedback. The reach is involuntary and never implies an escape input.
+
+In Acts I–III the crease lands on the wrapping. Keep those brief scenes around **1.8 seconds**. Only in IV–V can the crease cross the figure and liquid paint spill out. A whole Match can end without body horror.
+
+### Late catch timing
+
+Test **3.2 seconds** for the caught Hider in IV–V. The act controls resistance and force. Both acts use the same timing so the audience can feel the approach, see one decisive action and understand the result. The Peel establishes the timing for every late variation.
+
+| Time after confirmation | Beat | The Peel | What the caught player should feel |
+| --- | --- | --- | --- |
+| 0.00–0.35 s | Recognition | Show the last authorized Pose, orientation and unmistakable brushwork against clean paper. Muffle the room. One scratch comes from underneath. | *That’s me.* |
+| 0.35–1.35 s | Anticipation | A dark wash advances from behind. The sheet rises and the figure leans away. One colored bead separates and floats toward the bulge. The sound of wet paper stretching grows closer. | *It’s coming for me.* |
+| 1.35–1.50 s | False pause | Hold the taut strands and suspended droplet. Cut the breath. Nothing moves for 150 ms. | *Did it stop?* |
+| 1.50–1.75 s | Action | The page splits vertically. At contact, the sound of a rip and a brief hold give the pull weight. The paint lashes outward and the backing vanishes into the tear. | *It took me.* |
+| 1.75–2.65 s | Follow-through | The page springs back. Thick drops strike first, fine spray drifts, threads snap one by one and a scrap flutters down. Leave time to recognize the spilled colors. | *That was my paint.* |
+| 2.65–3.20 s | Aftermath | The slit seals. A last drop creeps under it. The remaining color soaks into the sheet. A small satisfied exhale in IV, silence in V. Clear the private scene. | *The painting ate me.* |
+
+**Camera and impact.** Try a slow 2–3% push toward the cutout during anticipation. At contact, hold the striking pose for 40–60 ms inside the action interval. This hit stop is separate from the earlier 150 ms pause. Release into one short camera jolt, starting at 4–7 CSS pixels at desktop scale and fading over 120–180 ms. Scale it down on smaller screens. Recoil once opposite the pull, then settle. Use the lower end for IV and the upper end for V. Keep the motion inside the private cutout view. The HUD, controls, other players’ cameras and Match clock stay steady.
 
 ### Death variations
 
-![Late-catch studies only. The Fold bends a painted cutout into a zigzag. The Peel pulls watercolor layers toward a tear with scribbled fingers.](painting-is-hungry/late-catches.png)
+[Earlier Fold and Peel storyboard](painting-is-hungry/late-catches.png) · Retain the direction of the folds and tears. Replace the illustrated hands with pressure under the paper and tension in the pigment.
 
-The first playtest offers **The Fold** (left) and **The Peel** (right) for late catches. Both preserve a recognizable brush stroke before the paper gives way. Use the Hider’s last authorized appearance for a disposable copy. Keep the original silhouette, texture and hit mask untouched. A blank cutout stays white.
+| Variation | Anticipation | Action | Follow-through and aftermath |
+| --- | --- | --- | --- |
+| The Fold | A crease forms on either side. The figure braces between them. | The sheet folds the likeness backward like an accordion. | Pigment squeezes out between the layers. A soaked square slips into the seam. |
+| The Peel | The painted surface pulls away from the backing. | The page tears the color off in a single stroke. | Threads snap and the last bead crawls under the tear. |
+| The Bloom | A stain swells beneath the center of the cutout. | Pleated petals burst open around a pencil eye. | The eye blinks once. Paint rains down as the petals close. |
+| The Unravel | One thread draws taut. | The silhouette unwinds into colored strands. | The loose ends recoil under the paper. |
+| The Eraser | A broad eraser shadow approaches. | Alternating strokes scrub the likeness away. | Wet smears and colored crumbs settle. |
+| The Wrong Side | The paper bulges behind the cutout. | The blank reverse turns outward. | Pigment drains from the exposed folds. Review this intensity separately. |
 
-| Time | The Fold | The Peel |
-| --- | --- | --- |
-| 0.00–0.15 s | Briefly outline the caught cutout. | Hold the painted shape just long enough to recognize it. |
-| 0.15–0.45 s | One crease catches the cutout across a limb. | A painted corner curls away from the white backing. |
-| 0.45–0.85 s | A second fold forces the outline backward like an accordion. | White fibers pull taut across a widening gap. A thin line of red watercolor wicks along one edge. |
-| 0.85–1.40 s | Scribbled fingers tug the folded square through a narrow slit. | The strips pull sideways through a vertical tear. The backing follows. |
-| 1.40–1.80 s | The slit seals. One pencil mark remains. | A hand briefly presses from underneath. The page lies flat again. |
-
-Later variations share the **same IV–V restriction** and private audience. The Bloom opens pleated paper petals around a pencil eye. The Unravel pulls painted paper into threads. The Eraser removes the struggling cutout in alternating strokes. The Wrong Side turns the cutout’s blank reverse outward, pending separate intensity review.
+The Fold and The Peel are the first playtest pair. The other four come later. Choose one eligible variation per confirmed catch. Keep the act, choice and elapsed time through any result handoff.
 
 ### What each player receives
 
@@ -135,15 +168,23 @@ Use the same ending for an early win on Seeker grace expiry. Wait for the confir
 
 Keep the existing Sketchbook colors and scale. Use aged paper (`#E8DCC3`), soft yellow crayon, scuffed graphite (`#160F15`) and restrained purple shadows (`#402839`). A little red pigment (`#A42D32`) can wick along a late tear. Avoid photorealism, exposed anatomy, a permanent monster frame, screen-wide grading and jump cuts to a face.
 
-For late captures, suggest force through the materials. Folded paper bends like joints, pencil leads snap, fibers stretch, torn edges catch and narrow gaps swallow a cutout. Keep the lines uneven enough that a player could have drawn them during the Lobby.
+**Paint serves as gore.** The Hider’s own Camouflage should be recognizable in the spill. A player who hid in a green and yellow meadow sees those greens and yellows squeezed out of the fold. A blank figure releases milky white pigment and flecks of graphite. Keep any crimson accent at the inside of a late tear. Avoid exposed anatomy and realistic blood.
 
-Keep six original sound layers independently adjustable. Use room tone, human breath, the hunter, canvas movement, paper damage and low sustained tension. Leave gaps between them. Let capture sounds follow the same act limits as the pictures. After the event, return immediately to the ordinary page and the current act’s ambience.
+| Material | What it does | What it communicates |
+| --- | --- | --- |
+| Watercolor | Seeps ahead of the tear, feathers into fibers and leaves a tide mark. | Something is approaching. A trace remains. |
+| Gouache | Bursts in opaque clumps and heavy drops at contact. | The force of the strike. |
+| Sticky pigment | Bridges the widening gap in thin strings that stretch, narrow and snap at different times. | The figure is resisting the pull. |
+
+Keep all transferred color, splashes, scraps and stains inside the caught Hider’s private scene. Derive color only from authorized paint. Clear it with the likeness when permission ends. Use generic paper and pigment for any remaining result beat.
+
+Keep six original sound layers independently adjustable. Use room tone, human breath, the hunter, canvas movement, paper damage and low sustained tension. Leave gaps between them. Let capture sounds follow the same act limits as the pictures. After the event, return to the ordinary page. Resume only the sounds permitted in the current phase.
 
 ## Playtest boundaries
 
 - Preserve every picture pixel used for camouflage, all hit areas, touch and pointer aim, input timing, the one-second miss cooldown and original deadlines. Keep decorative changes outside the searchable area, including shadows and thumbnail art.
 - Only the two existing directional Sound Cues convey position. Lower horror audio around both cue windows, including in empty pictures. Never vary atmosphere with cursor distance, picture occupancy or another player's private actions.
-- Offer independent horror volume, reduced motion and reduced gore before exposure. Reduced gore always uses an intact paper packet and dry rustle. Reduced motion uses a static margin and simple outline. Apply changes immediately, including during a catch. Avoid flashing. Keep feedback readable when muted.
+- Offer independent horror volume, reduced motion and reduced gore before exposure. Reduced gore always uses an intact paper packet and dry rustle. Omit the struggle, paint burst, violent sounds and impact jolt. Reduced motion uses a static margin and simple outline without push-in, shake, recoil or moving droplets. Apply changes immediately, including during a catch. Avoid flashing. Keep feedback readable when muted.
 - Use existing authorized client views. If a shot needs more data, use the fallback and flag the gap for review. No new gameplay events, server timers or permissions are proposed.
 - Test preset pictures with one Seeker against one Hider and two Seekers against four Hiders. Check desktop and touch, overlapping bodies, muted audio, late guesses, reconnects and rematches. Ask what players noticed without pointing out the sun. Could they still aim, hear both cues and enjoy painting with friends? When did they suspect who was breathing?
 
@@ -153,13 +194,13 @@ Horror ticket numbers are local to this plan. The first playtest includes 01–0
 
 | # | Title | Blocked by | What it delivers and how to verify it |
 | --- | --- | --- | --- |
-| 01 | [Hear the painting wake](../../.scratch/horror/issues/01-awakening.md) | None | Keep the Gallery warm. Test the creak, paper edge, first sideways glance, cue clarity, mute and reconnect. |
-| 02 | [Hunt as predator or prey](../../.scratch/horror/issues/02-predator-and-prey.md) | 01 | Retain role-specific breath and pulse. Replace visible teeth and veins with the uncertain shadow, stare and fleeting pencil hand. Preserve aim and cooldown. |
-| 03 | [Hold the final breath](../../.scratch/horror/issues/03-final-breath.md) | 02 | Play five beats, stop decorative motion and hold silence through settlement. Check 30, 120 and 180 seconds. |
-| 04 | [Catch a Hider with The Fold](../../.scratch/horror/issues/04-the-fold.md) | None | Select the act once. Wrap an intact figure in I–III. Allow impossible folds only in IV–V. Check private feedback, overlap, last find and accessibility. |
+| 01 | [Hear the painting wake](../../.scratch/horror/issues/01-awakening.md) | None | Keep the Gallery warm. Test the creak, paper edge, embedded sun and dried wash, cue clarity, mute and reconnect. |
+| 02 | [Hunt as predator or prey](../../.scratch/horror/issues/02-predator-and-prey.md) | 01 | Retain role-specific breath and pulse. Replace visible teeth and veins with a shifting shadow, a stare and paint that briefly suggests a grip. Preserve aim and cooldown. |
+| 03 | [Hold the final breath](../../.scratch/horror/issues/03-final-breath.md) | 02 | Retract the drips, play five beats, stop decorative motion and hold silence through settlement. Check 30, 120 and 180 seconds. |
+| 04 | [Catch a Hider with The Fold](../../.scratch/horror/issues/04-the-fold.md) | None | Select the act once. Wrap an intact figure in I–III. In IV–V test the late timing, resistance, impact and paint squeezing through folds. Check private feedback, overlap, last find and accessibility. |
 | 05 | [Reveal the creature on Seeker victory](../../.scratch/horror/issues/05-the-masterpiece.md) | 04 | Close a pencil eye on the result sheet. Check early and late wins, immediate victory, no Reveal and usable rematch controls. |
 | 06 | [Become the picture on Hider victory](../../.scratch/horror/issues/06-perfect-camouflage.md) | None | Keep survivor shapes and markers readable throughout the ten-second Reveal. Cover early grace expiry and a settlement reversal. |
-| 07 | [Peel away the camouflage](../../.scratch/horror/issues/07-the-peel.md) | 04 | Peel painted paper from the backing only in IV–V. Check a rotated painted copy, blank paper and the clean fallback. |
+| 07 | [Peel away the camouflage](../../.scratch/horror/issues/07-the-peel.md) | 04 | Stage the approach, pause, rip and lingering spill in IV–V. Check a rotated painted copy, blank paper and the clean fallback. |
 | 08 | [Open The Bloom](../../.scratch/horror/issues/08-the-bloom.md) | 04 | Open pleated paper around a blinking eye. Verify closure and cleanup. |
 | 09 | [Unravel the silhouette](../../.scratch/horror/issues/09-the-unravel.md) | 04 | Pull painted fibers taut without leaving fragments behind. |
 | 10 | [Erase a caught Hider](../../.scratch/horror/issues/10-the-eraser.md) | 04 | Rub away the paper likeness in strokes. Check static feedback and immediate cancellation. |
@@ -168,7 +209,8 @@ Horror ticket numbers are local to this plan. The first playtest includes 01–0
 ## Shared verification
 
 - Check act boundaries one millisecond before, at and after each threshold. Confirm that a catch at 15,001 ms remaining in a 120-second Search stays gentle even if rendered late. At 15,000 ms it can fold the cutout. Repeat at 5,001 and 5,000 ms for the final escalation. Test settlement, early victory, interrupted playback and both reduced settings. No catch means no body horror.
-
+- Replay the same painted catch in IV and V. Check the reach and brief hold in IV, the stronger struggle and silence in V, and the faceless figure in both. Ask players what they expected before the strike and whose colors they recognized afterward.
+- Check the [late catch timing](#late-catch-timing) at 350, 1,350, 1,500, 1,750, 2,650 and 3,200 ms. Verify that only the caught Hider sees the jolt or spill. Test an unpainted cutout, a last find, loss of permission and changing reduced settings mid-pull.
 - Read [client architecture](../architecture/client-architecture.md), [UI guidance](../development/implementation.md#use-the-existing-mockup-ui) and the [definition of done](../development/implementation.md#definition-of-done). File paths in tickets are relative to the repository root. Files marked new are proposed. Check for existing work before adding one. Files introduced by a blocker become available when it lands.
 - Start with a failing public behavior in the named suite. Use controlled server time and seeded fixtures. Cover success, rejection or interruption and every relevant timed boundary one millisecond before, at and after. Where variations are selectable, force each in tests without adding a production control.
 - Use preset pictures and isolated browser contexts for 1 Seeker against 1 Hider and 2 Seekers against 4 Hiders. Compare Sketchbook on desktop and portrait touch. Inspect recipient frames for privacy and listen for cue masking on real speakers or headphones. Record any device checks still pending.

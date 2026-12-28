@@ -16,7 +16,7 @@
 
 ## Edit
 
-1. `apps/web/src/gameplay/capture.ts` — Curl the painted outline inward, turn the inner layer outward along the fold and pull the inverted cutout behind the margin. Expose the blank paper reverse and loose fibers. Check reduced gore before preparing any graphic frame and fall back immediately if preferences change. Use the existing 1.8 s lifetime. Offer this variation only for the caught Hider in Acts IV–V. Preserve H04’s act and choice across renders and result handoff. Reuse any selection logic already present. Keep the compact Seeker feedback unchanged.
+1. `apps/web/src/gameplay/capture.ts` — Bulge the paper behind the cutout. Turn the blank reverse outward along the fold. Drain paint from the loose fibers as the cutout slips under the edge. Check reduced gore before preparing any graphic frame and fall back immediately if preferences change. Follow the shared 3.2 s [late catch timing](../../../docs/game/the-painting-is-hungry.md#late-catch-timing) and faceless IV–V struggle direction. Offer this variation only for the caught Hider in Acts IV–V. Preserve H04’s act and choice across renders and result handoff. Reuse any selection logic already present. Keep the compact Seeker feedback unchanged.
 2. `apps/web/src/gameplay/sound-cues.ts` — Time a reversed pull and low tearing sound to the inversion. Cancel graphic sound tails as soon as reduced gore is enabled. Route through horror gain. Use original effects, placing any bundled recordings in `apps/web/public/audio/`.
 3. Keep the panel’s cancellation and result handoff. Use the paper alternative for reduced gore and static feedback for reduced motion. Clear transient visuals and audio together on disconnect, new Match or loss of permission.
 

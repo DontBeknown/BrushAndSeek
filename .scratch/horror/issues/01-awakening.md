@@ -24,7 +24,7 @@
 
 ## Test and accept
 
-- [ ] Revised [Sketchbook direction](../../../docs/game/the-painting-is-hungry.md#between-glances) — introduce the ordinary drawing first. Test one unannounced sideways glance in the margin, independent of Hider activity. Omit it when space is tight or motion is reduced.
+- [ ] Revised [Sketchbook direction](../../../docs/game/the-painting-is-hungry.md#between-glances) — blend the sun into the clouds and a dried brush stroke into the margin. Avoid separate cards. Test one unannounced sideways glance in the margin, independent of Hider activity. Omit it when space is tight or motion is reduced.
 
 - [x] `apps/web/src/gameplay/horror-timing.test.ts` (new) — drive 30, 120 and 180 s clocks across halfway ±1 ms, including exact equality, missing clock and late join.
 - [x] `apps/web/src/gameplay/sound-cues.test.ts` — verify disabled audio, unlock failure, independent zero horror gain, unchanged cue pan and no duplicate inhale on repeated renders.
