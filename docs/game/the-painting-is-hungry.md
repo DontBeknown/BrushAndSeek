@@ -2,6 +2,8 @@
 
 *Paint yourself. Hide yourself. Lose yourself.*
 
+[Five-act Search mockup](#the-search-in-five-acts) · [Death scenes for Acts I–III](#the-paper-packet) · [The Fold](#the-fold) · [The Peel](#the-peel)
+
 **A cheerful painting game where something gradually feels wrong.** Players should spend Search studying their friends’ brushwork. The best scare is a player interrupting the conversation to ask, “Was that sun looking at me?”
 
 This is the design target for the [11 horror tickets](#ticket-order). [H01](../implementation/h01-awakening.md) and [H02](../implementation/h02-predator-and-prey.md) record earlier builds. Their timing and role work carries forward. The earlier mockups document the layout. Use the revised direction below for the next playtest. The [rules](game-design.md), [glossary](context.md) and [phase permissions](state-machine.md) still apply.
@@ -40,9 +42,7 @@ These are influences for original work. The timings below are Brush & Seek playt
 
 **Option A is the approved environment direction.** A thin, continuous ivory frame marks the searchable picture. Beyond it, the Sketchbook landscape carries on into the distance. At first the frame tells players where to look. By Feeding Time they should wonder whether it’s keeping something out or trapping them inside.
 
-![Act I concept with the windmill meadow inside a fine ivory frame, a small sun among clouds, shaded branches overhead and soft flowers in the foreground.](painting-is-hungry/framed-meadow.png)
-
-Use this meadow study for composition and depth. Keep the original playable picture and faceless Hider at their existing scale. The frame stays visible on all four pictures.
+Use [the Act I meadow](#i-the-gallery) for composition and depth. Keep the original playable picture and faceless Hider at their existing scale. The frame stays visible on all four pictures.
 
 | Layer, far to near | What belongs here | How it moves |
 | --- | --- | --- |
@@ -57,17 +57,41 @@ Use this meadow study for composition and depth. Keep the original playable pict
 
 ## The Search in five acts
 
-Use the [framed painting](#framed-painting) for every act. The linked stills below are earlier studies. The isolated sun card and separate hand are superseded. This is one possible round. Act names and transitions stay out of the HUD.
+These five stills follow a Seeker through one two-minute Search with four Hiders still hidden. Watch the sun at the upper left and the paint beneath the leaves at the lower right. The white Hider gives a reference for scale. In play, preserve the original picture pixels and keep act names and transitions out of the HUD.
 
-| Search act · earlier still | Default time left | A change at the edge of vision | What you hear |
-| --- | --- | --- | --- |
-| [I · The Gallery](painting-is-hungry/01-gallery.png) | 120–60 s | Flowers sway as clouds drift past the smiling sun. A brush stroke beneath the leaves ends in five uneven drips. | Room tone, paper and brush. One ordinary wooden creak. |
-| [II · Something Is Listening](painting-is-hungry/02-listening.png) | 60–30 s | A cloud passes over the sun. When it clears, one eye is open. One drip seems longer. | Leave space for the first Sound Cue. Ambience recedes. A distant inhale, then a Hider’s first pulse. |
-| [III · The Hunt](painting-is-hungry/03-hunt.png) | 30–15 s | Something shifts behind the distant trees. A branch sweeps past and it’s gone. A bead of paint climbs toward the frame. | After the second Sound Cue, a scratch under the paper. Hiders hear ragged breaths. Seekers hear a slow sniff. |
-| [IV · Feeding Time](painting-is-hungry/04-feeding.png) | 15–5 s | A shadow moves against the wind. Leaves curl with the five paint runs. For a moment the gaps suggest fingers trying to pry up the outer trim. | Paper pulls tight. A Hider struggles for air. The Seeker’s breathing is steady and far too close. |
-| [V · The Final Breath](painting-is-hungry/05-final-breath.png) | 5–0 s | The grip recedes, leaving five stains. Two pencil dots remain where the sun was. On the last beat, clouds, branches and flowers stop together. | Ambience falls away. One pulse, a close breath, then silence. |
+If the Seeker finds someone, only the caught Hider sees [the paper packet](#the-paper-packet) in Acts I–III or one of two late scenes, [The Fold](#the-fold) or [The Peel](#the-peel), in Acts IV–V.
 
-[Earlier sun expression study](painting-is-hungry/00-margin.png) · Keep the progression from closed eyes to a stare and two erased dots. Draw it directly into the margin.
+### I. The Gallery
+
+**120–60 s left.** Flowers sway as clouds drift past the smiling sun. A brush stroke beneath the leaves ends in five uneven drips. You hear the room, paper, brush and one ordinary wooden creak.
+
+![At 1:42 the sun smiles with closed eyes. Flowers and branches surround the ivory frame of the windmill meadow.](painting-is-hungry/framed-meadow.png)
+
+### II. Something Is Listening
+
+**60–30 s left.** A cloud passes over the sun. When it clears, one eye is open. One drip seems longer. Leave space for the first Sound Cue. As the room quiets, a distant inhale gives way to the Hider’s first pulse.
+
+![At 0:47 one eye has opened above the cloud. A long drop of green paint hangs from the leaves.](painting-is-hungry/meadow-listening.png)
+
+### III. The Hunt
+
+**30–15 s left.** Something shifts behind the distant trees. A branch sweeps past and it’s gone. A bead of paint climbs toward the frame. After the second Sound Cue, something scratches under the paper. Hiders hear ragged breaths. Seekers hear a slow sniff.
+
+![At 0:22 the sun stares with a flat mouth. Dark green drops gather under the branch, clear of the meadow.](painting-is-hungry/meadow-hunt.png)
+
+### IV. Feeding Time
+
+**15–5 s left.** A shadow moves against the wind. Leaves curl with the five paint runs. For a moment the gaps suggest fingers trying to pry up the outer trim. Paper pulls tight. A Hider struggles for air. The Seeker’s breathing is steady and far too close.
+
+![At 0:09 five wet green trails curl sideways from the tree to the right edge of the frame. The sun has lost its mouth.](painting-is-hungry/meadow-feeding.png)
+
+### V. The Final Breath
+
+**5–0 s left.** The grip recedes. Ambience falls away. One pulse, a close breath, then silence. On the [last beat](#timing-and-the-last-five-beats), clouds, branches and flowers stop together. The Seeker can still guess.
+
+![At 0:01 only two pencil dots remain where the sun was. Five dry stains sit outside the frame. The meadow is still bright.](painting-is-hungry/meadow-final-breath.png)
+
+**Earlier studies** · [Sun expressions](painting-is-hungry/00-margin.png) · [I](painting-is-hungry/01-gallery.png) · [II](painting-is-hungry/02-listening.png) · [III](painting-is-hungry/03-hunt.png) · [IV](painting-is-hungry/04-feeding.png) · [V](painting-is-hungry/05-final-breath.png). The [framed painting](#framed-painting) replaces the isolated sun card and separate hand.
 
 ### Between glances
 
@@ -138,6 +162,24 @@ A death is the personal presentation of a live, confirmed find. Pick the act onc
 Give immediate caught feedback. Every attempt to escape is part of the animation. The painting responds to the cutout’s staged movements. Never ask for input, suggest the catch can be undone or react to a real player’s taps.
 
 In Acts I–III the crease lands on the wrapping. Keep those brief scenes around **1.8 seconds**. Only in IV–V can the crease cross the figure and liquid paint spill out. A whole Match can end without body horror.
+
+### The paper packet
+
+Read each row left to right as a separate confirmed catch. From top to bottom, the packet pops away (I), slips under the page (II) or crumples (III). The boards use the same meadow Camouflage so you can follow the yellow flowers through the folds.
+
+![Top row, Act I. The sealed packet pops into the air. Middle row, Act II. It slips beneath the page. Bottom row, Act III. The packet crumples only after the cutout is completely covered.](painting-is-hungry/early-catches.png)
+
+### The Fold
+
+**Act IV, top row.** One flap pins an arm. The cutout braces against the opposite flap, giving the painting its next point of attack. **Act V, bottom row.** The cutout gets an arm out. Hold just long enough to see it take the weight before the floor folds across it.
+
+![In IV the closing flaps trap both arms and squeeze a wet square into a seam. In V the cutout lifts itself clear before a crosswise fold slams the paper flat, leaving a spray of meadow colors.](painting-is-hungry/fold-catches.png)
+
+### The Peel
+
+**Act IV, top row.** The cutout catches its own brushwork with both hands. The pull turns sideways. **Act V, bottom row.** The repair holds. Even after the paint comes away, the blank cutout almost gets back up. Watch where it plants its hand.
+
+![In IV threads of pigment stretch sideways and snap over a slit. In V the seam opens under the supporting hand. Only a patch of meadow with a single yellow flower remains.](painting-is-hungry/peel-catches.png)
 
 ### Late catch timing
 
