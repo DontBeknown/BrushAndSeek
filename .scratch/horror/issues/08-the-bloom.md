@@ -16,8 +16,8 @@
 
 ## Edit
 
-1. `apps/web/src/gameplay/capture.ts` — Swell a small stain before the strike. Burst open pleated paper petals around a pencil eye. Blink once as pigment rains down, then close the petals. Anchor to the cutout so a seated or rotated body blooms from its chest. Follow the shared 3.2 s [late catch timing](../../../docs/game/the-painting-is-hungry.md#late-catch-timing) and faceless IV–V struggle direction. Offer this variation only for the caught Hider in Acts IV–V. Preserve H04’s act and choice across renders and result handoff. Reuse any selection logic already present. Keep the compact Seeker feedback unchanged.
-2. `apps/web/src/gameplay/sound-cues.ts` — Pair the opening with a creak and the blink with a pencil tick. End both when the petals close. Route through horror gain. Use original effects, placing any bundled recordings in `apps/web/public/audio/`.
+1. `apps/web/src/gameplay/capture.ts` — Anchor the pulsing stain to the chest in every Pose. In IV push pleats between the hands. In V let the cutout remove one petal before more unfold. Blink the pencil eye once as pigment rains down, then close the petals. Follow the [death variations](../../../docs/game/the-painting-is-hungry.md#death-variations) and [late catch timing](../../../docs/game/the-painting-is-hungry.md#late-catch-timing). Offer this variation only for the caught Hider in Acts IV–V. Preserve H04’s act and choice across renders and result handoff. Reuse any selection logic already present. Keep the compact Seeker feedback unchanged.
+2. `apps/web/src/gameplay/sound-cues.ts` — Build from uneven pulses to overlapping paper pops. Give the blink a pencil tick and let the petals settle. Route through horror gain. Use original effects, placing any bundled recordings in `apps/web/public/audio/`.
 3. Keep the panel’s cancellation and result handoff. Use the paper alternative for reduced gore and static feedback for reduced motion. Clear transient visuals and audio together on disconnect, new Match or loss of permission.
 
 ## Test and accept
