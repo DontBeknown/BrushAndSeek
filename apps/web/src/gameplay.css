@@ -814,3 +814,41 @@ body.game-screen
     opacity: 0;
   }
 }
+
+.search-scenery .meadow-sun {
+  overflow: visible;
+}
+.meadow-sun:not([data-face='0']) .shut-left,
+.meadow-sun:not([data-face='0'], [data-face='1']) :is(.shut-right, .smile),
+.meadow-sun:not([data-face='2']) .flat,
+.meadow-sun[data-face='0'] .open-left,
+.meadow-sun:is([data-face='0'], [data-face='1']) .open-right,
+.meadow-sun[data-face='4'] .sun-wash,
+.paint-runs {
+  display: none;
+}
+body.game-screen :is([data-role='hider'], [data-role='seeker']) .paint-runs {
+  display: block;
+  position: absolute;
+  pointer-events: none;
+  left: calc(100% + 7px);
+  bottom: 8%;
+  width: min(120px, 30svh, max(0px, 50vw - 50% - 10px));
+  height: auto;
+  z-index: -1;
+}
+.paint-runs :is(.trail, .sprig, .bead, .wet > path) {
+  opacity: calc(1 - var(--dry));
+}
+.paint-runs .stain {
+  opacity: calc(1 - 0.55 * var(--dry));
+}
+@media (orientation: portrait) and (min-height: 700px) {
+  body.game-screen :is([data-role='hider'], [data-role='seeker']) .paint-runs {
+    position: fixed;
+    left: auto;
+    right: 4%;
+    bottom: 4%;
+    width: min(19vw, 10svh);
+  }
+}

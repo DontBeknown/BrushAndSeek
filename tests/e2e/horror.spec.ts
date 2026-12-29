@@ -331,3 +331,86 @@ test('H02: only confirmed picture changes and misses sound once', async ({
   await canvas.click();
   await expect.poll(() => guesses).toBe(3);
 });
+
+for (const width of [1366, 375]) {
+  test('H13: timed meadow at ' + width + 'px', async ({ page }) => {
+    await page.setViewportSize({ width, height: width === 375 ? 812 : 768 });
+    const view = searchView(width === 375 ? 6 : 2);
+    if (width === 375) {
+      view.hiders[0]!.x = 0.3;
+      view.self.viewedSlot = 3;
+    }
+    const start = view.searchStartedAt!;
+    await page.clock.install({ time: start });
+    let snapshot: (elapsed: number) => void;
+    await page.routeWebSocket('**/socket', (socket) => {
+      snapshot = (elapsed) =>
+        socket.send(
+          JSON.stringify({
+            type: 'state.snapshot',
+            data: view,
+            matchId: 'visual',
+            revision: ++view.room.revision,
+            serverAt: start + elapsed,
+          }),
+        );
+      snapshot(0);
+    });
+    await page.goto('/?room=TESTROOM');
+    const sun = page.locator('.meadow-sun'),
+      paint = page.locator('.paint-runs'),
+      canvas = page.getByTestId('gameplay-canvas');
+    await expect(paint).toBeVisible();
+    await page.mouse.move(width / 3, 300);
+    await page.clock.pauseAt(start + 10000);
+    const bounds = (await canvas.boundingBox())!;
+    const box = (await paint.boundingBox())!;
+    expect(
+      box.x >= bounds.x + bounds.width + 3 ||
+        box.y >= bounds.y + bounds.height + 3,
+    ).toBe(true);
+    await expect(paint.locator('.trail')).toHaveCount(5);
+    for (const [elapsed, face] of [
+      [10000, 0],
+      [66384, 1],
+      [80000, 1],
+      [97500, 2],
+      [111000, 3],
+      [119000, 4],
+    ] as const) {
+      snapshot!(elapsed);
+      await expect(sun).toHaveAttribute('data-face', String(face));
+      if (elapsed === 66384) {
+        await expect(sun.locator('.sun-cover')).toHaveCSS('opacity', '1');
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await expect(sun.locator('.sun-cover')).toBeHidden();
+        await page.emulateMedia({ reducedMotion: 'no-preference' });
+        await expect(sun).toHaveAttribute('data-face', '1');
+      }
+      if (elapsed === 80000)
+        await expect(sun.locator('.sun-cover')).toBeHidden();
+      if (face === 2)
+        await expect(paint.locator('.bead')).toHaveAttribute(
+          'transform',
+          /translate\(0 -/,
+        );
+      if (face === 3)
+        await expect(paint.locator('.sprig')).toHaveAttribute(
+          'transform',
+          /rotate\(-18/,
+        );
+      if (face === 4)
+        await expect(paint.locator('.trail').first()).toHaveCSS('opacity', '0');
+      expect(await canvas.boundingBox()).toEqual(bounds);
+      await page.screenshot({
+        path: 'test-results/h13/' + width + '-' + elapsed + '.png',
+      });
+    }
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect(sun).toHaveAttribute('data-face', '0');
+    await expect(paint.locator('.sprig')).toHaveAttribute(
+      'transform',
+      'rotate(0 102 18)',
+    );
+  });
+}

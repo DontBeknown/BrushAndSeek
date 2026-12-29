@@ -11,6 +11,7 @@ const POSE_LABELS: Record<Pose, string> = {
 import type { GameClient, ClientState } from '../client/game-client';
 import { createGameplay } from '../gameplay/gameplay-scene';
 
+import { createMargins, runs, sun } from '../gameplay/margins';
 import { horrorTiming } from '../gameplay/horror-timing';
 export class GameplayPanel {
   private readonly cueAudio: CueAudio;
@@ -53,12 +54,7 @@ export class GameplayPanel {
       `
       <div class="search-scenery" aria-hidden="true">
         <div class="distance">
-          <svg class="meadow-sun" viewBox="0 0 80 80" fill="none" stroke-linecap="round">
-            <circle cx="40" cy="40" r="36" stroke="#dfac45" stroke-width="7" stroke-dasharray="1 18" stroke-linecap="butt"/>
-            <circle cx="40" cy="40" r="28" fill="#ffda69"/>
-            <path stroke="#98682f" stroke-width="2.6" d="M22 39q5-9 10 0m16 0q5-9 10 0M34 47q6 9 12 0"/>
-            <path stroke="#f69e57" stroke-width="7" d="M22 46h3m30 0h3"/>
-          </svg>
+          ${sun}
         </div>
         <div class="clouds"></div>
         <div class="canopy"></div>
@@ -66,6 +62,8 @@ export class GameplayPanel {
       </div>`,
     );
     studio.append(canvas);
+    studio.insertAdjacentHTML('beforeend', runs);
+    this.drawMargins = createMargins(root);
     canvas.addEventListener('pointerdown', (event) => {
       if (event.pointerType !== 'touch' || root.dataset.role !== 'seeker')
         return;
@@ -421,6 +419,15 @@ export class GameplayPanel {
     });
     setInterval(() => this.render(), 250);
   }
+  private readonly drawMargins: ReturnType<typeof createMargins>;
+  private marginAnimation = 0;
+  private readonly renderMargins = () => {
+    const clock = this.state
+      ? horrorTiming(this.state, this.client.serverNow())
+      : null;
+    if (this.drawMargins(clock))
+      this.marginAnimation = requestAnimationFrame(this.renderMargins);
+  };
   private beatTimer?: number;
   private renderHorror(): void {
     const clock = this.state
@@ -437,6 +444,9 @@ export class GameplayPanel {
         () => this.renderHorror(),
         Math.ceil(clock.nextBeatMs),
       );
+    cancelAnimationFrame(this.marginAnimation);
+    if (this.drawMargins(clock))
+      this.marginAnimation = requestAnimationFrame(this.renderMargins);
     this.cueAudio.updateHorror(clock, Number(this.volume.value) / 100);
     const role = clock?.role ?? '';
     if (this.root.dataset.role !== role) this.root.dataset.role = role;

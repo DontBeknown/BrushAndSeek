@@ -1,3 +1,5 @@
+export const cueLeadMs = 500;
+export const cueTailMs = 4500;
 import type { ClientState } from '../client/game-client';
 
 export function horrorTiming(
@@ -28,7 +30,7 @@ export function horrorTiming(
   const elapsed = now - view.searchStartedAt;
   // Allow a HUD tick before each cue and 1 s delivery plus 3.261 s playback.
   const duck = [duration / 2, duration * 0.75].some(
-    (at) => elapsed >= at - 500 && elapsed < at + 4500,
+    (at) => elapsed >= at - cueLeadMs && elapsed < at + cueTailMs,
   );
   const left = view.deadlineAt - now;
   // The Hider's first heartbeat follows the first cue, after the quiet Gallery.
