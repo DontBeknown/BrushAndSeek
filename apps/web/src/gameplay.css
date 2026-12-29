@@ -734,7 +734,11 @@ body.game-screen
   text-shadow: 0 2px #a42d32;
 }
 body.game-screen
-  [data-role='hider']:not([data-act='gallery']):not(.reduced-motion)
+  [data-role='hider']:not(
+    [data-act='gallery'],
+    [data-act='final'],
+    .reduced-motion
+  )
   [data-testid='gameplay-status'] {
   animation: ink-pulse var(--pulse) ease-out infinite;
 }
@@ -749,6 +753,23 @@ body.game-screen
   100% {
     scale: 1;
   }
+}
+body.game-screen [data-act='final'] .gameplay-canvas {
+  box-shadow:
+    0 0 0 3px #fff4d6,
+    0 0 0 9px #e8dcc3aa,
+    0 6px 24px #40283966;
+}
+body.game-screen [data-final-beat='4']:not(.reduced-motion) .gameplay-canvas {
+  transition: box-shadow 180ms ease-out;
+}
+body.game-screen
+  :is([data-final-beat='4'], [data-final-beat='5']):not(.reduced-motion)
+  .gameplay-canvas {
+  box-shadow:
+    0 0 0 3px #fff4d6,
+    0 0 0 5px #e8dcc3aa,
+    0 3px 12px #40283966;
 }
 .meal-eyes {
   position: absolute;

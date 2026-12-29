@@ -411,16 +411,26 @@ export class GameplayPanel {
     });
     setInterval(() => this.render(), 250);
   }
+  private beatTimer?: number;
   private renderHorror(): void {
     const clock = this.state
       ? horrorTiming(this.state, this.client.serverNow())
       : null;
     const act = clock?.act ?? 'inactive';
     if (this.root.dataset.act !== act) this.root.dataset.act = act;
+    const beat = String(clock?.finalBeat ?? 0);
+    if (this.root.dataset.finalBeat !== beat)
+      this.root.dataset.finalBeat = beat;
+    window.clearTimeout(this.beatTimer);
+    if (clock && clock.nextBeatMs <= 500)
+      this.beatTimer = window.setTimeout(
+        () => this.renderHorror(),
+        Math.ceil(clock.nextBeatMs),
+      );
     this.cueAudio.updateHorror(clock, Number(this.volume.value) / 100);
     const role = clock?.role ?? '';
     if (this.root.dataset.role !== role) this.root.dataset.role = role;
-    const eyes = clock?.eyes ?? 0;
+    const eyes = clock?.finalBeat ? 0 : (clock?.eyes ?? 0);
     if (this.eyes.childElementCount !== eyes)
       this.eyes.replaceChildren(
         ...Array.from({ length: eyes }, () => document.createElement('i')),

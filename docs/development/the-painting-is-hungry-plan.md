@@ -8,7 +8,7 @@ Use the [game design and mockups](../game/the-painting-is-hungry.md) for the fiv
 
 **First playtest** includes H01–H07 and H12–H18. Only The Fold and The Peel are eligible late catches. **Follow-ups** H08–H11 stay out of this build. Numbers identify tickets within this plan. Follow the blockers in the table.
 
-H01 and H02 are local baselines. H03, H04, H06 and H12 can start now. H13 joins the frame and the final clock before H14–H17 add individual effects. H18 joins the role and capture sounds. Reuse one set of accessibility controls and one audio context.
+H01 and H02 are local baselines. [H03](../implementation/h03-final-breath.md) supplies the final clock. H04, H06 and H12 can start now. H13 joins the frame and the final clock before H14–H17 add individual effects. H18 joins the role and capture sounds. Reuse one set of accessibility controls and one audio context.
 
 | # | Title | Blocked by | What it delivers and how to verify it |
 | --- | --- | --- | --- |

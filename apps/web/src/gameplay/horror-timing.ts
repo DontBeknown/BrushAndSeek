@@ -34,8 +34,11 @@ export function horrorTiming(
   // The Hider's first heartbeat follows the first cue, after the quiet Gallery.
   const pulseMs = Math.max(0, elapsed - duration / 2);
   const progress = pulseMs / (duration / 2);
-  const act =
-    left <= duration / 8
+  const step = duration / 120;
+  const finalBeat = Math.max(0, 6 - Math.ceil(left / step));
+  const act = finalBeat
+    ? 'final'
+    : left <= duration / 8
       ? 'feeding'
       : left <= duration / 4
         ? 'hunt'
@@ -48,6 +51,8 @@ export function horrorTiming(
     duration,
     duck,
     act,
+    finalBeat,
+    nextBeatMs: left - (5 - finalBeat) * step,
     role,
     bpm: 65 + 90 * progress,
     // Integrate the linear tempo ramp so a reconnect lands on the same beat.

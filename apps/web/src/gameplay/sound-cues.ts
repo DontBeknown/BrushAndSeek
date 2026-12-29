@@ -20,7 +20,7 @@ export class CueAudio {
   private loading = false;
   private readonly active = new Set<AudioBufferSourceNode>();
   private atmosphere:
-    | { source: AudioBufferSourceNode; gain: GainNode; level: number }
+    | { source: AudioBufferSourceNode | null; gain: GainNode; level: number }
     | undefined;
   private previous: HorrorTiming = null;
   private noise?: AudioBuffer;
@@ -108,11 +108,14 @@ export class CueAudio {
     if (clock.matchId !== this.previous?.matchId) this.stopHorror();
     const previous = this.previous?.elapsed ?? clock.elapsed;
     const beat = this.previous?.beat ?? clock.beat;
+    // A server clock correction can end a beat before its audio envelope finishes.
+    if (clock.finalBeat !== this.previous?.finalBeat) this.stopHorror();
     this.previous = {
       ...clock,
       elapsed: Math.max(previous, clock.elapsed),
       beat: Math.max(beat, clock.beat),
     };
+    if (clock.finalBeat === 1 || clock.finalBeat === 5) return;
     if (clock.duck && !this.atmosphere) return;
     const now = context.currentTime;
     if (!this.atmosphere) {
@@ -126,19 +129,21 @@ export class CueAudio {
         for (let i = 0; i < samples.length; i++)
           samples[i] = Math.random() * 2 - 1;
       }
-      const source = context.createBufferSource(),
-        gain = context.createGain();
-      source.buffer = this.noise;
-      source.loop = true;
+      const gain = context.createGain();
       gain.gain.value = 0;
       gain.connect(context.destination);
-      const air = context.createBiquadFilter();
-      air.type = 'lowpass';
-      air.frequency.value = 240;
-      const bed = context.createGain();
-      bed.gain.value = 0.14;
-      source.connect(air).connect(bed).connect(gain);
-      source.start();
+      const source = clock.finalBeat ? null : context.createBufferSource();
+      if (source) {
+        source.buffer = this.noise;
+        source.loop = true;
+        const air = context.createBiquadFilter();
+        air.type = 'lowpass';
+        air.frequency.value = 240;
+        const bed = context.createGain();
+        bed.gain.value = 0.14;
+        source.connect(air).connect(bed).connect(gain);
+        source.start();
+      }
       this.atmosphere = { source, gain, level: 0 };
     }
     const { gain } = this.atmosphere;
@@ -151,6 +156,30 @@ export class CueAudio {
     // Only cross live beats. A snapshot or a sleeping tab skips missed sounds.
     const crossed = (at: number) =>
       previous < at && clock.elapsed >= at && clock.elapsed - at < 500;
+    if (clock.finalBeat) {
+      const remaining = clock.nextBeatMs / 1000;
+      const boundary = clock.elapsed + clock.nextBeatMs - clock.duration / 120;
+      if (
+        !crossed(boundary) ||
+        clock.elapsed - previous > 500 ||
+        remaining < 0.08
+      )
+        return;
+      if (clock.finalBeat === 2)
+        this.sweep(120, 44, 2, 1.3, 0.025, Math.min(0.4, remaining));
+      if (clock.finalBeat === 3)
+        this.sweep(
+          280,
+          1500,
+          1,
+          0.55,
+          Math.min(0.3, remaining / 2),
+          Math.min(0.9, remaining),
+        );
+      if (clock.finalBeat === 4 && remaining >= 0.3)
+        this.sweep(780, 2100, 5, 0.23, 0.04, 0.28);
+      return;
+    }
     const creak = crossed(clock.duration / 4);
     const inhale = crossed(clock.duration / 2 + 4750);
     const rasp = crossed(clock.duration / 2 + 7750);
@@ -177,6 +206,7 @@ export class CueAudio {
     }
   }
   reaction(kind: 'miss' | 'switch'): void {
+    if (this.previous?.finalBeat) return;
     if (kind === 'miss') {
       this.sweep(2000, 300, 2, 0.5, 0.006, 0.09);
       this.sweep(300, 68, 1, 0.85, 0.012, 0.16);
@@ -212,8 +242,8 @@ export class CueAudio {
     source.start(now, 0, length);
   }
   private stopHorror(): void {
-    this.atmosphere?.source.stop();
-    this.atmosphere?.source.disconnect();
+    this.atmosphere?.source?.stop();
+    this.atmosphere?.source?.disconnect();
     this.atmosphere?.gain.disconnect();
     this.atmosphere = undefined;
     this.previous = null;

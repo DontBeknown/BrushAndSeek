@@ -9,6 +9,7 @@ it('12: touch stays left of center while a mouse at 20% hears the same 40% sourc
 afterEach(() => vi.unstubAllGlobals());
 function setup(fail = false) {
   const stop = vi.fn(),
+    disconnect = vi.fn(),
     start = vi.fn(),
     setTargetAtTime = vi.fn(),
     ramp = vi.fn(),
@@ -16,7 +17,7 @@ function setup(fail = false) {
     frequency = vi.fn();
   const node = () => ({
     connect: (next: unknown) => next,
-    disconnect: vi.fn(),
+    disconnect,
     start,
     stop,
     gain: {
@@ -64,7 +65,17 @@ function setup(fail = false) {
     button.dispatchEvent(new Event('click'));
     await vi.waitFor(() => expect(button.disabled).toBe(false));
   }
-  return { audio, click, stop, start, setTargetAtTime, ramp, pan, frequency };
+  return {
+    audio,
+    click,
+    stop,
+    start,
+    setTargetAtTime,
+    ramp,
+    pan,
+    frequency,
+    disconnect,
+  };
 }
 const clock = {
   elapsed: 64749,
@@ -76,7 +87,66 @@ const clock = {
   beat: 90,
   bpm: 110,
   eyes: 0,
+  finalBeat: 0,
+  nextBeatMs: 50251,
 };
+it.each([30000, 120000])(
+  'H03: %i ms finale skips stale beats and holds silence',
+  async (duration) => {
+    const { audio, click, frequency, stop, start } = setup();
+    await click();
+    const step = duration / 120;
+    const tick = (finalBeat: number, offset = 0) =>
+      audio.updateHorror(
+        {
+          ...clock,
+          duration,
+          finalBeat,
+          act: finalBeat ? 'final' : 'feeding',
+          elapsed: duration - (6 - finalBeat) * step + offset,
+          nextBeatMs: step - offset,
+        },
+        1,
+      );
+    tick(0, step - 20);
+    tick(1);
+    expect(stop).toHaveBeenCalledOnce();
+    for (let i = 2; i <= 5; i++) {
+      tick(i - 1, step - 20);
+      tick(i);
+      tick(i);
+      audio.reaction('miss');
+    }
+    expect(frequency.mock.calls.map((call) => call[0])).toEqual(
+      duration === 30000 ? [120, 280] : [120, 280, 780],
+    );
+    for (const [, , length] of start.mock.calls.slice(1))
+      expect(length).toBeLessThanOrEqual(step / 1000);
+    frequency.mockClear();
+    audio.updateHorror(null, 1);
+    tick(2);
+    tick(4);
+    tick(3);
+    tick(4);
+    await click();
+    tick(5);
+    expect(frequency).not.toHaveBeenCalled();
+  },
+);
+it('H03: a clock jump to the held breath cuts off a running inhale', async () => {
+  const { audio, click, disconnect, frequency } = setup();
+  await click();
+  const final = { ...clock, act: 'final', nextBeatMs: 1000 };
+  audio.updateHorror(
+    { ...final, finalBeat: 2, elapsed: 116900, nextBeatMs: 100 },
+    1,
+  );
+  audio.updateHorror({ ...final, finalBeat: 3, elapsed: 117000 }, 1);
+  expect(frequency).toHaveBeenCalledOnce();
+  disconnect.mockClear();
+  audio.updateHorror({ ...final, finalBeat: 5, elapsed: 119000 }, 1);
+  expect(disconnect).toHaveBeenCalled();
+});
 it('H01: locked or failed unlock stays silent', async () => {
   const { audio, click, start } = setup(true);
   audio.updateHorror(clock, 1);

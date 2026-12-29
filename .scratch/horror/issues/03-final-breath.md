@@ -4,7 +4,7 @@
 
 **Blocked by:** [02 Hunt as predator or prey](02-predator-and-prey.md).
 
-**Status:** ready-for-agent
+**Status:** Implemented locally. See the [H03 run record](../../../docs/implementation/h03-final-breath.md) for verification and remaining device checks.
 
 **Scope:** First playtest · Browser presentation only. Paths start at the repository root.
 
@@ -22,8 +22,9 @@
 
 ## Test and accept
 
-- [ ] For 30, 60, 90, 120, 150 and 180 s rounds, use five equal beats. At 30 s each lasts 250 ms. Drop secondary sounds before they overlap. On the last beat freeze only decoration. At zero stop input and hold silence through settlement until confirmed feedback. H13 applies these beats to the revised sun and paint runs.
-- [ ] `apps/web/src/gameplay/horror-timing.test.ts` — table-test all five boundaries and zero at −1, 0 and +1 ms for every allowed duration. Simulate a delayed render, clock correction and reconnect during beat four.
-- [ ] `apps/web/src/gameplay/sound-cues.test.ts` — no stacked audio after a background tab resumes, no stale sounds after mute or early victory.
-- [ ] `tests/e2e/horror.spec.ts` and `tests/e2e/timed-finish.spec.ts` — verify the shortest finale, silence through settlement, no premature winner, a valid late find, early grace expiry and clean rematch. Reuse `apps/worker/test/timed-finish.test.ts` for authoritative deadline cases.
-- [ ] Follow the [shared verification plan](../../../docs/development/the-painting-is-hungry-plan.md#shared-verification). Record the fixture, evidence and any gaps for H03.
+- [x] For 30, 60, 90, 120, 150 and 180 s rounds, use five equal beats. At 30 s each lasts 250 ms. Drop secondary sounds before they overlap. On the last beat freeze only decoration. At zero stop input and hold silence through settlement until confirmed feedback. H13 applies these beats to the revised sun and paint runs.
+- [x] `apps/web/src/gameplay/horror-timing.test.ts` — table-test all five boundaries and zero at −1, 0 and +1 ms for every allowed duration. Simulate a delayed render, clock correction and reconnect during beat four.
+- [x] `apps/web/src/gameplay/sound-cues.test.ts` — no stacked audio after a background tab resumes, no stale sounds after mute or early victory.
+- [x] `tests/e2e/horror.spec.ts` and `tests/e2e/timed-finish.spec.ts` — verify the shortest finale, silence through settlement, no premature winner, a valid late find, early grace expiry and clean rematch. Reuse `apps/worker/test/timed-finish.test.ts` for authoritative deadline cases.
+- [x] Follow the [shared verification plan](../../../docs/development/the-painting-is-hungry-plan.md#shared-verification). Record the fixture, evidence and any gaps for H03.
+- [ ] Check the mix on physical speakers and headphones and verify last-beat input on a touch device.

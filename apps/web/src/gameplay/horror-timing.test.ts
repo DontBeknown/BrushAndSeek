@@ -54,11 +54,34 @@ it.each([30000, 120000, 180000])(
     expect(horrorTiming(state, half)?.bpm).toBe(65);
     expect(horrorTiming(state, hunt)?.bpm).toBe(110);
     expect(horrorTiming(state, 999 + duration)?.bpm).toBeCloseTo(155, 1);
-    expect(horrorTiming(state, 999 + duration)?.act).toBe('feeding');
+    expect(horrorTiming(state, 999 + duration)?.act).toBe('final');
     expect(horrorTiming(state, 1000 + duration)).toBeNull();
     expect(horrorTiming(state, 1001 + duration)).toBeNull();
   },
 );
+it.each([30000, 60000, 90000, 120000, 150000, 180000])(
+  'H03: five absolute beats in a %i ms Search',
+  (duration) => {
+    const state = search(duration);
+    const end = 1000 + duration;
+    const step = duration / 120;
+    for (let beat = 1; beat <= 5; beat++) {
+      const at = end - (6 - beat) * step;
+      expect(horrorTiming(state, at - 1)?.finalBeat).toBe(beat - 1);
+      for (const now of [at, at + 1])
+        expect(horrorTiming(state, now)).toMatchObject({
+          act: 'final',
+          finalBeat: beat,
+          nextBeatMs: at + step - now,
+        });
+    }
+    expect(horrorTiming(state, end - 1)?.finalBeat).toBe(5);
+    expect(horrorTiming(state, end)).toBeNull();
+    expect(horrorTiming(state, end + 1)).toBeNull();
+    expect(horrorTiming(search(duration), end - 2 * step)?.finalBeat).toBe(4);
+  },
+);
+
 it('H01: no effects without a playable authorized Search', () => {
   const state = search();
   state.view!.readyIds = [];

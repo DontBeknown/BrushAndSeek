@@ -130,6 +130,9 @@ for (const count of [2, 6] as const)
               '.png',
           });
         }
+        await expect(panel).toHaveAttribute('data-act', 'final', {
+          timeout: 10000,
+        });
         await host
           .getByRole('button', { name: 'Rematch', exact: true })
           .click({ timeout: 55000 });
@@ -148,6 +151,71 @@ for (const count of [2, 6] as const)
       },
     });
   });
+
+test('H03: 250 ms beats preserve aim until the deadline and wait for settlement', async ({
+  page,
+}) => {
+  const view = searchView(2);
+  const start = Date.now();
+  view.room.timers = { hidingMs: 30000, searchMs: 30000 };
+  view.searchStartedAt = start;
+  view.deadlineAt = start + 30000;
+  let snapshot: (elapsed: number) => void;
+  let guesses = 0;
+  await page.clock.install({ time: start });
+  await page.routeWebSocket('**/socket', (socket) => {
+    snapshot = (elapsed) =>
+      socket.send(
+        JSON.stringify({
+          type: 'state.snapshot',
+          data: view,
+          matchId: 'visual',
+          revision: ++view.room.revision,
+          serverAt: start + elapsed,
+        }),
+      );
+    socket.onMessage((msg) => {
+      if ((JSON.parse(String(msg)) as LobbyAction).type === 'seeker.guess')
+        guesses++;
+    });
+    snapshot(0);
+  });
+  await page.goto('/?room=TESTROOM');
+  const panel = page.locator('#gameplay-panel');
+  const canvas = page.getByTestId('gameplay-canvas').locator('canvas');
+  await expect(canvas).toBeVisible();
+  await page.clock.pauseAt(start + 15000);
+  snapshot!(28750);
+  await expect(panel).toHaveAttribute('data-final-beat', '1');
+  const bounds = await canvas.boundingBox();
+  const trim = page.getByTestId('gameplay-canvas');
+  const initial = await trim.evaluate((el) => getComputedStyle(el).boxShadow);
+  for (let beat = 2; beat <= 5; beat++) {
+    await page.clock.runFor(250);
+    await expect(panel).toHaveAttribute('data-final-beat', String(beat));
+  }
+  expect(await canvas.boundingBox()).toEqual(bounds);
+  await expect(trim).not.toHaveCSS('box-shadow', initial);
+  await expect(trim).toHaveCSS('transition-duration', '0s');
+  await page.screenshot({ path: 'test-results/h03/held-breath.png' });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(trim).toHaveCSS('box-shadow', initial);
+  await canvas.click();
+  await expect.poll(() => guesses).toBe(1);
+  await page.clock.runFor(250);
+  await expect(panel).toHaveAttribute('data-act', 'inactive');
+  view.room.phase = 'settling';
+  view.deadlineAt = start + 30150;
+  snapshot!(30000);
+  await expect(page.getByTestId('gameplay-status')).toContainText(
+    'Checking the last guesses',
+  );
+  await page.clock.runFor(149);
+  await expect(panel).toHaveAttribute('data-final-beat', '0');
+  await expect(
+    page.getByRole('button', { name: 'Rematch', exact: true }),
+  ).toBeHidden();
+});
 
 test('H01: touch settings are available before entering a room', async ({
   browser,
