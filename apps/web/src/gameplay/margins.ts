@@ -1,3 +1,4 @@
+import { drawShadow, type ShadowFrame } from './shadows';
 import { cueLeadMs, cueTailMs, type HorrorTiming } from './horror-timing';
 
 // Sample absolute Search time so reconnects never replay missed movements.
@@ -39,9 +40,8 @@ export function marginFrame(
     const t = Math.min(1, Math.max(0, (elapsed - start) / ms));
     return t * t * (3 - 2 * t);
   }
-  const length = full
-    ? ease(duration / 2 + Math.max(cueTailMs, duration * 0.14), 1800)
-    : 0;
+  const lengthAt = duration / 2 + Math.max(cueTailMs, duration * 0.14);
+  const length = full ? ease(lengthAt, 1800) : 0;
   const bead =
     (full || variant === 'bead') && feeding - clear >= 3500
       ? ease(clear + 1000 + delay * 1000, 2500)
@@ -52,7 +52,21 @@ export function marginFrame(
       : 0;
   const retreat = ease(finalAt, Math.min(850, duration / 120));
   if (elapsed >= finalAt) face = 4;
-  return { face, cloud, length, bead, grip, retreat };
+  // Leave room after the sun and paint changes. Skip compressed acts without enough cover.
+  const kind = (['bird', 'leaf', 'figure'] as const)[(seed % 16) - 5];
+  let detail: ShadowFrame | null = null;
+  if (kind) {
+    const figure = kind === 'figure';
+    const ms = figure ? 5000 : 4000;
+    const start = (figure ? feeding : hunt) - cueLeadMs - ms - delay * 1000;
+    const ready = figure ? clear + 4500 : lengthAt + 1800;
+    if (start >= ready)
+      detail = {
+        kind,
+        progress: Math.min(1, Math.max(0, (elapsed - start) / ms)),
+      };
+  }
+  return { face, cloud, length, bead, grip, retreat, detail };
 }
 
 export const sun = `<svg class="meadow-sun" viewBox="0 0 80 80" fill="none" stroke-linecap="round">
@@ -87,6 +101,7 @@ export const runs = `<svg class="paint-runs" aria-hidden="true" viewBox="0 0 112
  </g></svg>`;
 
 const ordinary = {
+  detail: null,
   face: 0,
   cloud: null,
   grip: 0,
@@ -95,6 +110,10 @@ const ordinary = {
   retreat: 0,
 };
 export function createMargins(root: HTMLElement) {
+  const host = document.createElement('div');
+  host.className = 'margin-detail';
+  host.setAttribute('aria-hidden', 'true');
+  root.querySelector('.studio')!.append(host);
   const disc = root.querySelector<SVGElement>('.meadow-sun')!;
   const cover = disc.querySelector<SVGElement>('.sun-cover')!;
   const paint = root.querySelector<SVGElement>('.paint-runs')!;
@@ -104,10 +123,18 @@ export function createMargins(root: HTMLElement) {
   const bead = paint.querySelector('.bead')!;
   let previous: ReturnType<typeof marginFrame> | undefined;
   return (clock: HorrorTiming) => {
-    const f =
-      clock && !root.classList.contains('reduced-motion')
-        ? marginFrame(clock.matchId, clock.elapsed, clock.duration)
-        : ordinary;
+    const f = clock
+      ? marginFrame(
+          clock.matchId,
+          root.classList.contains('reduced-motion') ? 0 : clock.elapsed,
+          clock.duration,
+        )
+      : ordinary;
+    if (
+      f.detail?.kind !== previous?.detail?.kind ||
+      f.detail?.progress !== previous?.detail?.progress
+    )
+      drawShadow(host, f.detail);
     if (f.face !== previous?.face) disc.dataset.face = String(f.face);
     if (f.cloud !== previous?.cloud) {
       cover.style.display = f.cloud === null ? 'none' : '';
@@ -142,6 +169,7 @@ export function createMargins(root: HTMLElement) {
     }
     previous = f;
     return (
+      (f.detail !== null && f.detail.progress > 0 && f.detail.progress < 1) ||
       f.cloud !== null ||
       (f.face === 4 && f.retreat < 1) ||
       [f.length, f.bead, f.grip].some((v) => v > 0 && v < 1)

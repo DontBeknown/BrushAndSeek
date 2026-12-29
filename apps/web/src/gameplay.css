@@ -42,6 +42,8 @@ body.game-screen
   display: none;
 }
 body.game-screen #lobby {
+  /* Re-enabling motion must not replay the Lobby wipe over live play. */
+  animation: none;
   background: none;
   border: 0;
   border-radius: 0;
@@ -850,5 +852,56 @@ body.game-screen :is([data-role='hider'], [data-role='seeker']) .paint-runs {
     right: 4%;
     bottom: 4%;
     width: min(19vw, 10svh);
+  }
+}
+
+.margin-detail {
+  display: none;
+}
+body.game-screen
+  :is([data-role='hider'], [data-role='seeker'])
+  .margin-detail[data-detail] {
+  display: block;
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+  container-type: inline-size;
+  width: min(174px, 42svh, max(0px, 50vw - 50% - 10px));
+  right: calc(100% + 7px);
+  top: 50%;
+  translate: 0 -50%;
+}
+body.game-screen [data-role='hider'] .studio .margin-detail[data-detail] {
+  right: auto;
+  left: calc(100% + 7px);
+  top: 37%;
+  width: min(160px, 28svh, max(0px, 50vw - 50% - 10px));
+}
+body.game-screen [data-role='seeker'] .margin-detail[data-detail='figure'] {
+  top: 58%;
+}
+.margin-detail svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: hidden;
+}
+@container (width < 76px) {
+  .margin-detail svg {
+    display: none;
+  }
+}
+@media (orientation: portrait) and (min-height: 700px) {
+  body.game-screen
+    :is([data-role='hider'], [data-role='seeker'])
+    .studio
+    .margin-detail[data-detail] {
+    position: fixed;
+    left: 0;
+    right: auto;
+    top: auto;
+    bottom: 4svh;
+    translate: none;
+    width: min(34vw, 15svh);
   }
 }

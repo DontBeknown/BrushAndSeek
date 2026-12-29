@@ -8,7 +8,7 @@ Use the [game design and mockups](../game/the-painting-is-hungry.md) for the fiv
 
 **First playtest** includes H01–H07 and H12–H18. Only The Fold and The Peel are eligible late catches. **Follow-ups** H08–H11 stay out of this build. Numbers identify tickets within this plan. Follow the blockers in the table.
 
-H01 and H02 are local baselines. [H03](../implementation/h03-final-breath.md) supplies the final clock. [H13](../implementation/h13-painting-looks-back.md) connects the H12 frame to the final clock. H04, H06 and H14–H17 can start now. H18 joins the role and capture sounds. Reuse one set of accessibility controls and one audio context.
+H01 and H02 are local baselines. [H03](../implementation/h03-final-breath.md) supplies the final clock. [H13](../implementation/h13-painting-looks-back.md) connects the H12 frame to the final clock. [H14](../implementation/h14-shadows.md) adds the first three margin details. H04, H06 and H15–H17 can start now. H18 joins the role and capture sounds. Reuse one set of accessibility controls and one audio context.
 
 | # | Title | Blocked by | What it delivers and how to verify it |
 | --- | --- | --- | --- |
@@ -25,7 +25,7 @@ H01 and H02 are local baselines. [H03](../implementation/h03-final-breath.md) su
 | 11 | [Turn the paper inside out](../../.scratch/horror/issues/11-the-wrong-side.md) | 04 | V only. Let the shadow catch the cutout, release a foot and turn it through the sheet. Review intensity separately. Suppress strong effects in reduced modes. |
 | 12 | [Frame all four pictures](../../.scratch/horror/issues/12-framed-pictures.md) | 02 | Local baseline for the fixed ivory frame and moving meadow. Verify all four edges, reduced motion and the last beat. |
 | 13 | [Let the painting look back](../../.scratch/horror/issues/13-painting-looks-back.md) | 12, 03 | Local baseline for cloud cuts, the rising bead, curling paint and five dry stains. Check seeded timing, cue gaps, reduced motion and rematch. |
-| 14 | [Lose sight of the bird](../../.scratch/horror/issues/14-shadows.md) | 13 | Let a bird and a leaf lose control of their shadows, then let a distant pencil figure approach unseen. |
+| 14 | [Lose sight of the bird](../../.scratch/horror/issues/14-shadows.md) | 13 | Local baseline for the swallow, leaf and pencil figure. Check independent shadow movement, opaque cover, narrow margins and rematches. |
 | 15 | [Turn the meadow toward the player](../../.scratch/horror/issues/15-meadow.md) | 13 | Turn flowers toward the viewer and leave a trail through the grass without showing a walker. |
 | 16 | [Find the missing drawing](../../.scratch/horror/issues/16-missing-drawing.md) | 13 | Let a familiar pencil figure disappear and later turn up under a loose corner of the same sheet. |
 | 17 | [Feel pressure beneath the page](../../.scratch/horror/issues/17-paper-pressure.md) | 13 | Let the page breathe, press against the trim and collect wet fingerprints from an unseen source. |

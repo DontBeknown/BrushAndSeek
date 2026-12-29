@@ -44,3 +44,28 @@ it.each([30000, 60000, 90000, 120000, 150000, 180000])(
     }
   },
 );
+
+it.each([
+  ['E', 'bird', 85431, 4000],
+  ['F', 'leaf', 85430, 4000],
+  ['G', 'figure', 99429, 5000],
+] as const)(
+  'H14: %s shows only %s and holds the evidence',
+  (seed, kind, start, ms) => {
+    const frame = (elapsed: number) =>
+      marginFrame(seed, elapsed, 120000).detail;
+    for (const offset of [-1, 0, 1]) {
+      expect(frame(start + offset)).toEqual({
+        kind,
+        progress: Math.max(0, offset / ms),
+      });
+      expect(frame(start + ms + offset)?.progress).toBe(
+        Math.min(1, 1 + offset / ms),
+      );
+    }
+    expect(frame(start + ms / 2)).toEqual({ kind, progress: 0.5 });
+    expect(frame(119999)).toEqual(frame(start + ms));
+    expect(frame(0)?.progress).toBe(0);
+    expect(marginFrame(seed, 27000, 30000).detail).toBeNull();
+  },
+);
