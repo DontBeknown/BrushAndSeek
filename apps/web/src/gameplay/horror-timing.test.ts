@@ -100,12 +100,10 @@ it('H01: no effects without a playable authorized Search', () => {
   expect(horrorTiming(state, 2000)).toBeNull();
 });
 
-it('H02: only authorized catches open eyes and solo victory is reserved', () => {
+it('H12: changing catches leaves the Search clock unchanged', () => {
   const state = search();
   state.room!.hiderSlots = 4;
+  const before = horrorTiming(state, 110000);
   state.view!.caughtIds = ['p2', 'p3'];
-  expect(horrorTiming(state, 110000)?.eyes).toBe(2);
-  state.room!.hiderSlots = 1;
-  state.view!.caughtIds = ['p2'];
-  expect(horrorTiming(state, 110000)?.eyes).toBe(0);
+  expect(horrorTiming(state, 110000)).toEqual(before);
 });

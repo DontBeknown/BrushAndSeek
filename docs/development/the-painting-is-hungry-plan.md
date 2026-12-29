@@ -2,13 +2,13 @@
 
 Use the [game design and mockups](../game/the-painting-is-hungry.md) for the five Search acts, private catches and endings. Follow the [playtest boundaries](../game/the-painting-is-hungry.md#playtest-boundaries) for every ticket.
 
-[H01](../implementation/h01-awakening.md) and [H02](../implementation/h02-predator-and-prey.md) record earlier builds. Keep their timing and role work and use the revised artwork in the design for the next playtest.
+[H01](../implementation/h01-awakening.md) and [H02](../implementation/h02-predator-and-prey.md) record earlier builds. [H12](../implementation/h12-framed-pictures.md) replaces their visual effects with the framed meadow and preserves role timing and sound.
 
 ## Ticket order
 
 **First playtest** includes H01–H07 and H12–H18. Only The Fold and The Peel are eligible late catches. **Follow-ups** H08–H11 stay out of this build. Numbers identify tickets within this plan. Follow the blockers in the table.
 
-H01 and H02 are local baselines. [H03](../implementation/h03-final-breath.md) supplies the final clock. H04, H06 and H12 can start now. H13 joins the frame and the final clock before H14–H17 add individual effects. H18 joins the role and capture sounds. Reuse one set of accessibility controls and one audio context.
+H01 and H02 are local baselines. [H03](../implementation/h03-final-breath.md) supplies the final clock. With the H12 frame in place, H04, H06 and H13 can start now. H13 joins the frame and the final clock before H14–H17 add individual effects. H18 joins the role and capture sounds. Reuse one set of accessibility controls and one audio context.
 
 | # | Title | Blocked by | What it delivers and how to verify it |
 | --- | --- | --- | --- |
@@ -23,7 +23,7 @@ H01 and H02 are local baselines. [H03](../implementation/h03-final-breath.md) su
 | 09 | [Unravel the silhouette](../../.scratch/horror/issues/09-the-unravel.md) | 04 | Catch the gripping arms in IV. Allow a brief crawl in V before the thread winds tight. Check retraction and cleanup. |
 | 10 | [Erase a caught Hider](../../.scratch/horror/issues/10-the-eraser.md) | 04 | Vary the passes by act. In V include the deliberate miss and return for one mark. Verify static feedback and immediate cancellation. |
 | 11 | [Turn the paper inside out](../../.scratch/horror/issues/11-the-wrong-side.md) | 04 | V only. Let the shadow catch the cutout, release a foot and turn it through the sheet. Review intensity separately. Suppress strong effects in reduced modes. |
-| 12 | [Frame all four pictures](../../.scratch/horror/issues/12-framed-pictures.md) | 02 | Keep the searchable picture fixed inside a continuous ivory frame while the surrounding landscape moves in depth. |
+| 12 | [Frame all four pictures](../../.scratch/horror/issues/12-framed-pictures.md) | 02 | Local baseline for the fixed ivory frame and moving meadow. Verify all four edges, reduced motion and the last beat. |
 | 13 | [Let the painting look back](../../.scratch/horror/issues/13-painting-looks-back.md) | 12, 03 | Let a few details change between glances while the sun and paint runs tell the story of the five acts. |
 | 14 | [Lose sight of the bird](../../.scratch/horror/issues/14-shadows.md) | 13 | Let a bird and a leaf lose control of their shadows, then let a distant pencil figure approach unseen. |
 | 15 | [Turn the meadow toward the player](../../.scratch/horror/issues/15-meadow.md) | 13 | Turn flowers toward the viewer and leave a trail through the grass without showing a walker. |

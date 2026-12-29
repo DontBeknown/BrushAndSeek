@@ -57,7 +57,6 @@ export function horrorTiming(
     bpm: 65 + 90 * progress,
     // Integrate the linear tempo ramp so a reconnect lands on the same beat.
     beat: Math.floor((pulseMs * (65 + 45 * progress)) / 60000),
-    eyes: room.hiderSlots === 1 ? 0 : view.caughtIds.length,
   };
 }
 

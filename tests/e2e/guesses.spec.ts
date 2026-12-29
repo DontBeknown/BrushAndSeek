@@ -77,7 +77,7 @@ test('06: touch guesses use picture coordinates after a portrait resize', async 
       'feeding',
     );
     await page.touchscreen.tap(box.x + 10, box.y + 10);
-    await expect(page.locator('.tap-jaw')).toHaveCSS('pointer-events', 'none');
+    await expect(page.locator('.tap-echo')).toHaveCSS('pointer-events', 'none');
     await expect
       .poll(() => sent.filter((a) => a.type === 'seeker.guess').length)
       .toBe(1);

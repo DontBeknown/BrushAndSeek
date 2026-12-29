@@ -642,89 +642,114 @@ body.game-screen canvas[data-tool='dropper'] {
   }
 }
 
-body.game-screen [data-act='gallery'] .gameplay-canvas {
-  box-shadow:
-    0 0 0 3px #dfc896,
-    0 6px 24px #38282088;
-}
-body.game-screen [data-act='listening'] .gameplay-canvas {
-  box-shadow:
-    0 0 0 4px #849d96,
-    0 6px 24px #07172499;
+/* Search scenery stays behind the canvas, tools and HUD in the body's isolated stack. */
+.search-scenery {
+  display: none;
 }
 body.game-screen
-  :is([data-act='listening'], [data-act='hunt'], [data-act='feeding'])
-  .studio::before,
-body.game-screen
-  :is([data-act='listening'], [data-act='hunt'], [data-act='feeding'])
-  .studio::after {
-  content: '';
-  position: absolute;
+  :is([data-role='seeker'], [data-role='hider'])
+  .search-scenery {
+  display: block;
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
   pointer-events: none;
-  left: 0;
-  right: 0;
-  height: 8px;
-  z-index: 1;
-  bottom: 100%;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='285' height='8' fill='none' stroke='%23142329' stroke-width='1.4'%3E%3Cpath d='M0 6L31 5 37 7 64 4 54 8M62 4L89 6 103 1M83 6L111 7 120 4 124 6 151 5M191 8L207 4 234 6 245 3 238 7 285 6'/%3E%3C/svg%3E")
-    repeat-x;
+  z-index: -1;
+  background: #9cdaea;
+}
+.search-scenery > * {
+  position: absolute;
+  inset: -2%;
+  background-size: 100% 100%;
+  animation: meadow-drift var(--period) ease-in-out infinite alternate;
+}
+.search-scenery .distance {
+  background-image: url('/sketchbook/distance.png');
+  --period: 32s;
+  --travel: 2px;
+}
+.search-scenery .meadow-sun {
+  position: absolute;
+  width: clamp(42px, 5vw, 84px);
+  height: auto;
+  left: 7%;
+  top: max(80px, 20%);
+  transform: translate(-50%, -50%) rotate(-8deg);
+}
+.search-scenery .clouds {
+  inset: 22% -6% 37%;
+  background-image: url('/sketchbook/clouds.png');
+  --period: 26s;
+  --travel: 4%;
+}
+.search-scenery .canopy {
+  background-image: url('/sketchbook/canopy.png');
+  --period: 6s;
+  --travel: 0.45%;
+}
+.search-scenery .flowers {
+  background-image: url('/sketchbook/flowers.png');
+  filter: blur(3px);
+  --period: 4s;
+  --travel: 1%;
+}
+@keyframes meadow-drift {
+  from {
+    transform: translateX(calc(-1 * var(--travel)));
+  }
+  to {
+    transform: translateX(var(--travel));
+  }
+}
+@media (orientation: portrait) {
+  .search-scenery > * {
+    background-size: cover;
+    background-position: center;
+  }
+  .search-scenery .flowers {
+    background-position: 18% bottom;
+  }
+  .search-scenery .meadow-sun {
+    left: 22%;
+  }
+}
+.reduced-motion .search-scenery > *,
+[data-final-beat='5'] .search-scenery > * {
+  animation-play-state: paused;
 }
 body.game-screen
-  :is([data-act='listening'], [data-act='hunt'], [data-act='feeding'])
-  .studio::after {
-  /* The portrait studio also contains controls below the 16:9 picture. */
-  top: 0;
-  bottom: auto;
-  margin-top: 56.25%;
-  transform: rotate(180deg);
+  :is([data-role='seeker'], [data-role='hider'])
+  .gameplay-canvas {
+  border-radius: 0;
+  box-shadow:
+    0 0 0 3px #fff4d6,
+    0 6px 24px #142c2b88;
+}
+body.game-screen [data-role='seeker'] canvas {
+  cursor: crosshair;
+}
+body.game-screen
+  :is([data-role='seeker'], [data-role='hider'])
+  :is(.film, .rail, [data-testid='gameplay-status']) {
+  background: #153632df;
+  border-radius: 10px;
+  box-shadow: 0 0 0 6px #153632df;
+}
+body.game-screen
+  :is([data-role='seeker'], [data-role='hider'])
+  [data-testid='gameplay-status'] {
+  border-radius: 20px;
+  padding: 0 8px;
+}
+body.game-screen:has(
+    #gameplay-panel:is([data-role='seeker'], [data-role='hider'])
+  )
+  .app-header
+  .round {
+  background: #153632cc;
 }
 body.game-screen [data-act='listening'] [data-testid='gameplay-status'] time {
   color: #ffd0b2;
-  text-shadow:
-    0 2px #903934,
-    1px 5px 3px #802623;
-}
-body.game-screen [data-act='listening']:not(.reduced-motion) .studio::before,
-body.game-screen [data-act='listening']:not(.reduced-motion) .studio::after {
-  animation: paper-shift 7s ease-in-out infinite alternate;
-}
-@keyframes paper-shift {
-  to {
-    background-position: 6px 0;
-  }
-}
-
-body.game-screen :is([data-act='hunt'], [data-act='feeding']) {
-  --trim: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='218' height='9'%3E%3Cpath fill='%23651D25' d='M0 2H218V9H0z'/%3E%3Cpath fill='none' stroke='%23d67568' stroke-width='1.4' d='M0 5Q23 2 44 6T95 5L121 7Q145 2 161 6T218 5M41 6L30 2 19 1M70 6L81 1 95 0M136 5L150 1 173 0M173 7L198 2'/%3E%3C/svg%3E");
-  --edge: #651d25;
-}
-body.game-screen [data-act='feeding']:not(.reduced-gore) {
-  --trim: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='156' height='10'%3E%3Cpath fill='%23402839' d='M0 0H156V10H0z'/%3E%3Cpath fill='%23e8dcc3' d='M0 1l5 8 5-8 5 5 4-5 6 9 4-9 7 7 5-7 4 5 4-5 6 9 5-9 6 7 5-7 5 5 4-5 5 9 5-9 5 6 4-6 5 8 6-8 5 5 5-5 7 8 4-8 6 6 4-6 5 8 6-8z'/%3E%3Cg fill='%23b99483' stroke='%23651d25'%3E%3Cpath d='M30 0Q28 10 35 9Q40 9 38 0M39 0Q38 10 44 10Q50 9 48 0M49 0Q49 8 54 8Q60 6 57 0'/%3E%3C/g%3E%3Cpath stroke='%23e8dcc3' stroke-width='2' d='M32 6h4m5 1h5m5-2h4'/%3E%3C/svg%3E");
-  --edge: #402839;
-}
-body.game-screen :is([data-act='hunt'], [data-act='feeding']) .gameplay-canvas {
-  box-shadow:
-    0 0 0 5px var(--edge),
-    0 0 20px #a42d3266;
-}
-body.game-screen :is([data-act='hunt'], [data-act='feeding']) .studio::before,
-body.game-screen :is([data-act='hunt'], [data-act='feeding']) .studio::after {
-  background-image: var(--trim);
-  height: 10px;
-}
-body.game-screen
-  :is([data-act='hunt'], [data-act='feeding']):not(.reduced-motion)
-  .studio::before,
-body.game-screen
-  :is([data-act='hunt'], [data-act='feeding']):not(.reduced-motion)
-  .studio::after {
-  animation: frame-breath 2s ease-in-out infinite alternate;
-}
-@keyframes frame-breath {
-  to {
-    background-position: 4px 2px;
-    filter: brightness(1.18);
-  }
 }
 body.game-screen
   :is([data-act='hunt'], [data-act='feeding'])
@@ -771,62 +796,21 @@ body.game-screen
     0 0 0 5px #e8dcc3aa,
     0 3px 12px #40283966;
 }
-.meal-eyes {
-  position: absolute;
-  bottom: 100%;
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  gap: 10px;
-  z-index: 2;
-  pointer-events: none;
-}
-.meal-eyes i {
-  width: 18px;
-  height: 10px;
-  border-radius: 60% 10%;
-  background: radial-gradient(
-    circle,
-    #160f15 27%,
-    #b99483 28% 43%,
-    #e8dcc3 44%
-  );
-  box-shadow:
-    0 -3px #a42d32,
-    5px -2px #651d25,
-    -5px -2px #651d25;
-}
-body.game-screen [data-role='seeker'][data-act='hunt'] canvas {
-  cursor:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cpath fill='%23651d25' stroke='%23e8dcc3' stroke-width='1.5' d='M1 1Q24 4 26 24L17 18 14 29Q14 14 1 1Z'/%3E%3C/svg%3E")
-      0 0,
-    crosshair;
-}
-body.game-screen [data-role='seeker'][data-act='feeding'] canvas {
-  cursor:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cpath fill='%23651d25' stroke='%23e8dcc3' stroke-width='1.5' d='M1 1Q24 4 26 24L17 18 14 29Q14 14 1 1Z'/%3E%3Ccircle cx='17' cy='12' r='5' fill='%23e8dcc3'/%3E%3Cellipse cx='17' cy='12' rx='2' ry='4' fill='%23160f15'/%3E%3C/svg%3E")
-      0 0,
-    crosshair;
-}
-.tap-jaw {
+.tap-echo {
   position: absolute;
   pointer-events: none;
-  z-index: 2;
-  width: 42px;
-  height: 44px;
+  width: 36px;
+  height: 36px;
   translate: -50% -50%;
-  border: 2px solid #e8dcc3;
+  border: 2px solid #fff4d6;
   border-radius: 50%;
-  box-shadow: 0 0 0 1px #402839;
+  box-shadow: 0 0 0 1px #153632;
 }
-:not(.reduced-gore):not(.reduced-motion)#gameplay-panel .tap-jaw {
-  border-width: 5px 0;
-  border-style: dashed;
-  animation: jaw-close 0.28s ease-in forwards;
+#gameplay-panel:not(.reduced-motion) .tap-echo {
+  animation: echo-fade 220ms ease-out forwards;
 }
-@keyframes jaw-close {
+@keyframes echo-fade {
   to {
-    scale: 1 0.15;
     opacity: 0;
   }
 }

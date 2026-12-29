@@ -19,7 +19,6 @@ export class GameplayPanel {
     slot: number | null;
     miss: string | null;
   } | null = null;
-  private readonly eyes = document.createElement('div');
   private readonly volume =
     document.querySelector<HTMLInputElement>('#horror-volume')!;
   private state: ClientState | null = null;
@@ -49,24 +48,35 @@ export class GameplayPanel {
     const studio = document.createElement('div');
     studio.className = 'studio';
     content.insertBefore(studio, canvas);
-    this.eyes.className = 'meal-eyes';
-    this.eyes.setAttribute('aria-hidden', 'true');
-    studio.append(canvas, this.eyes);
+    root.insertAdjacentHTML(
+      'afterbegin',
+      `
+      <div class="search-scenery" aria-hidden="true">
+        <div class="distance">
+          <svg class="meadow-sun" viewBox="0 0 80 80" fill="none" stroke-linecap="round">
+            <circle cx="40" cy="40" r="36" stroke="#dfac45" stroke-width="7" stroke-dasharray="1 18" stroke-linecap="butt"/>
+            <circle cx="40" cy="40" r="28" fill="#ffda69"/>
+            <path stroke="#98682f" stroke-width="2.6" d="M22 39q5-9 10 0m16 0q5-9 10 0M34 47q6 9 12 0"/>
+            <path stroke="#f69e57" stroke-width="7" d="M22 46h3m30 0h3"/>
+          </svg>
+        </div>
+        <div class="clouds"></div>
+        <div class="canopy"></div>
+        <div class="flowers"></div>
+      </div>`,
+    );
+    studio.append(canvas);
     canvas.addEventListener('pointerdown', (event) => {
-      if (
-        event.pointerType !== 'touch' ||
-        root.dataset.role !== 'seeker' ||
-        !['hunt', 'feeding'].includes(root.dataset.act ?? '')
-      )
+      if (event.pointerType !== 'touch' || root.dataset.role !== 'seeker')
         return;
       const bounds = canvas.getBoundingClientRect(),
-        jaw = document.createElement('span');
-      jaw.className = 'tap-jaw';
-      jaw.setAttribute('aria-hidden', 'true');
-      jaw.style.left = event.clientX - bounds.left + 'px';
-      jaw.style.top = event.clientY - bounds.top + 'px';
-      canvas.append(jaw);
-      window.setTimeout(() => jaw.remove(), 300);
+        echo = document.createElement('span');
+      echo.className = 'tap-echo';
+      echo.setAttribute('aria-hidden', 'true');
+      echo.style.left = event.clientX - bounds.left + 'px';
+      echo.style.top = event.clientY - bounds.top + 'px';
+      canvas.append(echo);
+      window.setTimeout(() => echo.remove(), 220);
     });
     const tools = root.querySelector<HTMLElement>('[data-paint-tools]')!;
     studio.prepend(tools);
@@ -430,11 +440,6 @@ export class GameplayPanel {
     this.cueAudio.updateHorror(clock, Number(this.volume.value) / 100);
     const role = clock?.role ?? '';
     if (this.root.dataset.role !== role) this.root.dataset.role = role;
-    const eyes = clock?.finalBeat ? 0 : (clock?.eyes ?? 0);
-    if (this.eyes.childElementCount !== eyes)
-      this.eyes.replaceChildren(
-        ...Array.from({ length: eyes }, () => document.createElement('i')),
-      );
     if (clock?.role === 'hider') {
       const pulse = Math.round(60000 / clock.bpm) + 'ms';
       if (this.root.style.getPropertyValue('--pulse') !== pulse)

@@ -15,6 +15,7 @@ for (const count of [2, 6] as const)
           'data-act',
           'inactive',
         );
+        await expect(page.locator('.search-scenery')).toBeHidden();
 
         const panel = page.locator('#gameplay-panel');
         await expect(panel).toHaveAttribute('data-act', 'gallery', {
@@ -65,18 +66,11 @@ for (const count of [2, 6] as const)
             'listening',
           );
           await expect(studio).toHaveCSS('position', 'relative');
-          const offset = await studio.evaluate(
-            (el) =>
-              parseFloat(getComputedStyle(el, '::after').marginTop) -
-              el.querySelector('.gameplay-canvas')!.getBoundingClientRect()
-                .height,
+          await expect(player.locator('.search-scenery')).toBeVisible();
+          await expect(player.locator('.search-scenery .canopy')).toHaveCSS(
+            'animation-name',
+            player === page ? 'none' : 'meadow-drift',
           );
-          expect(Math.abs(offset)).toBeLessThan(1);
-          expect(
-            await studio.evaluate(
-              (el) => getComputedStyle(el, '::before').backgroundImage,
-            ),
-          ).toContain('svg');
           await player.screenshot({
             path:
               'test-results/h01/' +
@@ -143,6 +137,7 @@ for (const count of [2, 6] as const)
           'data-act',
           'inactive',
         );
+        await expect(page.locator('.search-scenery')).toBeHidden();
         if (count === 6) {
           await page.locator('[data-menu]').click();
           await expect(page.getByLabel('Horror volume')).toHaveValue('0');
@@ -198,6 +193,10 @@ test('H03: 250 ms beats preserve aim until the deadline and wait for settlement'
   await expect(trim).not.toHaveCSS('box-shadow', initial);
   await expect(trim).toHaveCSS('transition-duration', '0s');
   await page.screenshot({ path: 'test-results/h03/held-breath.png' });
+  await expect(panel.locator('.flowers')).toHaveCSS(
+    'animation-play-state',
+    'paused',
+  );
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(trim).toHaveCSS('box-shadow', initial);
   await canvas.click();
@@ -311,9 +310,9 @@ test('H02: only confirmed picture changes and misses sound once', async ({
   await page.goto('/?room=TESTROOM');
   await page.getByRole('button', { name: 'Enable sound' }).click();
   await expect(page.getByRole('button', { name: 'Mute sound' })).toBeVisible();
-  await expect(page.locator('.meal-eyes i')).toHaveCount(1);
+  await expect(page.locator('.search-scenery')).toBeVisible();
   const canvas = page.getByTestId('gameplay-canvas').locator('canvas');
-  await expect(canvas).toHaveCSS('cursor', /0 0, crosshair/);
+  await expect(canvas).toHaveCSS('cursor', 'crosshair');
   await page.locator('[data-slot="2"]').click();
   await expect(page.locator('[data-slot="1"]')).toHaveAttribute(
     'aria-pressed',

@@ -86,7 +86,6 @@ const clock = {
   role: 'seeker' as const,
   beat: 90,
   bpm: 110,
-  eyes: 0,
   finalBeat: 0,
   nextBeatMs: 50251,
 };
@@ -187,7 +186,6 @@ it('H02: beats are centered and depend only on role and time', async () => {
       const state = {
         ...beat,
         role,
-        eyes: occupied ? 2 : 0,
         pointerX: occupied ? 3 : 900,
         occupied,
       };

@@ -54,7 +54,7 @@ export async function playtest(
       bounds = (await surface.boundingBox())!;
     await page.mouse.move(
       bounds.x + initial.x * bounds.width,
-      bounds.y + initial.y * bounds.height - 3,
+      bounds.y + initial.y * bounds.height,
     );
     await page.mouse.down();
     try {
@@ -74,7 +74,7 @@ export async function playtest(
         const box = (await surface.boundingBox())!;
         await page.mouse.move(
           box.x + body.x * box.width,
-          box.y + body.y * box.height - 3,
+          box.y + body.y * box.height,
           { steps: 3 },
         );
         await page.waitForTimeout(50);
@@ -240,23 +240,22 @@ export async function playtest(
       const surface = canvas(hider);
       await expect(surface).toBeVisible();
       await surface.scrollIntoViewIfNeeded();
-      await expect
-        .poll(async () => {
-          const bounds = (await surface.boundingBox())!;
-          await surface.click({
-            position: {
-              x: body.x * bounds.width,
-              y: body.y * bounds.height - 3,
-            },
-          });
-          return (own(hider)?.strokes.length ?? 0) > 0;
-        })
-        .toBe(true);
+      await surface.hover();
+      await expect(hider.locator('.paint-cursor')).toBeVisible({
+        timeout: 15000,
+      });
+      // A fixed offset from the Hip Anchor can miss the lying Pose on narrow screens.
       const bounds = (await surface.boundingBox())!;
+      await surface.click({
+        position: { x: body.x * bounds.width, y: body.y * bounds.height },
+      });
+      await expect
+        .poll(() => own(hider)?.strokes.length ?? 0, { timeout: 15000 })
+        .toBeGreaterThan(0);
       const key = body.x < 0.5 ? 'ArrowRight' : 'ArrowLeft';
       await hider.mouse.move(
         bounds.x + body.x * bounds.width,
-        bounds.y + body.y * bounds.height - 3,
+        bounds.y + body.y * bounds.height,
       );
       await hider.mouse.down();
       await hider.keyboard.down(key);

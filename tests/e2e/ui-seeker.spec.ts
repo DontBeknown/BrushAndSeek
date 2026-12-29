@@ -61,16 +61,53 @@ for (const count of [2, 6] as const)
       );
       const canvas = page.getByTestId('gameplay-canvas').locator('canvas');
       await expect(canvas).toBeVisible();
+      const frame = page.getByTestId('gameplay-canvas');
+      const landscape = page.locator('.search-scenery');
+      await expect(landscape).toBeVisible();
+      await expect(landscape).toHaveCSS('pointer-events', 'none');
+      const bounds = await canvas.boundingBox();
+      await expect(landscape.locator('.clouds')).toHaveCSS(
+        'animation-name',
+        'none',
+      );
+      if (count === 2)
+        await page.screenshot({
+          path: 'test-results/h12/still-' + width + '.png',
+        });
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      await expect(landscape.locator('.clouds')).toHaveCSS(
+        'animation-name',
+        'meadow-drift',
+      );
+      for (const slot of [1, 3, 4, 2]) {
+        const picture = page.locator(`[data-slot="${slot}"]`);
+        await picture.click();
+        await expect(picture).toHaveAttribute('aria-pressed', 'true');
+        await expect(frame).toHaveCSS('box-shadow', /rgb\(255, 244, 214\)/);
+        expect(await canvas.boundingBox()).toEqual(bounds);
+      }
+      expect(
+        await canvas.evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          return [r.left + 1, r.right - 1].every((x) =>
+            [r.top + 1, r.bottom - 1].every(
+              (y) => document.elementFromPoint(x, y) === el,
+            ),
+          );
+        }),
+      ).toBe(true);
       await expect(
         page.getByRole('group', { name: 'Hider tools' }),
       ).toBeHidden();
-      await page
-        .getByRole('button', { name: 'Picture 2', exact: true })
-        .click();
       await expect(
         page.getByRole('button', { name: 'Picture 2', exact: true }),
       ).toHaveAttribute('aria-pressed', 'true');
-      await canvas.click({ position: { x: 10, y: 10 } });
+      await canvas.click({
+        position: {
+          x: count === 2 ? 2 : Math.floor(bounds!.width) - 2,
+          y: width! > height! ? 2 : Math.floor(bounds!.height) - 2,
+        },
+      });
       await expect
         .poll(() => sent.filter((a) => a.type === 'seeker.guess').length)
         .toBe(1);
