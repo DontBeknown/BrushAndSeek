@@ -22,6 +22,7 @@
 
 ## Test and accept
 
+- [ ] On a single-Hider win, keep the generic find doodle on the result sheet only. Test early wins and a last find during settlement. Keep the original catch act and elapsed time, discard private pixels and let the Host use controls immediately.
 - [ ] `tests/e2e/ui-results.spec.ts` — compare both winners at existing widths with mouse, touch, reduced modes and missing art. Only the Seeker win gets the creature.
 - [ ] `tests/e2e/guesses.spec.ts` — verify last find during Search and eligible settlement, immediate complete without Reveal, one ending despite duplicate feedback, reconnect without replay, instant rematch and return to Lobby.
 - [ ] `apps/web/src/gameplay/capture.test.ts` — interrupt the handoff and verify no late audio, stale picture or delayed action.

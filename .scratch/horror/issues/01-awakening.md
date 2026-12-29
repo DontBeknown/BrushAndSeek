@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately).
 
-**Status:** Implemented locally. See the [H01 run record](../../../docs/implementation/h01-awakening.md) for device checks still pending.
+**Status:** Earlier build implemented locally. See the [H01 run record](../../../docs/implementation/h01-awakening.md) for device checks still pending. The original crack treatment is historical. H12 replaces it with the framed landscape. H13 owns the embedded sun and dried wash, including the first change across a glance. H18 verifies the final mix.
 
 **Scope:** First playtest · Browser presentation only. Paths start at the repository root.
 
@@ -15,7 +15,7 @@
 - `apps/web/src/client/game-client.ts` for serverNow(), searchStartedAt, room.timers.searchMs, deadlineAt and onSoundCue().
 - `apps/web/src/ui/gameplay-panel.ts` for the client subscription, 250 ms render interval and CueAudio ownership. Check `apps/web/src/gameplay/gameplay-scene.ts` for existing panning and cancellation.
 
-## Edit
+## Earlier build scope
 
 1. `apps/web/src/gameplay/horror-timing.ts` (new) — derive the current act from the authorized Search clock in milliseconds. Use remaining time ≤ duration / 2 for the first transition. Return inactive outside a connected playable Search, for unready Seekers and caught Hiders. Never count down locally.
 2. `apps/web/src/ui/entry-view.ts` and `apps/web/src/ui/gameplay-panel.ts` — add labeled horror volume, reduced motion and reduced gore controls beside the existing sound control. Wire keyboard and touch, respect system motion preference and keep settings through rematches. Render a decorative frame from the current act. Treat a first snapshot as current state, never a backlog of effects.
@@ -23,8 +23,6 @@
 4. `apps/web/src/gameplay/sound-cues.ts` — reuse the button-unlocked context. Give original ambience, wood creak and breaths a separate gain and stop path. Duck at both scheduled cue windows even if no cue arrives. Leave cuePan, eligibility and the bundled cue untouched. Cancel on mute, loss of connection or Match exit. Optional recordings belong in `apps/web/public/audio/`.
 
 ## Test and accept
-
-- [ ] Revised [Sketchbook direction](../../../docs/game/the-painting-is-hungry.md#between-glances) — blend the sun into the clouds and a dried brush stroke into the margin. Avoid separate cards. Test one unannounced sideways glance in the margin, independent of Hider activity. Omit it when space is tight or motion is reduced.
 
 - [x] `apps/web/src/gameplay/horror-timing.test.ts` (new) — drive 30, 120 and 180 s clocks across halfway ±1 ms, including exact equality, missing clock and late join.
 - [x] `apps/web/src/gameplay/sound-cues.test.ts` — verify disabled audio, unlock failure, independent zero horror gain, unchanged cue pan and no duplicate inhale on repeated renders.

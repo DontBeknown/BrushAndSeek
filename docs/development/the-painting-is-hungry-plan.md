@@ -6,13 +6,15 @@ Use the [game design and mockups](../game/the-painting-is-hungry.md) for the fiv
 
 ## Ticket order
 
-Horror ticket numbers are local to this plan. The first playtest includes 01–07, with both The Fold and The Peel. Tickets 08–11 are approved follow-ups. Revisit the H01–H02 artwork when applying this direction. H04 and H06 can start independently. When independent changes meet, reuse one set of accessibility controls and one audio context.
+**First playtest** includes H01–H07 and H12–H18. Only The Fold and The Peel are eligible late catches. **Follow-ups** H08–H11 stay out of this build. Numbers identify tickets within this plan. Follow the blockers in the table.
+
+H01 and H02 are local baselines. H03, H04, H06 and H12 can start now. H13 joins the frame and the final clock before H14–H17 add individual effects. H18 joins the role and capture sounds. Reuse one set of accessibility controls and one audio context.
 
 | # | Title | Blocked by | What it delivers and how to verify it |
 | --- | --- | --- | --- |
-| 01 | [Hear the painting wake](../../.scratch/horror/issues/01-awakening.md) | None | Keep the Gallery warm. Test the creak, paper edge, embedded sun and dried wash, cue clarity, mute and reconnect. |
-| 02 | [Hunt as predator or prey](../../.scratch/horror/issues/02-predator-and-prey.md) | 01 | Retain role-specific breath and pulse. Vary a few [margin details](../game/the-painting-is-hungry.md#ten-changes-in-the-margins) across rounds. Test a quiet interval, a change across a glance and a gradual change. Preserve aim and cooldown. |
-| 03 | [Hold the final breath](../../.scratch/horror/issues/03-final-breath.md) | 02 | Retract the drips, play five beats, stop decorative motion and hold silence through settlement. Check 30, 120 and 180 seconds. |
+| 01 | [Hear the painting wake](../../.scratch/horror/issues/01-awakening.md) | None | Local baseline for the Gallery, creak, cue clarity, mute and reconnect. H12 and H13 own the revised visuals. |
+| 02 | [Hunt as predator or prey](../../.scratch/horror/issues/02-predator-and-prey.md) | 01 | Local baseline for role-specific breath, pulse, misses and switches. Preserve aim and cooldown. H12–H17 own the revised visuals. |
+| 03 | [Hold the final breath](../../.scratch/horror/issues/03-final-breath.md) | 02 | Play five beats, freeze decoration and hold silence through settlement. Check all six Search durations. |
 | 04 | [Catch a Hider with The Fold](../../.scratch/horror/issues/04-the-fold.md) | None | Lock the act on confirmation. Wrap the intact figure in I–III. In IV counter the bracing arm. In V let it reopen the flap before the crosswise fold. Check privacy, overlap, last find and accessibility. |
 | 05 | [Reveal the creature on Seeker victory](../../.scratch/horror/issues/05-the-masterpiece.md) | 04 | Close a pencil eye on the result sheet. Check early and late wins, immediate victory, no Reveal and usable rematch controls. |
 | 06 | [Become the picture on Hider victory](../../.scratch/horror/issues/06-perfect-camouflage.md) | None | Keep survivor shapes and markers readable throughout the ten-second Reveal. Cover early grace expiry and a settlement reversal. |
@@ -21,6 +23,35 @@ Horror ticket numbers are local to this plan. The first playtest includes 01–0
 | 09 | [Unravel the silhouette](../../.scratch/horror/issues/09-the-unravel.md) | 04 | Catch the gripping arms in IV. Allow a brief crawl in V before the thread winds tight. Check retraction and cleanup. |
 | 10 | [Erase a caught Hider](../../.scratch/horror/issues/10-the-eraser.md) | 04 | Vary the passes by act. In V include the deliberate miss and return for one mark. Verify static feedback and immediate cancellation. |
 | 11 | [Turn the paper inside out](../../.scratch/horror/issues/11-the-wrong-side.md) | 04 | V only. Let the shadow catch the cutout, release a foot and turn it through the sheet. Review intensity separately. Suppress strong effects in reduced modes. |
+| 12 | [Frame all four pictures](../../.scratch/horror/issues/12-framed-pictures.md) | 02 | Keep the searchable picture fixed inside a continuous ivory frame while the surrounding landscape moves in depth. |
+| 13 | [Let the painting look back](../../.scratch/horror/issues/13-painting-looks-back.md) | 12, 03 | Let a few details change between glances while the sun and paint runs tell the story of the five acts. |
+| 14 | [Lose sight of the bird](../../.scratch/horror/issues/14-shadows.md) | 13 | Let a bird and a leaf lose control of their shadows, then let a distant pencil figure approach unseen. |
+| 15 | [Turn the meadow toward the player](../../.scratch/horror/issues/15-meadow.md) | 13 | Turn flowers toward the viewer and leave a trail through the grass without showing a walker. |
+| 16 | [Find the missing drawing](../../.scratch/horror/issues/16-missing-drawing.md) | 13 | Let a familiar pencil figure disappear and later turn up under a loose corner of the same sheet. |
+| 17 | [Feel pressure beneath the page](../../.scratch/horror/issues/17-paper-pressure.md) | 13 | Let the page breathe, press against the trim and collect wet fingerprints from an unseen source. |
+| 18 | [Mix the six sound layers](../../.scratch/horror/issues/18-sound-layers.md) | 02, 04 | Let players hear the hunt and a confirmed catch clearly while both directional Sound Cues remain distinct. |
+
+## Margin animation rules
+
+H12–H17 must pass these checks against the [ten full gameplay views and close-ups](../game/the-painting-is-hungry.md#ten-changes-in-the-margins). The stills show placement. Verify motion with a controlled clock and a recording of each effect.
+
+- **H12 owns the frame.** Clip all scenery, shadows and paint outside the playable picture. Keep the HUD, hit areas and picture pixels fixed. Give nearer layers more movement. In reduced motion, immediately hold a static composition without parallax or swaps.
+- **H13 owns timing.** Establish ordinary details in I. The listed act is the earliest change, never a guarantee. Choose a few events, vary their timing and allow long quiet gaps. Neither picture identity, occupancy, aim nor private actions may select an effect. Keep both Sound Cue windows clear.
+- **H14–H17 own the individual effects.** For a hidden change, swap in one cut during cover or a glance without a tween, flash, sound or reward. For physical motion, show the initial force, ease into movement and let loose material settle. Never move an object just to announce a hidden cut.
+- **All ten effects** must work independently except the linked drawing and corner. Force each in tests, check the ordinary state before its first eligible act, then verify the motion and end state below. Interrupt each with reduced motion and with a rematch. In V retain evidence and freeze every decorative layer on the last beat, including unfinished movement. Keep live input and the clock running until expiry.
+
+| Owner | Detail | Earliest act | Motion and end state |
+| --- | --- | --- | --- |
+| H14 | Bird and shadow | II | Track the bird with its shadow. Hide the bird behind a branch. Only the shadow glides beyond it, slows and stops. |
+| H14 | Independent shadows | II | Let a leaf settle. Hold the leaf still while its shadow moves once against the breeze and comes to rest. |
+| H16 | Child’s pencil drawing | II | Cut out one figure between glances. The reaching arms stay fixed across the empty gap. |
+| H16 | Peeling corner | III | After the disappearance, gradually lift the corner. Move its shadow with the curl until the missing figure shows beneath. |
+| H15 | Turning flowers | II | Ease one bloom away from the sun, then stagger the others toward the viewer. Let stems sway independently. |
+| H15 | Footsteps in grass | III | Compress alternating patches, pause, then let blades spring back in sequence. Leave the last patch down. |
+| H17 | Breathing paper | II | Raise and lower the paper grain gently with a faint inhale and release. Keep the inner edge straight. |
+| H17 | Pressure beneath the page | IV | Narrow a broad swell into a moving ridge. Compress it against the outside of the trim until it flattens. |
+| H14 | Distant figure | III | Move the pencil mark closer only under cloud cover. Remove it behind a passing branch. Show no walking frames. |
+| H17 | Paint fingerprints | IV | Place wet prints one by one. Let pigment spread a little and lose its sheen. The first dries as the last arrives. |
 
 ## Shared verification
 

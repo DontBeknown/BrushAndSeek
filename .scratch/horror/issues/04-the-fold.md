@@ -24,6 +24,8 @@
 
 ## Test and accept
 
+- [ ] Verify the intact packet pops away in I, slips beneath the page in II and crumples only after closing in III. Lock the act at confirmation using the configured Search duration. Eligible settlement finds use V. Never ask for escape input or infer a catch from expiry.
+- [ ] Check one brief Seeker pinch and satisfied breath per live find. Use a generic margin reaction if the find is disclosed without a position. Other Hiders get at most a centered rustle and flinch on an authorized disclosure. A doodle carries no identity, location or paint. Reserve the solo mark for results.
 - [ ] `apps/web/src/client/game-client.test.ts` — test live event then removal, duplicate reply, rejected guess, wrong Match, reconnect with caughtIds, and direct transition to complete.
 - [ ] `apps/web/src/gameplay/capture.test.ts` (new) — test exact act boundaries ±1 ms, late delivery across an act change, settlement, early last finds, the early packet and both acts’ distinct Fold sequences and durations, material follow-through, camera isolation, unpainted and missing textures, reduced modes, disposal and interrupted playback.
 - [ ] `tests/e2e/guesses.spec.ts` — exercise both layouts, overlapping targets, two quick finds and last-find controls. Inspect recipient frames with `apps/worker/test/guesses.test.ts`. No added fields on the wire or coordinates for unauthorized viewers.

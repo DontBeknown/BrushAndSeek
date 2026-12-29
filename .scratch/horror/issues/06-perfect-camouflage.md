@@ -22,6 +22,7 @@
 
 ## Test and accept
 
+- [ ] Include a familiar generic doodle on the warm page. Compare timeout and early Seeker grace expiry. Preserve survivor markers throughout Reveal and skip this ending if settlement awards Seekers the win.
 - [ ] `tests/e2e/timed-finish.spec.ts` — cover one, two and four occupied pictures, touch orientation, marker visibility, reconnect midway and the unchanged 10 s transition. Verify only survivors appear.
 - [ ] `tests/e2e/ui-results.spec.ts` — review reduced motion, sound off, result copy, Lobby return and rematch. No Hider ending on a last-moment Seeker win.
 - [ ] `apps/worker/test/timed-finish.test.ts` — run existing settlement checks. Verify early Seeker grace expiry with `packages/match/src/disconnects.test.ts` and inspect survivor-only Reveal frames.

@@ -6,7 +6,7 @@
 
 **A cheerful painting game where something gradually feels wrong.** Players should spend Search studying their friends’ brushwork. The best scare is a player interrupting the conversation to ask, “Was that sun looking at me?”
 
-The [implementation plan](../development/the-painting-is-hungry-plan.md) covers all 11 tickets and their shared checks. The [rules](game-design.md), [glossary](context.md) and [phase permissions](state-machine.md) still apply.
+The [implementation plan](../development/the-painting-is-hungry-plan.md) covers all 18 tickets and their shared checks. The [rules](game-design.md), [glossary](context.md) and [phase permissions](state-machine.md) still apply.
 
 ## The secret behind the canvas
 

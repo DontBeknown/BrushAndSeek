@@ -22,6 +22,7 @@
 
 ## Test and accept
 
+- [ ] Compare The Fold and The Peel with the same painted Hider, first muted and then audio alone. In IV verify the sideways separation at 2.35–3.10 s and settling by 3.80 s. In V let the repair hold, then take the supporting hand during 3.55–4.80 s. Verify no sticky threads, pigment or private pixels persist on loss of permission.
 - [ ] `apps/web/src/gameplay/capture.test.ts` — force this choice deterministically. Check both Peel timelines at each transition ±1 ms, the repair and attempted recovery in V, flipped and rotated painted silhouettes, blank paper, absent cutout and unchanged source pixels.
 - [ ] `apps/web/src/gameplay/sound-cues.test.ts` — verify silence for this variation in I–III, synchronization, mute, reduced settings, early cancellation and no playback on duplicate feedback.
 - [ ] `tests/e2e/guesses.spec.ts` — Stage both first-playtest deaths with controlled variation selection. Verify a recognizable stroke before separation, no leaked overlay after a switch, and no second pull on the final find. Use separate contexts and a controlled fixture. Verify no new data reaches other players.
