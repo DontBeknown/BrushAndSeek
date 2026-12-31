@@ -716,7 +716,8 @@ body.game-screen
   }
 }
 .reduced-motion .search-scenery > *,
-[data-final-beat='5'] .search-scenery > * {
+[data-final-beat='5'] .search-scenery > *,
+[data-scenery-held] .search-scenery > * {
   animation-play-state: paused;
 }
 body.game-screen
@@ -764,6 +765,7 @@ body.game-screen
   [data-role='hider']:not(
     [data-act='gallery'],
     [data-act='final'],
+    [data-act='inactive'],
     .reduced-motion
   )
   [data-testid='gameplay-status'] {
@@ -886,6 +888,12 @@ body.game-screen [data-role='seeker'] .margin-detail[data-detail='figure'] {
   height: auto;
   overflow: hidden;
 }
+body.game-screen
+  :is([data-role='hider'], [data-role='seeker'])
+  .studio
+  .margin-detail:is([data-detail='flowers'], [data-detail='grass']) {
+  top: 72%;
+}
 @container (width < 76px) {
   .margin-detail svg {
     display: none;
@@ -903,5 +911,12 @@ body.game-screen [data-role='seeker'] .margin-detail[data-detail='figure'] {
     bottom: 4svh;
     translate: none;
     width: min(34vw, 15svh);
+  }
+  body.game-screen
+    :is([data-role='hider'], [data-role='seeker'])
+    .studio
+    .margin-detail[data-detail='grass'] {
+    left: 16%;
+    bottom: 12svh;
   }
 }

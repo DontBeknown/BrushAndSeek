@@ -1,5 +1,11 @@
 import { drawShadow, type ShadowFrame } from './shadows';
 import { cueLeadMs, cueTailMs, type HorrorTiming } from './horror-timing';
+import {
+  drawMeadow,
+  flowerTurnMs,
+  grassTrailMs,
+  type MeadowFrame,
+} from './meadow';
 
 // Sample absolute Search time so reconnects never replay missed movements.
 export function marginFrame(
@@ -13,6 +19,8 @@ export function marginFrame(
     ['full', 'quiet', 'single', 'bead', 'restore'][seed % 8] ?? 'full';
   const full = variant === 'full';
   const delay = (seed % 1000) / 1000;
+  const freezeAt = (duration * 119) / 120;
+  elapsed = Math.min(elapsed, freezeAt);
   const finalAt = (duration * 23) / 24;
   const hunt = duration * 0.75;
   const feeding = duration * 0.875;
@@ -66,7 +74,24 @@ export function marginFrame(
         progress: Math.min(1, Math.max(0, (elapsed - start) / ms)),
       };
   }
-  return { face, cloud, length, bead, grip, retreat, detail };
+  const meadowKind = (['flowers', 'grass'] as const)[(seed % 16) - 8];
+  let meadow: MeadowFrame | null = null;
+  if (meadowKind) {
+    const flowers = meadowKind === 'flowers';
+    const ms = flowers ? flowerTurnMs : grassTrailMs;
+    const late = seed % 32 >= 16;
+    const end = flowers ? hunt - cueLeadMs : feeding;
+    const start = late
+      ? freezeAt - (flowers ? 2400 : 4550) - delay * 500
+      : end - ms - delay * 1000;
+    const ready = late ? clear : flowers ? lengthAt + 1800 : clear;
+    meadow = {
+      kind: meadowKind,
+      elapsedMs: start < ready ? 0 : Math.min(ms, Math.max(0, elapsed - start)),
+      windMs: flowers ? elapsed : 0,
+    };
+  }
+  return { face, cloud, length, bead, grip, retreat, detail, meadow };
 }
 
 export const sun = `<svg class="meadow-sun" viewBox="0 0 80 80" fill="none" stroke-linecap="round">
@@ -102,6 +127,7 @@ export const runs = `<svg class="paint-runs" aria-hidden="true" viewBox="0 0 112
 
 const ordinary = {
   detail: null,
+  meadow: null,
   face: 0,
   cloud: null,
   grip: 0,
@@ -123,14 +149,19 @@ export function createMargins(root: HTMLElement) {
   const bead = paint.querySelector('.bead')!;
   let previous: ReturnType<typeof marginFrame> | undefined;
   return (clock: HorrorTiming) => {
+    const reduced = root.classList.contains('reduced-motion');
     const f = clock
-      ? marginFrame(
-          clock.matchId,
-          root.classList.contains('reduced-motion') ? 0 : clock.elapsed,
-          clock.duration,
-        )
+      ? marginFrame(clock.matchId, reduced ? 0 : clock.elapsed, clock.duration)
       : ordinary;
-    if (
+    if (f.meadow) {
+      if (
+        f.meadow.kind !== previous?.meadow?.kind ||
+        f.meadow.elapsedMs !== previous?.meadow?.elapsedMs ||
+        f.meadow.windMs !== previous?.meadow?.windMs
+      )
+        drawMeadow(host, f.meadow);
+    } else if (
+      previous?.meadow ||
       f.detail?.kind !== previous?.detail?.kind ||
       f.detail?.progress !== previous?.detail?.progress
     )
@@ -169,6 +200,12 @@ export function createMargins(root: HTMLElement) {
     }
     previous = f;
     return (
+      (clock !== null &&
+        !reduced &&
+        clock.finalBeat < 5 &&
+        f.meadow !== null &&
+        (f.meadow.kind === 'flowers' ||
+          (f.meadow.elapsedMs > 0 && f.meadow.elapsedMs < grassTrailMs))) ||
       (f.detail !== null && f.detail.progress > 0 && f.detail.progress < 1) ||
       f.cloud !== null ||
       (f.face === 4 && f.retreat < 1) ||

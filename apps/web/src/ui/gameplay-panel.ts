@@ -65,7 +65,11 @@ export class GameplayPanel {
     studio.insertAdjacentHTML('beforeend', runs);
     this.drawMargins = createMargins(root);
     canvas.addEventListener('pointerdown', (event) => {
-      if (event.pointerType !== 'touch' || root.dataset.role !== 'seeker')
+      if (
+        event.pointerType !== 'touch' ||
+        root.dataset.role !== 'seeker' ||
+        root.dataset.act === 'inactive'
+      )
         return;
       const bounds = canvas.getBoundingClientRect(),
         echo = document.createElement('span');
@@ -423,16 +427,17 @@ export class GameplayPanel {
   private marginAnimation = 0;
   private readonly renderMargins = () => {
     const clock = this.state
-      ? horrorTiming(this.state, this.client.serverNow())
+      ? horrorTiming(this.state, this.client.serverNow(), 'scenery')
       : null;
     if (this.drawMargins(clock))
       this.marginAnimation = requestAnimationFrame(this.renderMargins);
   };
   private beatTimer?: number;
   private renderHorror(): void {
-    const clock = this.state
-      ? horrorTiming(this.state, this.client.serverNow())
-      : null;
+    const now = this.client.serverNow();
+    const clock = this.state ? horrorTiming(this.state, now) : null;
+    const scenery =
+      clock ?? (this.state && horrorTiming(this.state, now, 'scenery'));
     const act = clock?.act ?? 'inactive';
     if (this.root.dataset.act !== act) this.root.dataset.act = act;
     const beat = String(clock?.finalBeat ?? 0);
@@ -445,10 +450,11 @@ export class GameplayPanel {
         Math.ceil(clock.nextBeatMs),
       );
     cancelAnimationFrame(this.marginAnimation);
-    if (this.drawMargins(clock))
+    if (this.drawMargins(scenery ?? null))
       this.marginAnimation = requestAnimationFrame(this.renderMargins);
     this.cueAudio.updateHorror(clock, Number(this.volume.value) / 100);
-    const role = clock?.role ?? '';
+    this.root.toggleAttribute('data-scenery-held', !clock && !!scenery);
+    const role = scenery?.role ?? '';
     if (this.root.dataset.role !== role) this.root.dataset.role = role;
     if (clock?.role === 'hider') {
       const pulse = Math.round(60000 / clock.bpm) + 'ms';

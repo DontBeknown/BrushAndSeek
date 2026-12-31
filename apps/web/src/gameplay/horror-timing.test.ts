@@ -107,3 +107,22 @@ it('H12: changing catches leaves the Search clock unchanged', () => {
   state.view!.caughtIds = ['p2', 'p3'];
   expect(horrorTiming(state, 110000)).toEqual(before);
 });
+
+it('H15: expiry and settlement hold scenery without extending live Search', () => {
+  const state = search();
+  const deadline = state.view!.deadlineAt!;
+  const last = horrorTiming(state, deadline - 1);
+  for (const offset of [-1, 0, 1]) {
+    expect(horrorTiming(state, deadline + offset, 'scenery')).toEqual(last);
+    expect(horrorTiming(state, deadline + offset)).toEqual(
+      offset < 0 ? last : null,
+    );
+  }
+
+  state.room!.phase = state.view!.room.phase = 'settling';
+  state.view!.deadlineAt = deadline + 150;
+  expect(horrorTiming(state, deadline + 1, 'scenery')).toEqual(last);
+  expect(horrorTiming(state, deadline + 1)).toBeNull();
+  state.room!.phase = state.view!.room.phase = 'reveal';
+  expect(horrorTiming(state, deadline + 150, 'scenery')).toBeNull();
+});

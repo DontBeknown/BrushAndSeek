@@ -1,6 +1,43 @@
 import { expect, it } from 'vitest';
 import { marginFrame } from './margins';
 
+it.each([
+  ['H', 'flowers', 85828, 3600],
+  ['I', 'grass', 98727, 6200],
+] as const)(
+  'H15: %s schedules %s outside cue windows',
+  (seed, kind, start, ms) => {
+    const duration = 120000;
+    const frame = (elapsed: number) =>
+      marginFrame(seed, elapsed, duration).meadow;
+    expect(frame(0)).toMatchObject({ kind, elapsedMs: 0 });
+    for (const offset of [-1, 0, 1]) {
+      expect(frame(start + offset)?.elapsedMs).toBe(Math.max(0, offset));
+      expect(frame(start + ms + offset)?.elapsedMs).toBe(
+        ms + Math.min(0, offset),
+      );
+    }
+    for (const cue of [60000, 90000]) {
+      const still = frame(cue - 500)?.elapsedMs;
+      expect(frame(cue)?.elapsedMs).toBe(still);
+      expect(frame(cue + 4499)?.elapsedMs).toBe(still);
+    }
+    expect(marginFrame('A', start + ms, duration).meadow).toBeNull();
+  },
+);
+
+it.each(['X', 'Y'])(
+  'H15: %s freezes unfinished motion at the last beat',
+  (seed) => {
+    const frame = (elapsed: number) =>
+      marginFrame(seed, elapsed, 120000).meadow;
+    expect(frame(118999)).not.toEqual(frame(119000));
+    expect(frame(119000)).not.toEqual(frame(0));
+    expect(frame(119001)).toEqual(frame(119000));
+    expect(frame(120150)).toEqual(frame(119000));
+  },
+);
+
 it('H13: quiet, single cut, gradual and full rounds have independent schedules', () => {
   const frame = (id: string, t: number) => marginFrame(id, t, 120000);
   expect(frame('D', 80000).face).toBe(1);

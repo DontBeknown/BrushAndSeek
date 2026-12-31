@@ -5,19 +5,27 @@ import type { ClientState } from '../client/game-client';
 export function horrorTiming(
   { connection, room, view }: ClientState,
   now: number,
+  mode: 'live' | 'scenery' = 'live',
 ) {
+  const phase = room?.phase;
   if (
     connection !== 'connected' ||
-    room?.phase !== 'search' ||
-    !room.matchId ||
-    view?.room.phase !== 'search' ||
+    (phase !== 'search' && !(mode === 'scenery' && phase === 'settling')) ||
+    !room?.matchId ||
+    view?.room.phase !== phase ||
     view.room.matchId !== room.matchId ||
     view.searchStartedAt == null ||
     view.deadlineAt == null ||
-    now < view.searchStartedAt ||
-    now >= view.deadlineAt
+    now < view.searchStartedAt
   )
     return null;
+  const duration = room.timers?.searchMs ?? 120000;
+  const deadlineAt =
+    phase === 'settling' ? view.searchStartedAt + duration : view.deadlineAt;
+  if (now >= deadlineAt || phase === 'settling') {
+    if (mode === 'live') return null;
+    now = deadlineAt - 1;
+  }
   const role = view.assignments.find((a) => a.playerId === room.selfId)?.role;
   if (
     !role ||
@@ -26,13 +34,12 @@ export function horrorTiming(
       : view.caughtIds.includes(room.selfId))
   )
     return null;
-  const duration = room.timers?.searchMs ?? 120000;
   const elapsed = now - view.searchStartedAt;
   // Allow a HUD tick before each cue and 1 s delivery plus 3.261 s playback.
   const duck = [duration / 2, duration * 0.75].some(
     (at) => elapsed >= at - cueLeadMs && elapsed < at + cueTailMs,
   );
-  const left = view.deadlineAt - now;
+  const left = deadlineAt - now;
   // The Hider's first heartbeat follows the first cue, after the quiet Gallery.
   const pulseMs = Math.max(0, elapsed - duration / 2);
   const progress = pulseMs / (duration / 2);
