@@ -1,4 +1,5 @@
 import { drawShadow, type ShadowFrame } from './shadows';
+import { createFamily, type FamilyFrame } from './family';
 import { cueLeadMs, cueTailMs, type HorrorTiming } from './horror-timing';
 import {
   drawMeadow,
@@ -91,7 +92,25 @@ export function marginFrame(
       windMs: flowers ? elapsed : 0,
     };
   }
-  return { face, cloud, length, bead, grip, retreat, detail, meadow };
+  let family: FamilyFrame | null = null;
+  if (seed % 16 === 10 || seed % 16 === 11) {
+    const cutAt = hunt - cueLeadMs - 700 - delay * 1000;
+    const coverElapsed = elapsed - cutAt;
+    const fits = cutAt - 700 >= lengthAt + 1800;
+    const liftAt =
+      seed % 32 >= 16
+        ? freezeAt - 2400 - delay * 500
+        : clear + 4500 + delay * 1000;
+    family = {
+      cover:
+        fits && Math.abs(coverElapsed) < 700
+          ? (coverElapsed * 155) / 700
+          : null,
+      missing: fits && elapsed >= cutAt,
+      curl: fits && elapsed >= liftAt ? ease(liftAt, 3600) : null,
+    };
+  }
+  return { face, cloud, length, bead, grip, retreat, detail, meadow, family };
 }
 
 export const sun = `<svg class="meadow-sun" viewBox="0 0 80 80" fill="none" stroke-linecap="round">
@@ -128,6 +147,7 @@ export const runs = `<svg class="paint-runs" aria-hidden="true" viewBox="0 0 112
 const ordinary = {
   detail: null,
   meadow: null,
+  family: null,
   face: 0,
   cloud: null,
   grip: 0,
@@ -140,6 +160,7 @@ export function createMargins(root: HTMLElement) {
   host.className = 'margin-detail';
   host.setAttribute('aria-hidden', 'true');
   root.querySelector('.studio')!.append(host);
+  const drawFamily = createFamily(host);
   const disc = root.querySelector<SVGElement>('.meadow-sun')!;
   const cover = disc.querySelector<SVGElement>('.sun-cover')!;
   const paint = root.querySelector<SVGElement>('.paint-runs')!;
@@ -153,6 +174,7 @@ export function createMargins(root: HTMLElement) {
     const f = clock
       ? marginFrame(clock.matchId, reduced ? 0 : clock.elapsed, clock.duration)
       : ordinary;
+    const familyMoving = drawFamily(clock, f.family, reduced);
     if (f.meadow) {
       if (
         f.meadow.kind !== previous?.meadow?.kind ||
@@ -161,9 +183,11 @@ export function createMargins(root: HTMLElement) {
       )
         drawMeadow(host, f.meadow);
     } else if (
-      previous?.meadow ||
-      f.detail?.kind !== previous?.detail?.kind ||
-      f.detail?.progress !== previous?.detail?.progress
+      !f.family &&
+      (previous?.meadow ||
+        previous?.family ||
+        f.detail?.kind !== previous?.detail?.kind ||
+        f.detail?.progress !== previous?.detail?.progress)
     )
       drawShadow(host, f.detail);
     if (f.face !== previous?.face) disc.dataset.face = String(f.face);
@@ -200,6 +224,7 @@ export function createMargins(root: HTMLElement) {
     }
     previous = f;
     return (
+      (familyMoving && clock !== null && clock.finalBeat < 5) ||
       (clock !== null &&
         !reduced &&
         clock.finalBeat < 5 &&

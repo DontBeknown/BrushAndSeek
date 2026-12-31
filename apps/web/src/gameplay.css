@@ -894,6 +894,12 @@ body.game-screen
   .margin-detail:is([data-detail='flowers'], [data-detail='grass']) {
   top: 72%;
 }
+body.game-screen
+  :is([data-role='hider'], [data-role='seeker'])
+  .studio
+  .margin-detail[data-detail='family'] {
+  top: 62%;
+}
 @container (width < 76px) {
   .margin-detail svg {
     display: none;
@@ -915,7 +921,7 @@ body.game-screen
   body.game-screen
     :is([data-role='hider'], [data-role='seeker'])
     .studio
-    .margin-detail[data-detail='grass'] {
+    .margin-detail:is([data-detail='grass'], [data-detail='family']) {
     left: 16%;
     bottom: 12svh;
   }

@@ -1,6 +1,38 @@
 import { expect, it } from 'vitest';
 import { marginFrame } from './margins';
 
+it('H16: the figure cuts away under cover and the corner lifts later', () => {
+  const frame = (time: number) => marginFrame('J', time, 120000).family;
+  const cutAt = 88726;
+  const liftAt = 99074;
+  expect(frame(0)).toEqual({ cover: null, missing: false, curl: null });
+  for (const offset of [-1, 0, 1]) {
+    expect(frame(cutAt + offset)?.missing).toBe(offset >= 0);
+    expect(Math.abs(frame(cutAt + offset)!.cover!)).toBeLessThan(1);
+  }
+  expect(frame(liftAt - 1)?.curl).toBeNull();
+  expect(frame(liftAt)?.curl).toBe(0);
+  expect(frame(liftAt + 1)?.curl).toBeGreaterThan(0);
+  expect(frame(89426)).toEqual({ cover: null, missing: true, curl: null });
+  expect(frame(liftAt + 3600)?.curl).toBe(1);
+  expect(frame(119999)).toEqual(frame(liftAt + 3600));
+  expect(marginFrame('A', liftAt, 120000).family).toBeNull();
+  expect(marginFrame('J', 29999, 30000).family).toEqual(frame(0));
+});
+
+it('H16: a late curl freezes partially open, with both cue windows clear', () => {
+  const frame = (time: number) => marginFrame('Z', time, 120000).family;
+  for (const cue of [60000, 90000]) {
+    expect(frame(cue - 500)).toEqual(frame(cue));
+    expect(frame(cue + 4499)).toEqual(frame(cue));
+  }
+  expect(frame(118999)).not.toEqual(frame(119000));
+  expect(frame(119000)?.curl).toBeGreaterThan(0);
+  expect(frame(119000)?.curl).toBeLessThan(1);
+  expect(frame(119001)).toEqual(frame(119000));
+  expect(frame(120150)).toEqual(frame(119000));
+});
+
 it.each([
   ['H', 'flowers', 85828, 3600],
   ['I', 'grass', 98727, 6200],
