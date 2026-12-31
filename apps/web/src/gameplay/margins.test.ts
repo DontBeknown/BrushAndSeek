@@ -1,6 +1,45 @@
 import { expect, it } from 'vitest';
 import { marginFrame } from './margins';
 
+it.each([
+  ['L', 'breath', 64750, 2600],
+  ['M', 'ridge', 108716, 5000],
+  ['N', 'prints', 108718, 6500],
+] as const)(
+  'H17: %s schedules only %s outside the cues',
+  (seed, kind, start, ms) => {
+    const frame = (elapsed: number) => marginFrame(seed, elapsed, 120000).paper;
+    expect(frame(0)).toEqual({ kind, elapsedMs: -1 });
+    for (const offset of [-1, 0, 1]) {
+      expect(frame(start + offset)).toEqual({ kind, elapsedMs: offset });
+      expect(frame(start + ms + offset)?.elapsedMs).toBe(
+        ms + Math.min(0, offset),
+      );
+    }
+    for (const cue of [60000, 90000]) {
+      expect(frame(cue - 500)).toEqual(frame(cue));
+      expect(frame(cue + 4499)).toEqual(frame(cue));
+    }
+    expect(marginFrame(seed, 29999, 30000).paper).toEqual(frame(0));
+    expect(marginFrame('A', start, 120000).paper).toBeNull();
+  },
+);
+
+it.each([
+  ['0L', 'breath', 2000],
+  ['0M', 'ridge', 2800],
+  ['0N', 'prints', 3750],
+] as const)(
+  'H17: %s freezes unfinished %s at the last beat',
+  (seed, kind, held) => {
+    const frame = (elapsed: number) => marginFrame(seed, elapsed, 120000).paper;
+    expect(frame(118999)?.elapsedMs).toBe(held - 1);
+    expect(frame(119000)).toEqual({ kind, elapsedMs: held });
+    expect(frame(119001)).toEqual(frame(119000));
+    expect(frame(120150)).toEqual(frame(119000));
+  },
+);
+
 it('H16: the figure cuts away under cover and the corner lifts later', () => {
   const frame = (time: number) => marginFrame('J', time, 120000).family;
   const cutAt = 88726;

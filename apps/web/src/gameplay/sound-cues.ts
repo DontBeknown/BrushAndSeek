@@ -1,4 +1,4 @@
-import type { HorrorTiming } from './horror-timing';
+import { searchInhaleAt, type HorrorTiming } from './horror-timing';
 
 export function cuePan(
   sourceScreenX: number,
@@ -181,7 +181,7 @@ export class CueAudio {
       return;
     }
     const creak = crossed(clock.duration / 4);
-    const inhale = crossed(clock.duration / 2 + 4750);
+    const inhale = crossed(searchInhaleAt(clock.duration));
     const rasp = crossed(clock.duration / 2 + 7750);
     if (creak) this.sweep(340, 530, 35, 1.6, 0.12, 0.9);
     if (inhale) this.sweep(380, 1150, 1.2, 0.38, 0.85, 1.7);

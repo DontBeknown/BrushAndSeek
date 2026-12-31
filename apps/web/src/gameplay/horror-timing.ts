@@ -2,6 +2,10 @@ export const cueLeadMs = 500;
 export const cueTailMs = 4500;
 import type { ClientState } from '../client/game-client';
 
+export function searchInhaleAt(duration: number) {
+  return duration / 2 + 4750;
+}
+
 export function horrorTiming(
   { connection, room, view }: ClientState,
   now: number,

@@ -900,6 +900,18 @@ body.game-screen
   .margin-detail[data-detail='family'] {
   top: 62%;
 }
+body.game-screen
+  :is([data-role='hider'], [data-role='seeker'])
+  .studio
+  .margin-detail:is(
+    [data-detail='breath'],
+    [data-detail='ridge'],
+    [data-detail='prints']
+  ) {
+  left: calc(100% + 3px);
+  right: auto;
+  top: 45%;
+}
 @container (width < 76px) {
   .margin-detail svg {
     display: none;
@@ -924,5 +936,21 @@ body.game-screen
     .margin-detail:is([data-detail='grass'], [data-detail='family']) {
     left: 16%;
     bottom: 12svh;
+  }
+  body.game-screen
+    :is([data-role='hider'], [data-role='seeker'])
+    .studio
+    .margin-detail:is(
+      [data-detail='breath'],
+      [data-detail='ridge'],
+      [data-detail='prints']
+    ) {
+    left: auto;
+    right: 15%;
+    top: auto;
+    bottom: 9svh;
+  }
+  .margin-detail:is([data-detail='breath'], [data-detail='ridge']) svg {
+    rotate: 90deg;
   }
 }

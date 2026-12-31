@@ -1,6 +1,12 @@
 import { drawShadow, type ShadowFrame } from './shadows';
 import { createFamily, type FamilyFrame } from './family';
-import { cueLeadMs, cueTailMs, type HorrorTiming } from './horror-timing';
+import {
+  cueLeadMs,
+  cueTailMs,
+  searchInhaleAt,
+  type HorrorTiming,
+} from './horror-timing';
+import { drawPaper, paperDurationMs, type PaperFrame } from './paper';
 import {
   drawMeadow,
   flowerTurnMs,
@@ -110,7 +116,42 @@ export function marginFrame(
       curl: fits && elapsed >= liftAt ? ease(liftAt, 3600) : null,
     };
   }
-  return { face, cloud, length, bead, grip, retreat, detail, meadow, family };
+  const paperKind = (['breath', 'ridge', 'prints'] as const)[(seed % 16) - 12];
+  let paper: PaperFrame | null = null;
+  if (paperKind) {
+    const breath = paperKind === 'breath';
+    const late = seed % 32 >= 16;
+    const ms = paperDurationMs[paperKind];
+    const ready = Math.max(feeding, clear);
+    const start = late
+      ? breath
+        ? freezeAt - duration / 60
+        : Math.max(ready, freezeAt - (paperKind === 'ridge' ? 2800 : 3750))
+      : breath
+        ? searchInhaleAt(duration)
+        : Math.max(
+            ready,
+            feeding + 3500 + Math.round(delay * (duration * 0.02 + 400)),
+          );
+    const fits =
+      start < freezeAt && (!breath || late || start + ms <= hunt - cueLeadMs);
+    paper = {
+      kind: paperKind,
+      elapsedMs: fits && elapsed >= start ? Math.min(ms, elapsed - start) : -1,
+    };
+  }
+  return {
+    face,
+    cloud,
+    length,
+    bead,
+    grip,
+    retreat,
+    detail,
+    meadow,
+    family,
+    paper,
+  };
 }
 
 export const sun = `<svg class="meadow-sun" viewBox="0 0 80 80" fill="none" stroke-linecap="round">
@@ -148,6 +189,7 @@ const ordinary = {
   detail: null,
   meadow: null,
   family: null,
+  paper: null,
   face: 0,
   cloud: null,
   grip: 0,
@@ -175,7 +217,13 @@ export function createMargins(root: HTMLElement) {
       ? marginFrame(clock.matchId, reduced ? 0 : clock.elapsed, clock.duration)
       : ordinary;
     const familyMoving = drawFamily(clock, f.family, reduced);
-    if (f.meadow) {
+    if (f.paper) {
+      if (
+        f.paper.kind !== previous?.paper?.kind ||
+        f.paper.elapsedMs !== previous?.paper?.elapsedMs
+      )
+        drawPaper(host, f.paper);
+    } else if (f.meadow) {
       if (
         f.meadow.kind !== previous?.meadow?.kind ||
         f.meadow.elapsedMs !== previous?.meadow?.elapsedMs ||
@@ -186,6 +234,7 @@ export function createMargins(root: HTMLElement) {
       !f.family &&
       (previous?.meadow ||
         previous?.family ||
+        previous?.paper ||
         f.detail?.kind !== previous?.detail?.kind ||
         f.detail?.progress !== previous?.detail?.progress)
     )
@@ -224,6 +273,11 @@ export function createMargins(root: HTMLElement) {
     }
     previous = f;
     return (
+      (clock !== null &&
+        clock.finalBeat < 5 &&
+        f.paper !== null &&
+        f.paper.elapsedMs >= 0 &&
+        f.paper.elapsedMs < paperDurationMs[f.paper.kind]) ||
       (familyMoving && clock !== null && clock.finalBeat < 5) ||
       (clock !== null &&
         !reduced &&
